@@ -6047,6 +6047,39 @@ function renderStrategicKpiMatrix() {
   container.innerHTML = html;
 }
 
+function renderKpiModalTargetInputs_(kpiId) {
+  const wrap = document.getElementById('sk-yearly-targets-wrap');
+  if (!wrap) return;
+  const sYear = parseInt(document.getElementById('sk-start')?.value, 10);
+  const eYear = parseInt(document.getElementById('sk-end')?.value, 10);
+  if (isNaN(sYear) || isNaN(eYear) || eYear < sYear) {
+    wrap.innerHTML = `<div style="color:#95a5a6; font-size:0.82rem;">กรุณาระบุช่วงปีให้ถูกต้อง</div>`;
+    return;
+  }
+
+  // เก็บค่าที่พิมพ์ค้างไว้ในหน้าต่างไม่ให้หายตอนเปลี่ยนปี
+  const typedMap = {};
+  wrap.querySelectorAll('.sk-yr-target').forEach(inp => {
+    typedMap[inp.dataset.fy] = inp.value;
+  });
+
+  const targetsMap = window._STRAT_KPI_DATA_?.targetsMap || {};
+  const maxYear = Math.min(eYear, sYear + 9);
+  let html = `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(90px, 1fr)); gap:8px;">`;
+  for (let y = sYear; y <= maxYear; y++) {
+    const fy = String(y);
+    const savedVal = kpiId ? (targetsMap[`${kpiId}_${fy}`]?.originalTarget || '') : '';
+    const val = typedMap[fy] !== undefined ? typedMap[fy] : savedVal;
+    html += `
+      <div style="background:#f8f9fa; padding:6px 8px; border-radius:6px; border:1px solid #e0e6ed; text-align:center;">
+        <label style="display:block; font-size:0.78rem; font-weight:bold; color:#8e44ad; margin-bottom:3px;">ปี 25${fy}</label>
+        <input type="number" step="0.01" class="sk-yr-target" data-fy="${fy}" value="${val}" placeholder="เป้า" style="width:100%; padding:6px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; text-align:center; box-sizing:border-box;">
+      </div>`;
+  }
+  html += `</div>`;
+  wrap.innerHTML = html;
+}
+
 function openStrategicKpiModal(kpiId = '', defaultSfId = '') {
   const data = window._STRAT_KPI_DATA_;
   if (!data) return;
@@ -6080,11 +6113,11 @@ function openStrategicKpiModal(kpiId = '', defaultSfId = '') {
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:10px;">
           <div>
             <label style="font-weight:bold;">เริ่มปี (2 หลัก):</label>
-            <input type="number" id="sk-start" value="${k ? k.startYear : (sfObj.startYear || '70')}" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; font-family:'Kanit'; box-sizing:border-box;">
+            <input type="number" id="sk-start" value="${k ? k.startYear : (sfObj.startYear || '70')}" oninput="renderKpiModalTargetInputs_('${kpiId}')" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; font-family:'Kanit'; box-sizing:border-box;">
           </div>
           <div>
             <label style="font-weight:bold;">สิ้นสุดปี (2 หลัก):</label>
-            <input type="number" id="sk-end" value="${k ? k.endYear : (sfObj.endYear || '74')}" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; font-family:'Kanit'; box-sizing:border-box;">
+            <input type="number" id="sk-end" value="${k ? k.endYear : (sfObj.endYear || '74')}" oninput="renderKpiModalTargetInputs_('${kpiId}')" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; font-family:'Kanit'; box-sizing:border-box;">
           </div>
           <div>
             <label style="font-weight:bold;">สถานะ:</label>
@@ -6095,19 +6128,45 @@ function openStrategicKpiModal(kpiId = '', defaultSfId = '') {
             </select>
           </div>
         </div>
+
+        <div style="background:#f5eef8; border:1px solid #d7bde2; border-radius:8px; padding:10px 12px; margin-bottom:10px;">
+          <div style="font-weight:bold; color:#6c3483; font-size:0.85rem; margin-bottom:6px;">
+            <i class="fas fa-bullseye"></i> ค่าเป้าหมายรายปี (กรอกได้เลยไม่ต้องคลิกทีละช่อง):
+          </div>
+          <div id="sk-yearly-targets-wrap"></div>
+        </div>
+
         <label style="font-weight:bold;">หมายเหตุการทบทวนแผน (ถ้ามี):</label>
         <input id="sk-note" value="${k ? k.note.replace(/"/g, '&quot;') : ''}" placeholder="เช่น ปรับข้อความตามมติคณะกรรมการสถานศึกษา" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; font-family:'Kanit'; box-sizing:border-box;">
       </div>
     `,
-    width: 560,
+    width: 600,
     showCancelButton: true,
-    confirmButtonText: 'บันทึกตัวชี้วัด',
+    confirmButtonText: 'บันทึกตัวชี้วัดและเป้าหมาย',
     cancelButtonText: 'ยกเลิก',
     confirmButtonColor: '#8e44ad',
     customClass: { container: 'kanit-font' },
+    didOpen: () => {
+      renderKpiModalTargetInputs_(kpiId);
+      const sfSel = document.getElementById('sk-sf');
+      if (sfSel && !kpiId) {
+        sfSel.addEventListener('change', () => {
+          const picked = (data.sfList || []).find(s => s.id === sfSel.value);
+          if (picked) {
+            if (picked.startYear) document.getElementById('sk-start').value = picked.startYear;
+            if (picked.endYear) document.getElementById('sk-end').value = picked.endYear;
+            renderKpiModalTargetInputs_(kpiId);
+          }
+        });
+      }
+    },
     preConfirm: () => {
       const name = document.getElementById('sk-name').value.trim();
       if (!name) { Swal.showValidationMessage('กรุณาระบุชื่อตัวชี้วัด'); return false; }
+      const yearlyTargets = [];
+      document.querySelectorAll('#sk-yearly-targets-wrap .sk-yr-target').forEach(inp => {
+        yearlyTargets.push({ fiscalYear: inp.dataset.fy, originalTarget: inp.value.trim() });
+      });
       return {
         id: kpiId,
         sfId: document.getElementById('sk-sf').value,
@@ -6117,7 +6176,8 @@ function openStrategicKpiModal(kpiId = '', defaultSfId = '') {
         startYear: document.getElementById('sk-start').value,
         endYear: document.getElementById('sk-end').value,
         status: document.getElementById('sk-status').value,
-        note: document.getElementById('sk-note').value.trim()
+        note: document.getElementById('sk-note').value.trim(),
+        yearlyTargets: yearlyTargets
       };
     }
   }).then(r => {
