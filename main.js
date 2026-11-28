@@ -5894,7 +5894,7 @@ function switchStrategyTab(tabId) {
 
   // ถ้ากดมาที่หน้าภาพรวมโครงสร้าง ให้โหลดข้อมูล Tree View สดๆ ทันที
   if (tabId === 'tab-strat-tree' || tabId === 'tab-strat-map') {
-    loadStrategyStructure();
+    loadStrategyStructure(true);
   } else if (tabId === 'tab-strat-kpi') {
     loadStrategicKpiDashboard();
   }
@@ -5904,24 +5904,35 @@ function switchStrategyTab(tabId) {
 // ==========================================
 window._STRAT_KPI_DATA_ = null;
 
-function loadStrategicKpiDashboard() {
+function applyStrategicKpiDashboardData_(res) {
+  window._STRAT_KPI_DATA_ = res;
+  const filterEl = document.getElementById('kpi-sf-filter');
+  if (filterEl) {
+    const prev = filterEl.value || 'ALL';
+    filterEl.innerHTML = `<option value="ALL">📋 แสดงทุกแผนงาน / กลยุทธ์</option>` +
+      (res.sfList || []).map(sf => `<option value="${sf.id}">[${sf.id}] ${sf.name} (ปี ${sf.startYear || '?'}-${sf.endYear || '?'})</option>`).join('');
+    filterEl.value = prev;
+  }
+  const addBtn = document.getElementById('btn-add-strat-kpi');
+  if (addBtn) addBtn.style.display = res.isAdmin ? 'inline-block' : 'none';
+  renderStrategicKpiMatrix();
+}
+
+function loadStrategicKpiDashboard(forceRefresh = false) {
+  if (!forceRefresh && window.AppCache && window.AppCache.strategyKpi) {
+    applyStrategicKpiDashboardData_(window.AppCache.strategyKpi);
+    return;
+  }
+
   const container = document.getElementById('strat-kpi-matrix-container');
   if (container) {
     container.innerHTML = `<div style="text-align:center; padding:40px; color:#7f8c8d;"><i class="fas fa-spinner fa-spin fa-2x"></i><br><br>กำลังโหลดข้อมูลตัวชี้วัด 5 ปี...</div>`;
   }
   google.script.run
     .withSuccessHandler(res => {
-      window._STRAT_KPI_DATA_ = res;
-      const filterEl = document.getElementById('kpi-sf-filter');
-      if (filterEl) {
-        const prev = filterEl.value || 'ALL';
-        filterEl.innerHTML = `<option value="ALL">📋 แสดงทุกแผนงาน / กลยุทธ์</option>` +
-          (res.sfList || []).map(sf => `<option value="${sf.id}">[${sf.id}] ${sf.name} (ปี ${sf.startYear || '?'}-${sf.endYear || '?'})</option>`).join('');
-        filterEl.value = prev;
-      }
-      const addBtn = document.getElementById('btn-add-strat-kpi');
-      if (addBtn) addBtn.style.display = res.isAdmin ? 'inline-block' : 'none';
-      renderStrategicKpiMatrix();
+      window.AppCache = window.AppCache || {};
+      window.AppCache.strategyKpi = res;
+      applyStrategicKpiDashboardData_(res);
     })
     .withFailureHandler(err => {
       if (container) container.innerHTML = `<div style="color:#e74c3c; padding:20px; text-align:center;">โหลดข้อมูลไม่สำเร็จ: ${err.message}</div>`;
@@ -6282,7 +6293,7 @@ function submitMapping() {
     .withSuccessHandler(function(res) {
       alert(res.message);
       btn.innerHTML = '<i class="fas fa-save"></i> บันทึกการเชื่อมโยง'; btn.disabled = false;
-      loadStrategyStructure();
+      loadStrategyStructure(true);
     })
     .withFailureHandler(function(err) {
       alert("ผิดพลาด: " + err.message);
@@ -6531,7 +6542,7 @@ function submitSfForm() {
   google.script.run.withSuccessHandler(res => {
     alert(res.message); document.getElementById('sfModal').style.display = 'none';
     btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูล'; btn.disabled = false;
-    loadStrategyStructure(); // โหลดข้อมูลใหม่ทั้งหน้า
+    loadStrategyStructure(true); // โหลดข้อมูลใหม่ทั้งหน้า
   }).withFailureHandler(err => {
     alert("ผิดพลาด: " + err.message);
     btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูล'; btn.disabled = false;
@@ -6552,7 +6563,7 @@ function submitMpForm() {
   google.script.run.withSuccessHandler(res => {
     alert(res.message); document.getElementById('mpModal').style.display = 'none';
     btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูล'; btn.disabled = false;
-    loadStrategyStructure(); // โหลดข้อมูลใหม่ทั้งหน้า
+    loadStrategyStructure(true); // โหลดข้อมูลใหม่ทั้งหน้า
   }).withFailureHandler(err => {
     alert("ผิดพลาด: " + err.message);
     btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูล'; btn.disabled = false;
@@ -6564,7 +6575,7 @@ function submitMpForm() {
   var observerStrategy = new MutationObserver((mutations) => {
     mutations.forEach((m) => { 
       if (m.target.style.display === 'block') { 
-        loadStrategyStructure(); 
+        loadStrategyStructure(true);
       } 
     });
   });
@@ -6576,8 +6587,18 @@ function submitMpForm() {
   // ==========================================
   // 🌟 ฟังก์ชันโหลดข้อมูลโครงสร้าง (ดึง SF, MP, Projects3)
   // ==========================================
-  function loadStrategyStructure() {
-    // ระหว่างรอ ให้แสดงไอคอนโหลดทั้ง 4 แท็บ
+  function loadStrategyStructure(forceRefresh = false) {
+    // ⚡ ถ้าโหลดล่วงหน้าไว้แล้ว และไม่ได้สั่งรีเฟรชใหม่ -> แสดงผลทันที
+    if (!forceRefresh && window.AppCache && window.AppCache.strategyStructure) {
+      const cached = window.AppCache.strategyStructure;
+      globalStrategyData = cached;
+      renderSfTable(cached);
+      renderMpTable(cached);
+      renderMappingTable(cached);
+      renderTreeView(cached);
+      return;
+    }
+
     const sfTbody = document.getElementById('sf-tbody');
     const mpTbody = document.getElementById('mp-tbody');
     const mapTbody = document.getElementById('mapping-tbody');
@@ -6592,11 +6613,13 @@ function submitMpForm() {
 
     google.script.run
       .withSuccessHandler(function(data) {
+        window.AppCache = window.AppCache || {};
+        window.AppCache.strategyStructure = data;
         globalStrategyData = data;
-        renderSfTable(data);       // วาดตาราง แผนงาน
-        renderMpTable(data);       // วาดตาราง โครงการหลัก
-        renderMappingTable(data);  // วาดตาราง เชื่อมโยง
-        renderTreeView(data);      // วาดแผนผัง Tree
+        renderSfTable(data);
+        renderMpTable(data);
+        renderMappingTable(data);
+        renderTreeView(data);
       })
       .withFailureHandler(function(err) {
         if (sfTbody) sfTbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#e74c3c;">เกิดข้อผิดพลาด: ${err.message}</td></tr>`;
@@ -8179,7 +8202,8 @@ window.onload = async function() {
     const counts = bundle.counts || {};
     const preloadedSupplyRes = bundle.supplyRes || null;
     const preloadedDisbApproveRes = bundle.disbApproveRes || null;
-    const preloadedReconRes = bundle.reconRes || null;
+    const preloadedStrategyRes = bundle.strategyRes || null;
+    const preloadedStrategyKpiRes = bundle.strategyKpiRes || null;
 
     window.AppCache = window.AppCache || {};
     window._lastBadgeFetchTime = Date.now();
@@ -8208,7 +8232,22 @@ window.onload = async function() {
          renderReconInbox(preloadedReconRes);
        }
     }
-    
+    if (preloadedStrategyRes) {
+       window.AppCache.strategyStructure = preloadedStrategyRes;
+       globalStrategyData = preloadedStrategyRes;
+       if (typeof renderSfTable === 'function') renderSfTable(preloadedStrategyRes);
+       if (typeof renderMpTable === 'function') renderMpTable(preloadedStrategyRes);
+       if (typeof renderMappingTable === 'function') renderMappingTable(preloadedStrategyRes);
+       if (typeof renderTreeView === 'function') renderTreeView(preloadedStrategyRes);
+    }
+
+    if (preloadedStrategyKpiRes) {
+       window.AppCache.strategyKpi = preloadedStrategyKpiRes;
+       window._STRAT_KPI_DATA_ = preloadedStrategyKpiRes;
+       if (typeof applyStrategicKpiDashboardData_ === 'function') {
+         applyStrategicKpiDashboardData_(preloadedStrategyKpiRes);
+       }
+    }
 
     // 🌟 3. ผสมสิทธิ์แบบควบตำแหน่ง
     let activeRoles = [];
@@ -9094,7 +9133,7 @@ function confirmSaveAIMapping() {
         document.getElementById('aiMappingModal').remove();
         Swal.fire('สำเร็จ!', res.message, 'success');
         if (typeof loadQAStructure === 'function') loadQAStructure();
-        if (typeof loadStrategyStructure === 'function') loadStrategyStructure();
+        if (typeof loadStrategyStructure === 'function') loadStrategyStructure(true);
       })
       .withFailureHandler(function(err) {
         Swal.fire('เกิดข้อผิดพลาด', err.message, 'error');
