@@ -5895,9 +5895,290 @@ function switchStrategyTab(tabId) {
   // ถ้ากดมาที่หน้าภาพรวมโครงสร้าง ให้โหลดข้อมูล Tree View สดๆ ทันที
   if (tabId === 'tab-strat-tree' || tabId === 'tab-strat-map') {
     loadStrategyStructure();
+  } else if (tabId === 'tab-strat-kpi') {
+    loadStrategicKpiDashboard();
   }
 }
+// ==========================================
+// 🌟 ระบบจัดการตัวชี้วัด 5 ปี (Strategic KPI Matrix)
+// ==========================================
+window._STRAT_KPI_DATA_ = null;
 
+function loadStrategicKpiDashboard() {
+  const container = document.getElementById('strat-kpi-matrix-container');
+  if (container) {
+    container.innerHTML = `<div style="text-align:center; padding:40px; color:#7f8c8d;"><i class="fas fa-spinner fa-spin fa-2x"></i><br><br>กำลังโหลดข้อมูลตัวชี้วัด 5 ปี...</div>`;
+  }
+  google.script.run
+    .withSuccessHandler(res => {
+      window._STRAT_KPI_DATA_ = res;
+      const filterEl = document.getElementById('kpi-sf-filter');
+      if (filterEl) {
+        const prev = filterEl.value || 'ALL';
+        filterEl.innerHTML = `<option value="ALL">📋 แสดงทุกแผนงาน / กลยุทธ์</option>` +
+          (res.sfList || []).map(sf => `<option value="${sf.id}">[${sf.id}] ${sf.name} (ปี ${sf.startYear || '?'}-${sf.endYear || '?'})</option>`).join('');
+        filterEl.value = prev;
+      }
+      const addBtn = document.getElementById('btn-add-strat-kpi');
+      if (addBtn) addBtn.style.display = res.isAdmin ? 'inline-block' : 'none';
+      renderStrategicKpiMatrix();
+    })
+    .withFailureHandler(err => {
+      if (container) container.innerHTML = `<div style="color:#e74c3c; padding:20px; text-align:center;">โหลดข้อมูลไม่สำเร็จ: ${err.message}</div>`;
+    })
+    .getStrategicKpiDashboardData();
+}
+
+function renderStrategicKpiMatrix() {
+  const data = window._STRAT_KPI_DATA_;
+  const container = document.getElementById('strat-kpi-matrix-container');
+  if (!data || !container) return;
+
+  const sfFilter = document.getElementById('kpi-sf-filter')?.value || 'ALL';
+  const sfList = sfFilter === 'ALL' ? (data.sfList || []) : (data.sfList || []).filter(s => s.id === sfFilter);
+
+  if (sfList.length === 0) {
+    container.innerHTML = `<div style="text-align:center; padding:30px; color:#95a5a6;">ยังไม่มีแผนงาน/กลยุทธ์ในระบบ กรุณาเพิ่มแผนงานในแท็บ "จัดการแผนงาน" ก่อนครับ</div>`;
+    return;
+  }
+
+  let html = '';
+  sfList.forEach(sf => {
+    const sYear = parseInt(sf.startYear, 10) || 70;
+    const eYear = parseInt(sf.endYear, 10) || (sYear + 4);
+    const years = [];
+    for (let y = sYear; y <= Math.min(eYear, sYear + 9); y++) years.push(String(y));
+
+    const sfKpis = (data.kpis || []).filter(k => k.sfId === sf.id);
+
+    html += `
+      <div style="margin-bottom:24px; border:1px solid #e0e6ed; border-radius:8px; overflow:hidden;">
+        <div style="background:#f5eef8; padding:12px 15px; border-bottom:1px solid #d7bde2; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <span style="background:#8e44ad; color:#fff; padding:2px 8px; border-radius:4px; font-weight:bold; font-size:0.85rem;">${sf.id}</span>
+            <b style="color:#2c3e50; font-size:1.05rem; margin-left:6px;">${sf.name}</b>
+            <span style="color:#7f8c8d; font-size:0.85rem; margin-left:8px;">(แผนปี 25${sYear} – 25${eYear})</span>
+          </div>
+          ${data.isAdmin ? `<button onclick="openStrategicKpiModal('', '${sf.id}')" style="background:#fff; color:#8e44ad; border:1px solid #8e44ad; padding:4px 12px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-size:0.82rem; font-weight:bold;"><i class="fas fa-plus"></i> เพิ่ม KPI</button>` : ''}
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+          <thead>
+            <tr style="background:#f8f9fa; border-bottom:2px solid #dee2e6;">
+              <th style="padding:10px; text-align:left; min-width:260px;">ตัวชี้วัดความสำเร็จ (KPI)</th>
+              ${years.map(y => `<th style="padding:10px; text-align:center; min-width:120px;">ปี 25${y}</th>`).join('')}
+              ${data.isAdmin ? `<th style="padding:10px; text-align:center; width:70px;">แก้</th>` : ''}
+            </tr>
+          </thead>
+          <tbody>
+    `;
+
+    if (sfKpis.length === 0) {
+      html += `<tr><td colspan="${years.length + (data.isAdmin ? 2 : 1)}" style="padding:18px; text-align:center; color:#95a5a6;">ยังไม่มีตัวชี้วัดภายใต้แผนงานนี้</td></tr>`;
+    } else {
+      sfKpis.forEach(k => {
+        const isInactive = k.status.includes('ยกเลิก');
+        const kStart = parseInt(k.startYear, 10) || sYear;
+        const kEnd = parseInt(k.endYear, 10) || eYear;
+        const statusBadge = isInactive
+          ? `<span style="background:#fadbd8; color:#c0392b; padding:1px 6px; border-radius:4px; font-size:0.72rem;">${k.status}</span>`
+          : (k.measureType === 'AUTO_PROJECT'
+            ? `<span style="background:#d6eaf8; color:#21618c; padding:1px 6px; border-radius:4px; font-size:0.72rem;"><i class="fas fa-robot"></i> ดึงจากโครงการ</span>`
+            : `<span style="background:#e8f8f5; color:#117864; padding:1px 6px; border-radius:4px; font-size:0.72rem;">กรอกระดับ รร.</span>`);
+
+        html += `
+          <tr style="border-bottom:1px solid #eee; ${isInactive ? 'background:#fdfbfb; opacity:0.8;' : ''}">
+            <td style="padding:10px; vertical-align:top;">
+              <div style="font-weight:bold; color:#2c3e50;">${k.name}</div>
+              <div style="font-size:0.78rem; color:#7f8c8d; margin-top:4px;">
+                รหัส: ${k.id} | หน่วย: ${k.unit} | ปีที่ใช้: 25${kStart}-25${kEnd} ${statusBadge}
+              </div>
+            </td>
+        `;
+
+        years.forEach(y => {
+          const yNum = parseInt(y, 10);
+          const inRange = yNum >= kStart && yNum <= kEnd;
+          if (!inRange) {
+            html += `<td style="padding:8px; text-align:center; background:#f4f6f8; color:#bdc3c7; font-size:0.78rem;">ไม่ได้ใช้งาน</td>`;
+            return;
+          }
+
+          const cell = data.targetsMap[`${k.id}_${y}`] || {};
+          const effTarget = cell.revisedTarget !== '' && cell.revisedTarget !== undefined ? cell.revisedTarget : cell.originalTarget;
+          const autoInfo = data.autoStats[`${sf.id}_${y}`];
+          let actualDisplay = cell.actualResult !== '' && cell.actualResult !== undefined ? cell.actualResult : '';
+          let isAutoVal = false;
+
+          if (!actualDisplay && k.measureType === 'AUTO_PROJECT' && autoInfo && autoInfo.kpiCnt > 0) {
+            actualDisplay = (autoInfo.kpiSum / autoInfo.kpiCnt).toFixed(1);
+            isAutoVal = true;
+          }
+
+          let targetLine = effTarget
+            ? (cell.revisedTarget
+              ? `<div style="font-size:0.75rem; color:#7f8c8d;">เป้า: <s style="color:#c0392b;">${cell.originalTarget || '-'}</s> → <b style="color:#8e44ad;">${cell.revisedTarget}</b></div>`
+              : `<div style="font-size:0.75rem; color:#7f8c8d;">เป้า: <b>${cell.originalTarget}</b></div>`)
+            : `<div style="font-size:0.75rem; color:#bdc3c7;">ยังไม่ตั้งเป้า</div>`;
+
+          let actualLine = '';
+          if (actualDisplay !== '') {
+            const pass = effTarget ? (Number(actualDisplay) >= Number(effTarget)) : true;
+            actualLine = `<div style="margin-top:3px; font-weight:bold; color:${pass ? '#27ae60' : '#e67e22'};">ผล: ${actualDisplay} ${isAutoVal ? '<i class="fas fa-robot" title="เฉลี่ยอัตโนมัติจากรายงานโครงการ"></i>' : ''}</div>`;
+          }
+
+          const noteIcon = cell.revisionNote ? `<div style="font-size:0.7rem; color:#8e44ad; margin-top:2px;" title="${cell.revisionNote}"><i class="fas fa-history"></i> ปรับแผน</div>` : '';
+          const clickAttr = data.isAdmin ? `onclick="openEditKpiYearCellModal('${k.id}', '${y}')" style="padding:8px; text-align:center; cursor:pointer; border-left:1px solid #f0f0f0; transition:0.15s;" onmouseover="this.style.background='#f5eef8'" onmouseout="this.style.background=''"` : `style="padding:8px; text-align:center; border-left:1px solid #f0f0f0;"`;
+
+          html += `<td ${clickAttr}>${targetLine}${actualLine}${noteIcon}</td>`;
+        });
+
+        if (data.isAdmin) {
+          html += `<td style="padding:8px; text-align:center; border-left:1px solid #f0f0f0;">
+            <button onclick="openStrategicKpiModal('${k.id}')" style="background:#f39c12; color:white; border:none; padding:5px 8px; border-radius:4px; cursor:pointer;" title="แก้ไขตัวชี้วัด / ปรับสถานะทบทวนแผน"><i class="fas fa-edit"></i></button>
+          </td>`;
+        }
+        html += `</tr>`;
+      });
+    }
+
+    html += `</tbody></table></div>`;
+  });
+
+  container.innerHTML = html;
+}
+
+function openStrategicKpiModal(kpiId = '', defaultSfId = '') {
+  const data = window._STRAT_KPI_DATA_;
+  if (!data) return;
+  const k = kpiId ? (data.kpis || []).find(x => x.id === kpiId) : null;
+  const sfId = k ? k.sfId : (defaultSfId || (data.sfList[0]?.id || ''));
+  const sfObj = (data.sfList || []).find(s => s.id === sfId) || {};
+
+  const sfOpts = (data.sfList || []).map(s => `<option value="${s.id}" ${s.id === sfId ? 'selected' : ''}>[${s.id}] ${s.name}</option>`).join('');
+
+  Swal.fire({
+    title: k ? `แก้ไขตัวชี้วัด (${k.id})` : 'เพิ่มตัวชี้วัดระดับกลยุทธ์ 5 ปี',
+    html: `
+      <div style="text-align:left; font-size:0.9rem;">
+        <label style="font-weight:bold;">แผนงาน / กลยุทธ์ (SF):</label>
+        <select id="sk-sf" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; margin:4px 0 10px 0; font-family:'Kanit';">${sfOpts}</select>
+        <label style="font-weight:bold;">ชื่อตัวชี้วัดความสำเร็จ (KPI):</label>
+        <input id="sk-name" value="${k ? k.name.replace(/"/g, '&quot;') : ''}" placeholder="เช่น ร้อยละของนักเรียนที่มีผลสัมฤทธิ์ระดับดีขึ้นไป" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; margin:4px 0 10px 0; font-family:'Kanit'; box-sizing:border-box;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+          <div>
+            <label style="font-weight:bold;">หน่วยนับ:</label>
+            <input id="sk-unit" value="${k ? k.unit : 'ร้อยละ'}" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; font-family:'Kanit'; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-weight:bold;">วิธีเก็บผลจริง:</label>
+            <select id="sk-type" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; font-family:'Kanit';">
+              <option value="MANUAL_SCHOOL" ${!k || k.measureType === 'MANUAL_SCHOOL' ? 'selected' : ''}>กรอกผลระดับโรงเรียนเอง</option>
+              <option value="AUTO_PROJECT" ${k && k.measureType === 'AUTO_PROJECT' ? 'selected' : ''}>ดึงเฉลี่ยจากโครงการย่อยอัตโนมัติ</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:10px;">
+          <div>
+            <label style="font-weight:bold;">เริ่มปี (2 หลัก):</label>
+            <input type="number" id="sk-start" value="${k ? k.startYear : (sfObj.startYear || '70')}" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; font-family:'Kanit'; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-weight:bold;">สิ้นสุดปี (2 หลัก):</label>
+            <input type="number" id="sk-end" value="${k ? k.endYear : (sfObj.endYear || '74')}" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; font-family:'Kanit'; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-weight:bold;">สถานะ:</label>
+            <select id="sk-status" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; font-family:'Kanit';">
+              <option value="ใช้งานอยู่" ${!k || k.status === 'ใช้งานอยู่' ? 'selected' : ''}>ใช้งานอยู่</option>
+              <option value="ปรับปรุง" ${k && k.status === 'ปรับปรุง' ? 'selected' : ''}>ปรับปรุง</option>
+              <option value="ยกเลิกจากการทบทวนแผน" ${k && k.status === 'ยกเลิกจากการทบทวนแผน' ? 'selected' : ''}>ยกเลิกจากการทบทวนแผน</option>
+            </select>
+          </div>
+        </div>
+        <label style="font-weight:bold;">หมายเหตุการทบทวนแผน (ถ้ามี):</label>
+        <input id="sk-note" value="${k ? k.note.replace(/"/g, '&quot;') : ''}" placeholder="เช่น ปรับข้อความตามมติคณะกรรมการสถานศึกษา" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; font-family:'Kanit'; box-sizing:border-box;">
+      </div>
+    `,
+    width: 560,
+    showCancelButton: true,
+    confirmButtonText: 'บันทึกตัวชี้วัด',
+    cancelButtonText: 'ยกเลิก',
+    confirmButtonColor: '#8e44ad',
+    customClass: { container: 'kanit-font' },
+    preConfirm: () => {
+      const name = document.getElementById('sk-name').value.trim();
+      if (!name) { Swal.showValidationMessage('กรุณาระบุชื่อตัวชี้วัด'); return false; }
+      return {
+        id: kpiId,
+        sfId: document.getElementById('sk-sf').value,
+        name: name,
+        unit: document.getElementById('sk-unit').value.trim() || 'ร้อยละ',
+        measureType: document.getElementById('sk-type').value,
+        startYear: document.getElementById('sk-start').value,
+        endYear: document.getElementById('sk-end').value,
+        status: document.getElementById('sk-status').value,
+        note: document.getElementById('sk-note').value.trim()
+      };
+    }
+  }).then(r => {
+    if (!r.isConfirmed) return;
+    Swal.fire({ title: 'กำลังบันทึก...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    google.script.run
+      .withSuccessHandler(res => { Swal.fire('สำเร็จ', res.message, 'success'); loadStrategicKpiDashboard(); })
+      .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
+      .saveStrategicKpi(r.value);
+  });
+}
+
+function openEditKpiYearCellModal(kpiId, fiscalYear) {
+  const data = window._STRAT_KPI_DATA_;
+  if (!data) return;
+  const k = (data.kpis || []).find(x => x.id === kpiId);
+  const cell = data.targetsMap[`${kpiId}_${fiscalYear}`] || {};
+
+  Swal.fire({
+    title: `บันทึก/ทบทวนเป้า ปี 25${fiscalYear}`,
+    html: `
+      <div style="text-align:left; font-size:0.9rem;">
+        <div style="color:#8e44ad; font-weight:bold; margin-bottom:10px;">${k ? k.name : kpiId} (${k ? k.unit : ''})</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+          <div>
+            <label style="font-weight:bold;">เป้าหมายเดิม (ตามแผนแรก):</label>
+            <input type="number" step="0.01" id="sy-orig" value="${cell.originalTarget || ''}" placeholder="เช่น 75" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; font-family:'Kanit'; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-weight:bold; color:#8e44ad;">เป้าหมายใหม่ (หลังทบทวนแผน):</label>
+            <input type="number" step="0.01" id="sy-rev" value="${cell.revisedTarget || ''}" placeholder="เว้นว่างถ้าไม่ปรับ" style="width:100%; padding:8px; border:1px solid #8e44ad; border-radius:5px; font-family:'Kanit'; box-sizing:border-box;">
+          </div>
+        </div>
+        <label style="font-weight:bold; color:#27ae60;">ผลดำเนินการจริง (ปี 25${fiscalYear}):</label>
+        <input type="number" step="0.01" id="sy-act" value="${cell.actualResult || ''}" placeholder="เว้นว่างถ้ายังไม่สิ้นปี หรือให้ระบบดึงจากโครงการ" style="width:100%; padding:8px; border:1px solid #27ae60; border-radius:5px; margin:4px 0 10px 0; font-family:'Kanit'; box-sizing:border-box;">
+        <label style="font-weight:bold;">เหตุผลการปรับเป้าหมาย / บันทึกทบทวนแผน:</label>
+        <textarea id="sy-note" rows="2" placeholder="เช่น ปรับเพิ่มเป้าตามจุดเน้นเขตพื้นที่ฯ" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; font-family:'Kanit'; box-sizing:border-box;">${cell.revisionNote || ''}</textarea>
+      </div>
+    `,
+    showCancelButton: true,
+    confirmButtonText: 'บันทึกข้อมูลปีนี้',
+    cancelButtonText: 'ยกเลิก',
+    confirmButtonColor: '#27ae60',
+    customClass: { container: 'kanit-font' },
+    preConfirm: () => ({
+      kpiId: kpiId,
+      fiscalYear: fiscalYear,
+      originalTarget: document.getElementById('sy-orig').value,
+      revisedTarget: document.getElementById('sy-rev').value,
+      actualResult: document.getElementById('sy-act').value,
+      revisionNote: document.getElementById('sy-note').value.trim()
+    })
+  }).then(r => {
+    if (!r.isConfirmed) return;
+    Swal.fire({ title: 'กำลังบันทึก...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    google.script.run
+      .withSuccessHandler(res => { Swal.fire('สำเร็จ', res.message, 'success'); loadStrategicKpiDashboard(); })
+      .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
+      .saveStrategicKpiYearlyTarget(r.value);
+  });
+}
 
 function renderMappingTable(data) {
   const tbody = document.getElementById('mapping-tbody');

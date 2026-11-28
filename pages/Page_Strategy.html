@@ -36,6 +36,7 @@
     <div onclick="switchStrategyTab('tab-strat-mp')" id="btn-strat-mp" style="cursor:pointer; padding:10px 15px; font-weight:bold; color:#7f8c8d; border-bottom:3px solid transparent;"><i class="fas fa-bullseye"></i> จัดการโครงการหลัก</div>
     <div onclick="switchStrategyTab('tab-strat-map')" id="btn-strat-map" style="cursor:pointer; padding:10px 15px; font-weight:bold; color:#7f8c8d; border-bottom:3px solid transparent;"><i class="fas fa-link"></i> เชื่อมโยงกิจกรรม</div>
     <div onclick="switchStrategyTab('tab-strat-tree')" id="btn-strat-tree" style="cursor:pointer; padding:10px 15px; font-weight:bold; color:#8e44ad; border-bottom:3px solid #8e44ad;"><i class="fas fa-network-wired"></i> ภาพรวมโครงสร้าง</div>
+  <div onclick="switchStrategyTab('tab-strat-kpi')" id="btn-strat-kpi" style="cursor:pointer; padding:10px 15px; font-weight:bold; color:#7f8c8d; border-bottom:3px solid transparent;"><i class="fas fa-chart-line"></i> ตัวชี้วัด 5 ปี (KPI)</div>
   </div>
 
   <!-- Content 1: แผนงาน (SF) -->
@@ -112,6 +113,28 @@
   <div id="tab-strat-tree" class="strategy-tab" style="display:block;">
     <div id="tree-container" style="background:#fdfefe; padding:15px; border-radius:8px; min-height:300px;">
       <div style="text-align:center; padding:50px; color:#7f8c8d;"><i class="fas fa-spinner fa-spin fa-3x"></i><br><br>กำลังประมวลผลโครงสร้างแผนงาน...</div>
+    </div>
+  </div>
+  <!-- Content 5: ตัวชี้วัด 5 ปี (Strategic KPI Matrix) -->
+  <div id="tab-strat-kpi" class="strategy-tab" style="display:none;">
+    <div style="background:#fff; padding:20px; border-radius:8px; border:1px solid #eee;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+        <div>
+          <h3 style="margin:0; color:#2c3e50;"><i class="fas fa-chart-line" style="color:#8e44ad;"></i> ตัวชี้วัดความสำเร็จระดับแผนงาน 5 ปี (Strategic KPI)</h3>
+          <p style="color:#7f8c8d; margin:4px 0 0 0; font-size:0.88rem;">คลิกที่ช่องของแต่ละปีเพื่อกรอกเป้าหมาย, ปรับเป้าจากการทบทวนแผน หรือบันทึกผลดำเนินการจริง</p>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <select id="kpi-sf-filter" onchange="renderStrategicKpiMatrix()" style="padding:8px 12px; border:1px solid #ccc; border-radius:6px; font-family:'Kanit'; min-width:220px;">
+            <option value="ALL">ทุกแผนงาน / กลยุทธ์</option>
+          </select>
+          <button onclick="openStrategicKpiModal()" id="btn-add-strat-kpi" style="background:#8e44ad; color:white; border:none; padding:8px 16px; border-radius:6px; font-family:'Kanit'; font-weight:bold; cursor:pointer;">
+            <i class="fas fa-plus"></i> เพิ่มตัวชี้วัดใหม่
+          </button>
+        </div>
+      </div>
+      <div id="strat-kpi-matrix-container" style="overflow-x:auto;">
+        <div style="text-align:center; padding:40px; color:#7f8c8d;"><i class="fas fa-spinner fa-spin fa-2x"></i><br><br>กำลังโหลดข้อมูลตัวชี้วัด 5 ปี...</div>
+      </div>
     </div>
   </div>
 
