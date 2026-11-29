@@ -6542,6 +6542,7 @@ function submitSfForm() {
   google.script.run.withSuccessHandler(res => {
     alert(res.message); document.getElementById('sfModal').style.display = 'none';
     btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูล'; btn.disabled = false;
+    if (window.AppCache) window.AppCache.strategyKpi = null;
     loadStrategyStructure(true); // โหลดข้อมูลใหม่ทั้งหน้า
   }).withFailureHandler(err => {
     alert("ผิดพลาด: " + err.message);
