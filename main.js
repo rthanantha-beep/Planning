@@ -5894,7 +5894,7 @@ function switchStrategyTab(tabId) {
 
   // ถ้ากดมาที่หน้าภาพรวมโครงสร้าง ให้โหลดข้อมูล Tree View สดๆ ทันที
   if (tabId === 'tab-strat-tree' || tabId === 'tab-strat-map') {
-    loadStrategyStructure(true);
+    loadStrategyStructure();
   } else if (tabId === 'tab-strat-kpi') {
     loadStrategicKpiDashboard();
   }
@@ -6195,7 +6195,7 @@ function openStrategicKpiModal(kpiId = '', defaultSfId = '') {
     if (!r.isConfirmed) return;
     Swal.fire({ title: 'กำลังบันทึก...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
     google.script.run
-      .withSuccessHandler(res => { Swal.fire('สำเร็จ', res.message, 'success'); loadStrategicKpiDashboard(); })
+      .withSuccessHandler(res => { Swal.fire('สำเร็จ', res.message, 'success'); loadStrategicKpiDashboard(true); })
       .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
       .saveStrategicKpi(r.value);
   });
@@ -6245,7 +6245,7 @@ function openEditKpiYearCellModal(kpiId, fiscalYear) {
     if (!r.isConfirmed) return;
     Swal.fire({ title: 'กำลังบันทึก...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
     google.script.run
-      .withSuccessHandler(res => { Swal.fire('สำเร็จ', res.message, 'success'); loadStrategicKpiDashboard(); })
+      .withSuccessHandler(res => { Swal.fire('สำเร็จ', res.message, 'success'); loadStrategicKpiDashboard(true); })
       .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
       .saveStrategicKpiYearlyTarget(r.value);
   });
@@ -6575,7 +6575,7 @@ function submitMpForm() {
   var observerStrategy = new MutationObserver((mutations) => {
     mutations.forEach((m) => { 
       if (m.target.style.display === 'block') { 
-        loadStrategyStructure(true);
+        loadStrategyStructure();
       } 
     });
   });
