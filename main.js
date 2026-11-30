@@ -11873,6 +11873,7 @@ function openSupplyDocModal(reqId, actionType) {
         document.getElementById('gen-contract-date').value = dReqStr;
         document.getElementById('gen-delivery-date').value = dReceipt;
         document.getElementById('gen-receipt-date').value = dReceipt;
+        document.getElementById('gen-pay-method').value = "สำรองจ่าย";
         document.getElementById('gen-pay-date').value = dReceipt;
       }
 
@@ -11937,18 +11938,38 @@ function openSupplyDocModal(reqId, actionType) {
         if (vatItem) originalVat = Number(vatItem.price) || 0;
       }
 
-      document.getElementById('gen-vat-amount').value =
+      const vatVal =
         (data && data.history && data.history.vat !== undefined)
-          ? data.history.vat
-          : ((data && data.original && data.original.vat) ? data.original.vat : originalVat);
+          ? Number(data.history.vat) || 0
+          : ((data && data.original && data.original.vat) ? Number(data.original.vat) || 0 : originalVat);
+      document.getElementById('gen-vat-amount').value = vatVal;
 
-      // 5. คำนวณยอดเงินรวมทั้งสิ้นให้ตรงกับรายการในตาราง + VAT
+      // 5. คำนวณยอดรวมจากรายการในตารางเพื่อเช็กว่าตรงกับประวัติไหม
+      let itemsSum = 0;
+      const qtysNow = document.querySelectorAll('.gen-item-qty');
+      const pricesNow = document.querySelectorAll('.gen-item-price');
+      for (let i = 0; i < qtysNow.length; i++) {
+        itemsSum += (Number(qtysNow[i].value) || 0) * (Number(pricesNow[i].value) || 0);
+      }
+      itemsSum = Number(itemsSum.toFixed(2));
+
+      const autoChk = document.getElementById('gen-auto-calc');
       if (data && data.history && data.history.grandTotal) {
-        document.getElementById('gen-grand-total').value = data.history.grandTotal;
+        const histGrand = Number(data.history.grandTotal) || 0;
+        const histSub = (data.history.subTotal !== undefined && data.history.subTotal !== null && data.history.subTotal !== '')
+          ? Number(data.history.subTotal)
+          : Number(Math.max(0, histGrand - vatVal).toFixed(2));
+        const isMatchedAuto = Math.abs((itemsSum + vatVal) - histGrand) < 0.01 && Math.abs(itemsSum - histSub) < 0.01;
+
+        if (autoChk) autoChk.checked = isMatchedAuto;
+        document.getElementById('gen-sub-total').value = histSub;
+        document.getElementById('gen-grand-total').value = histGrand;
       } else {
-        calcGenTotal();
+        if (autoChk) autoChk.checked = true;
       }
 
+      toggleGenAutoCalc();
+      toggleGenPayFields();
       document.getElementById('supplyDocModal').style.display = 'flex';
     })
     .withFailureHandler(() => {
@@ -11968,18 +11989,15 @@ function filterGenItemsBySource() {
     selectedGroup === 'ALL' || it.accountGroup === selectedGroup
   );
 
-  let sum = 0;
   if (filtered.length > 0) {
     filtered.forEach(it => {
       addGenItemRow(it.name, it.qty, it.unit, it.price);
-      sum += (Number(it.qty) || 0) * (Number(it.price) || 0);
     });
   } else {
     addGenItemRow();
   }
 
-  const vat = Number(document.getElementById('gen-vat-amount')?.value) || 0;
-  document.getElementById('gen-grand-total').value = Number((sum + vat).toFixed(2));
+  calcGenTotal();
 }
 // สั่งสร้างเอกสาร
 function executeGenerateWord() {
@@ -12046,6 +12064,7 @@ function executeGenerateWord() {
     payer: document.getElementById('gen-payer').value || "...........................................",
     payDate: document.getElementById('gen-pay-date').value,
 
+    subTotal: Number(document.getElementById('gen-sub-total').value) || 0,
     grandTotal: Number(document.getElementById('gen-grand-total').value) || 0,
     vatAmount: Number(document.getElementById('gen-vat-amount').value) || 0,
     items: itemsList,
