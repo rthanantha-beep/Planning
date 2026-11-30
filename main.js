@@ -11977,7 +11977,7 @@ function openSupplyDocModal(reqId, actionType) {
       Swal.fire('ข้อผิดพลาด', 'ดึงข้อมูลไม่สำเร็จ', 'error');
       document.getElementById('supplyDocModal').style.display = 'flex';
     })
-    .getProcurementDataWithOriginal(reqId);
+    .getProcurementDataWithOriginal(reqId, actionType);
 }
 function filterGenItemsBySource() {
   const selectedGroup = document.getElementById('gen-source-filter')?.value || 'ALL';
