@@ -11810,16 +11810,22 @@ function getSupplyAccountGroup(src) {
 }
 
 function openSupplyDocModal(reqId, actionType) {
-  document.getElementById('gen-req-id').value = reqId;
-  document.getElementById('gen-action-type').value = actionType || "จัดซื้อ";
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  };
 
-  document.getElementById('gen-vendor').value = "";
-  document.getElementById('gen-items-tbody').innerHTML = '';
-  document.getElementById('gen-rec-reg-no').value = "";
-  document.getElementById('gen-contract-no').value = "";
-  document.getElementById('gen-book-no').value = "";
-  document.getElementById('gen-bill-no').value = "";
-  document.getElementById('gen-payer').value = "";
+  setVal('gen-req-id', reqId);
+  setVal('gen-action-type', actionType || "จัดซื้อ");
+
+  setVal('gen-vendor', "");
+  const tbodyInit = document.getElementById('gen-items-tbody');
+  if (tbodyInit) tbodyInit.innerHTML = '';
+  setVal('gen-rec-reg-no', "");
+  setVal('gen-contract-no', "");
+  setVal('gen-book-no', "");
+  setVal('gen-bill-no', "");
+  setVal('gen-payer', "");
 
   Swal.fire({ title: 'กำลังดึงข้อมูล...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
@@ -11854,27 +11860,27 @@ function openSupplyDocModal(reqId, actionType) {
       let dReqStr = dReq.toISOString().split('T')[0];
 
       if (data && data.history) {
-        document.getElementById('gen-req-date').value = data.history.reqDate || dReqStr;
-        document.getElementById('gen-rec-reg-no').value = data.history.recRegNo || "";
-        document.getElementById('gen-vendor').value = data.history.vendor || "";
-        document.getElementById('gen-contract-type').value = data.history.contractType || "ตกลง";
-        document.getElementById('gen-contract-no').value = data.history.contractNo || "";
-        document.getElementById('gen-contract-date').value = data.history.contractDate || dReqStr;
-        document.getElementById('gen-delivery-date').value = data.history.deliveryDate || dReceipt;
-        document.getElementById('gen-receipt-date').value = data.history.dueDate || dReceipt;
-        document.getElementById('gen-receipt-type').value = data.history.receiptType || "ใบเสร็จรับเงิน";
-        document.getElementById('gen-book-no').value = data.history.bookNo || "";
-        document.getElementById('gen-bill-no').value = data.history.billNo || "";
-        document.getElementById('gen-pay-method').value = data.history.payMethod || "สำรองจ่าย";
-        document.getElementById('gen-payer').value = data.history.payer || "";
-        document.getElementById('gen-pay-date').value = data.history.payDate || dReceipt;
+        setVal('gen-req-date', data.history.reqDate || dReqStr);
+        setVal('gen-rec-reg-no', data.history.recRegNo || "");
+        setVal('gen-vendor', data.history.vendor || "");
+        setVal('gen-contract-type', data.history.contractType || "ตกลง");
+        setVal('gen-contract-no', data.history.contractNo || "");
+        setVal('gen-contract-date', data.history.contractDate || dReqStr);
+        setVal('gen-delivery-date', data.history.deliveryDate || dReceipt);
+        setVal('gen-receipt-date', data.history.dueDate || dReceipt);
+        setVal('gen-receipt-type', data.history.receiptType || "ใบเสร็จรับเงิน");
+        setVal('gen-book-no', data.history.bookNo || "");
+        setVal('gen-bill-no', data.history.billNo || "");
+        setVal('gen-pay-method', data.history.payMethod || "สำรองจ่าย");
+        setVal('gen-payer', data.history.payer || "");
+        setVal('gen-pay-date', data.history.payDate || dReceipt);
       } else {
-        document.getElementById('gen-req-date').value = dReqStr;
-        document.getElementById('gen-contract-date').value = dReqStr;
-        document.getElementById('gen-delivery-date').value = dReceipt;
-        document.getElementById('gen-receipt-date').value = dReceipt;
-        document.getElementById('gen-pay-method').value = "สำรองจ่าย";
-        document.getElementById('gen-pay-date').value = dReceipt;
+        setVal('gen-req-date', dReqStr);
+        setVal('gen-contract-date', dReqStr);
+        setVal('gen-delivery-date', dReceipt);
+        setVal('gen-receipt-date', dReceipt);
+        setVal('gen-pay-method', "สำรองจ่าย");
+        setVal('gen-pay-date', dReceipt);
       }
 
       // 1. ดึงรายการพัสดุ (เรียงลำดับ: ประวัติที่เคยแก้ -> ชีต Disbursement_Items -> ข้อมูลหน้าเว็บ)
@@ -11942,7 +11948,7 @@ function openSupplyDocModal(reqId, actionType) {
         (data && data.history && data.history.vat !== undefined)
           ? Number(data.history.vat) || 0
           : ((data && data.original && data.original.vat) ? Number(data.original.vat) || 0 : originalVat);
-      document.getElementById('gen-vat-amount').value = vatVal;
+      setVal('gen-vat-amount', vatVal);
 
       // 5. คำนวณยอดรวมจากรายการในตารางเพื่อเช็กว่าตรงกับประวัติไหม
       let itemsSum = 0;
@@ -11962,20 +11968,23 @@ function openSupplyDocModal(reqId, actionType) {
         const isMatchedAuto = Math.abs((itemsSum + vatVal) - histGrand) < 0.01 && Math.abs(itemsSum - histSub) < 0.01;
 
         if (autoChk) autoChk.checked = isMatchedAuto;
-        document.getElementById('gen-sub-total').value = histSub;
-        document.getElementById('gen-grand-total').value = histGrand;
+        setVal('gen-sub-total', histSub);
+        setVal('gen-grand-total', histGrand);
       } else {
         if (autoChk) autoChk.checked = true;
       }
 
-      toggleGenAutoCalc();
-      toggleGenPayFields();
-      document.getElementById('supplyDocModal').style.display = 'flex';
+      if (typeof toggleGenAutoCalc === 'function') toggleGenAutoCalc();
+      if (typeof toggleGenPayFields === 'function') toggleGenPayFields();
+
+      const modalEl = document.getElementById('supplyDocModal');
+      if (modalEl) modalEl.style.display = 'flex';
     })
     .withFailureHandler(() => {
       Swal.close();
       Swal.fire('ข้อผิดพลาด', 'ดึงข้อมูลไม่สำเร็จ', 'error');
-      document.getElementById('supplyDocModal').style.display = 'flex';
+      const modalEl = document.getElementById('supplyDocModal');
+      if (modalEl) modalEl.style.display = 'flex';
     })
     .getProcurementDataWithOriginal(reqId, actionType);
 }
@@ -12064,7 +12073,7 @@ function executeGenerateWord() {
     payer: document.getElementById('gen-payer').value || "...........................................",
     payDate: document.getElementById('gen-pay-date').value,
 
-    subTotal: Number(document.getElementById('gen-sub-total').value) || 0,
+    subTotal: Number(document.getElementById('gen-sub-total')?.value) || 0,
     grandTotal: Number(document.getElementById('gen-grand-total').value) || 0,
     vatAmount: Number(document.getElementById('gen-vat-amount').value) || 0,
     items: itemsList,
