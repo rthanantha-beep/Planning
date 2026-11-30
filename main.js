@@ -5976,7 +5976,13 @@ function renderStrategicKpiMatrix() {
           <thead>
             <tr style="background:#f8f9fa; border-bottom:2px solid #dee2e6;">
               <th style="padding:10px; text-align:left; min-width:260px;">ตัวชี้วัดความสำเร็จ (KPI)</th>
-              ${years.map(y => `<th style="padding:10px; text-align:center; min-width:120px;">ปี 25${y}</th>`).join('')}
+              ${years.map(y => {
+  const ay = parseInt(y, 10) - 1;
+  return `<th style="padding:8px 10px; text-align:center; min-width:130px; line-height:1.3;">
+    <div>ปีงบฯ 25${y}</div>
+    <div style="font-size:0.74rem; font-weight:normal; color:#7f8c8d;">(ผลปีการศึกษา 25${ay})</div>
+  </th>`;
+}).join('')}
               ${data.isAdmin ? `<th style="padding:10px; text-align:center; width:70px;">แก้</th>` : ''}
             </tr>
           </thead>
@@ -6083,7 +6089,8 @@ function renderKpiModalTargetInputs_(kpiId) {
     const val = typedMap[fy] !== undefined ? typedMap[fy] : savedVal;
     html += `
       <div style="background:#f8f9fa; padding:6px 8px; border-radius:6px; border:1px solid #e0e6ed; text-align:center;">
-        <label style="display:block; font-size:0.78rem; font-weight:bold; color:#8e44ad; margin-bottom:3px;">ปี 25${fy}</label>
+        <label style="display:block; font-size:0.78rem; font-weight:bold; color:#8e44ad; margin-bottom:2px;">ปีงบฯ 25${fy}</label>
+        <div style="font-size:0.68rem; color:#7f8c8d; margin-bottom:4px;">(ปีการศึกษา 25${y - 1})</div>
         <input type="number" step="0.01" class="sk-yr-target" data-fy="${fy}" value="${val}" placeholder="เป้า" style="width:100%; padding:6px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; text-align:center; box-sizing:border-box;">
       </div>`;
   }
@@ -6208,8 +6215,7 @@ function openEditKpiYearCellModal(kpiId, fiscalYear) {
   const cell = data.targetsMap[`${kpiId}_${fiscalYear}`] || {};
 
   Swal.fire({
-    title: `บันทึก/ทบทวนเป้า ปี 25${fiscalYear}`,
-    html: `
+title: `บันทึก/ทบทวนเป้า ปีงบฯ 25${fiscalYear} (ผลปีการศึกษา 25${parseInt(fiscalYear, 10) - 1})`,    html: `
       <div style="text-align:left; font-size:0.9rem;">
         <div style="color:#8e44ad; font-weight:bold; margin-bottom:10px;">${k ? k.name : kpiId} (${k ? k.unit : ''})</div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
@@ -6222,7 +6228,7 @@ function openEditKpiYearCellModal(kpiId, fiscalYear) {
             <input type="number" step="0.01" id="sy-rev" value="${cell.revisedTarget || ''}" placeholder="เว้นว่างถ้าไม่ปรับ" style="width:100%; padding:8px; border:1px solid #8e44ad; border-radius:5px; font-family:'Kanit'; box-sizing:border-box;">
           </div>
         </div>
-        <label style="font-weight:bold; color:#27ae60;">ผลดำเนินการจริง (ปี 25${fiscalYear}):</label>
+        <label style="font-weight:bold; color:#27ae60;">ผลดำเนินการจริง (ปีงบฯ 25${fiscalYear} / ปีการศึกษา 25${parseInt(fiscalYear, 10) - 1}):</label>
         <input type="number" step="0.01" id="sy-act" value="${cell.actualResult || ''}" placeholder="เว้นว่างถ้ายังไม่สิ้นปี หรือให้ระบบดึงจากโครงการ" style="width:100%; padding:8px; border:1px solid #27ae60; border-radius:5px; margin:4px 0 10px 0; font-family:'Kanit'; box-sizing:border-box;">
         <label style="font-weight:bold;">เหตุผลการปรับเป้าหมาย / บันทึกทบทวนแผน:</label>
         <textarea id="sy-note" rows="2" placeholder="เช่น ปรับเพิ่มเป้าตามจุดเน้นเขตพื้นที่ฯ" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:5px; font-family:'Kanit'; box-sizing:border-box;">${cell.revisionNote || ''}</textarea>
@@ -8203,6 +8209,7 @@ window.onload = async function() {
     const counts = bundle.counts || {};
     const preloadedSupplyRes = bundle.supplyRes || null;
     const preloadedDisbApproveRes = bundle.disbApproveRes || null;
+    const preloadedReconRes = bundle.reconRes || null;
     const preloadedStrategyRes = bundle.strategyRes || null;
     const preloadedStrategyKpiRes = bundle.strategyKpiRes || null;
 
@@ -8322,7 +8329,7 @@ window.onload = async function() {
       Swal.fire({
           icon: 'error',
           title: 'หน้าจอโหลดล้มเหลว',
-          text: 'พบปัญหา INTERNAL จากฝั่งเซิร์ฟเวอร์ (Google) กรุณารีเฟรชหน้าเว็บอีกครั้ง หรือตรวจสอบฟังก์ชัน getCurrentUserInfo ในหลังบ้านครับ',
+          text: 'เกิดข้อผิดพลาด: ' + (error?.message || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณารีเฟรชหน้าเว็บอีกครั้ง'),
           customClass: { container: 'kanit-font' }
       });
   }
