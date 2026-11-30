@@ -576,12 +576,25 @@ function openAmendReviewModal(projectId) {
           document.getElementById('amend-admin-source-select').style.display = 'block';
           document.getElementById('amend-other-source-display').style.display = 'none';
           
-          // ดึงรายชื่อแหล่งเงินจากระบบงบกลาง
-          google.script.run.withSuccessHandler(data => {
-            let opt = '<option value="">-- เลือกกองเงินจากงบกลาง --</option>';
-            data.summary.forEach(s => { opt += `<option value="${s.source}">${s.source} (เหลือ ${s.balance.toLocaleString()} บ.)</option>`; });
-            document.getElementById('amend-budget-source').innerHTML = opt;
-          }).getCentralBudgetDashboard(projectId.substring(0, 2));
+          const targetYear = String(projectId).substring(0, 2);
+          const sourceSel = document.getElementById('amend-budget-source');
+          sourceSel.innerHTML = '<option value="">-- กำลังโหลดกองเงินงบกลาง... --</option>';
+
+          google.script.run
+            .withSuccessHandler(data => {
+              let opt = '<option value="">-- เลือกกองเงินจากงบกลาง --</option>';
+              if (data && data.summary && data.summary.length > 0) {
+                data.summary.forEach(s => {
+                  opt += `<option value="${s.source}">${s.source} (เหลือ ${Number(s.balance).toLocaleString()} บ.)</option>`;
+                });
+                opt = '<option value="">-- ไม่พบกองเงินงบกลางปี ' + targetYear + ' --</option>';
+              }
+              sourceSel.innerHTML = opt;
+            })
+            .withFailureHandler(err => {
+              sourceSel.innerHTML = `<option value="">โหลดกองเงินไม่สำเร็จ: ${err.message}</option>`;
+            })
+            .getCentralBudgetDashboard(targetYear);
        } else {
           document.getElementById('amend-admin-source-select').style.display = 'none';
           document.getElementById('amend-other-source-display').style.display = 'block';
