@@ -11744,13 +11744,58 @@ function addGenItemRow(name = "", qty = 1, unit = "", price = 0) {
     calcGenTotal();
 }
 
+function toggleGenAutoCalc() {
+    const isAuto = document.getElementById('gen-auto-calc')?.checked ?? true;
+    const subEl = document.getElementById('gen-sub-total');
+    const grandEl = document.getElementById('gen-grand-total');
+
+    [subEl, grandEl].forEach(el => {
+        if (!el) return;
+        el.readOnly = isAuto;
+        el.style.backgroundColor = isAuto ? '#e9ecef' : '#ffffff';
+        el.style.cursor = isAuto ? 'not-allowed' : 'text';
+    });
+
+    if (subEl) subEl.style.color = isAuto ? '#566573' : '#2c3e50';
+    if (grandEl) grandEl.style.color = isAuto ? '#7f8c8d' : '#c0392b';
+
+    if (isAuto) {
+        calcGenTotal();
+    }
+}
+
+function toggleGenPayFields() {
+    const method = document.getElementById('gen-pay-method')?.value;
+    const payDateEl = document.getElementById('gen-pay-date');
+    const hintEl = document.getElementById('gen-credit-hint');
+    const isCredit = (method === 'เครดิต');
+
+    if (payDateEl) {
+        payDateEl.disabled = isCredit;
+        payDateEl.style.backgroundColor = isCredit ? '#e9ecef' : '#ffffff';
+        payDateEl.style.cursor = isCredit ? 'not-allowed' : 'text';
+    }
+    if (hintEl) hintEl.style.display = isCredit ? 'block' : 'none';
+}
+
 function calcGenTotal() {
+    const isAuto = document.getElementById('gen-auto-calc')?.checked ?? true;
+    if (!isAuto) return;
+
     let total = 0;
     const qtys = document.querySelectorAll('.gen-item-qty');
     const prices = document.querySelectorAll('.gen-item-price');
-    for(let i=0; i<qtys.length; i++) { total += (Number(qtys[i].value) * Number(prices[i].value)); }
-    const vat = Number(document.getElementById('gen-vat-amount').value) || 0;
-    document.getElementById('gen-grand-total').value = total + vat;
+    for (let i = 0; i < qtys.length; i++) {
+        total += (Number(qtys[i].value) || 0) * (Number(prices[i].value) || 0);
+    }
+    const subTotal = Number(total.toFixed(2));
+    const vat = Number(document.getElementById('gen-vat-amount')?.value) || 0;
+    const grandTotal = Number((subTotal + vat).toFixed(2));
+
+    const subEl = document.getElementById('gen-sub-total');
+    const grandEl = document.getElementById('gen-grand-total');
+    if (subEl) subEl.value = subTotal;
+    if (grandEl) grandEl.value = grandTotal;
 }
 
 // 🌟 2. เปิด Modal (ดึงประวัติมาแสดง และดึงรายการของต้นฉบับมาแปะ)
