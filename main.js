@@ -2744,8 +2744,9 @@ document.addEventListener("DOMContentLoaded", function() {
             const data = JSON.parse(decodeURIComponent(reqDataJson));
             document.getElementById('amend-reason').value = data.reason || "";
             
-            if (data.isAddBudget === 'yes') {
-                document.querySelector('input[name="amendBudgetType"][value="increase"]').checked = true;
+            if (data.isAddBudget === 'increase' || data.isAddBudget === 'yes') {
+                const rad = document.querySelector('input[name="amendBudgetType"][value="increase"]');
+                if (rad) rad.checked = true;
                 document.getElementById('amend-add-amount').value = data.addAmount || "";
                 toggleAmendBudget();
             }
@@ -2831,7 +2832,10 @@ function toggleAmendBudget() {
           });
        }
     });
-
+    if (actionType === 'draft' && !reason && itemsData.length === 0) {
+       alert("ยังไม่ได้กรอกข้อมูลคำร้อง ระบบจะไม่บันทึกทับข้อมูลเดิมครับ");
+       return;
+    }
     if (actionType === 'submit' && itemsData.length === 0) {
        alert("กรุณากรอกรายการตารางที่ขอเปลี่ยนแปลงอย่างน้อย 1 แถวครับ"); return;
     }
