@@ -581,7 +581,7 @@ function openAmendReviewModal(projectId) {
             let opt = '<option value="">-- เลือกกองเงินจากงบกลาง --</option>';
             data.summary.forEach(s => { opt += `<option value="${s.source}">${s.source} (เหลือ ${s.balance.toLocaleString()} บ.)</option>`; });
             document.getElementById('amend-budget-source').innerHTML = opt;
-          }).getCentralBudgetDashboard(new Date().getFullYear().toString().substring(2));
+          }).getCentralBudgetDashboard(projectId.substring(0, 2));
        } else {
           document.getElementById('amend-admin-source-select').style.display = 'none';
           document.getElementById('amend-other-source-display').style.display = 'block';
