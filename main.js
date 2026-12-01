@@ -5203,19 +5203,21 @@ function openReconActionModal(reqId, requestedTotal) {
           th, td { border: 1px solid #000000; padding: 5px; }
           .header-row { background-color: #27ae60; color: #ffffff; font-weight: bold; text-align: center; }
           .title-row { background-color: #f2f2f2; font-weight: bold; }
+          .strike-row td { color: #7f8c8d; text-decoration: line-through; background-color: #f8f9f9; }
+          .added-row { background-color: #fef9e7; }
         </style>
       </head>
       <body>
         <table>
-          <tr><td colspan="6" style="font-size: 18px; font-weight: bold; text-align: center;">รายละเอียดขอจัดซื้อ/จัดจ้างพัสดุ</td></tr>
-          <tr><td colspan="2" class="title-row">รหัสคำขอ:</td><td colspan="4">${item.reqId}</td></tr>
-          <tr><td colspan="2" class="title-row">ชื่อโครงการ:</td><td colspan="4">${item.projectName}</td></tr>
-          <tr><td colspan="2" class="title-row">สังกัด/งาน:</td><td colspan="4">${item.projectSection || '-'}</td></tr>
-          <tr><td colspan="2" class="title-row">ผู้ขอเบิก:</td><td colspan="4">${item.requesterName}</td></tr>
-          <tr><td colspan="2" class="title-row">ความประสงค์:</td><td colspan="4">${item.actionType || '-'} ${item.itemCategory || '-'} เพื่อ ${item.objective || '-'}</td></tr>
-          <tr><td colspan="2" class="title-row">แหล่งงบประมาณ:</td><td colspan="4">${item.fundingSource || '-'}</td></tr>
-          <tr><td colspan="2" class="title-row">คณะกรรมการตรวจรับ:</td><td colspan="4">1. ${item.comm1 || '-'} | 2. ${item.comm2 || '-'} | 3. ${item.comm3 || '-'}</td></tr>
-          <tr><td colspan="6"></td></tr>
+          <tr><td colspan="7" style="font-size: 18px; font-weight: bold; text-align: center;">รายละเอียดขอจัดซื้อ/จัดจ้างพัสดุ (ฉบับจัดซื้อจริง)</td></tr>
+          <tr><td colspan="2" class="title-row">รหัสคำขอ:</td><td colspan="5">${item.reqId}</td></tr>
+          <tr><td colspan="2" class="title-row">ชื่อโครงการ:</td><td colspan="5">${item.projectName}</td></tr>
+          <tr><td colspan="2" class="title-row">สังกัด/งาน:</td><td colspan="5">${item.projectSection || '-'}</td></tr>
+          <tr><td colspan="2" class="title-row">ผู้ขอเบิก:</td><td colspan="5">${item.requesterName}</td></tr>
+          <tr><td colspan="2" class="title-row">ความประสงค์:</td><td colspan="5">${item.actionType || '-'} ${item.itemCategory || '-'} เพื่อ ${item.objective || '-'}</td></tr>
+          <tr><td colspan="2" class="title-row">แหล่งงบประมาณ:</td><td colspan="5">${item.fundingSource || '-'}</td></tr>
+          <tr><td colspan="2" class="title-row">คณะกรรมการตรวจรับ:</td><td colspan="5">1. ${item.comm1 || '-'} | 2. ${item.comm2 || '-'} | 3. ${item.comm3 || '-'}</td></tr>
+          <tr><td colspan="7"></td></tr>
           <tr class="header-row">
             <th>ลำดับ</th>
             <th>รายการพัสดุ</th>
@@ -5223,37 +5225,73 @@ function openReconActionModal(reqId, requestedTotal) {
             <th>จำนวน/หน่วยนับ</th>
             <th>ราคา/หน่วย (บาท)</th>
             <th>จำนวนเงินรวม (บาท)</th>
+            <th>หมายเหตุ</th>
           </tr>
     `;
 
     let sum = 0;
-    if (item.items && item.items.length > 0) {
-        item.items.forEach((it, idx) => {
-            if (it.name === '#SYS_VAT#' || it.name === '#SYS_SHIPPING#') return;
+    const validItems = (item.items || []).filter(it => it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#');
+    const activeItems = validItems.filter(it => it.status !== 'ยกเลิก' && it.status !== 'แจงย่อยแล้ว');
+    const inactiveItems = validItems.filter(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว');
+
+    if (activeItems.length > 0) {
+        activeItems.forEach((it, idx) => {
             let lineTotal = Number(it.qty) * Number(it.price);
             sum += lineTotal;
             let itemSrc = it.fundingSource || fallbackSrc;
             let qtyWithUnit = `${it.qty} ${it.unit || ''}`.trim();
+            let rowClass = (it.status === 'เพิ่มเติม') ? ' class="added-row"' : '';
+            let noteTxt = it.note || (it.status === 'เพิ่มเติม' ? 'เพิ่มรายการตอนส่งบิล' : '');
             tableHtml += `
-          <tr>
+          <tr${rowClass}>
             <td align="center">${idx + 1}</td>
             <td>${it.name}</td>
             <td align="center">${itemSrc}</td>
             <td align="center">${qtyWithUnit}</td>
             <td align="right">${Number(it.price).toFixed(2)}</td>
             <td align="right">${lineTotal.toFixed(2)}</td>
+            <td>${noteTxt}</td>
           </tr>
         `;
         });
     } else {
-        tableHtml += `<tr><td colspan="6" align="center">ไม่มีข้อมูลรายการสิ่งของ</td></tr>`;
+        tableHtml += `<tr><td colspan="7" align="center">ไม่มีข้อมูลรายการสิ่งของ</td></tr>`;
     }
 
     tableHtml += `
           <tr>
             <td colspan="5" align="right" class="title-row">รวมเป็นเงินทั้งสิ้น (บาท)</td>
             <td align="right" class="title-row" style="color: red;">${sum.toFixed(2)}</td>
+            <td class="title-row"></td>
           </tr>
+    `;
+
+    // แสดงรายการเดิมที่ยกเลิก / แจงย่อยแล้วไว้ด้านล่าง (ขีดฆ่า + ไม่นำมารวมยอด)
+    if (inactiveItems.length > 0) {
+        tableHtml += `
+          <tr><td colspan="7"></td></tr>
+          <tr><td colspan="7" style="background-color:#eaeded; font-weight:bold; color:#566573;">รายการเดิมที่ไม่ได้จัดซื้อ / แจงย่อยแล้ว (ไม่นำมารวมยอด)</td></tr>
+        `;
+        inactiveItems.forEach((it) => {
+            let lineTotal = Number(it.qty) * Number(it.price);
+            let itemSrc = it.fundingSource || fallbackSrc;
+            let qtyWithUnit = `${it.qty} ${it.unit || ''}`.trim();
+            let noteTxt = `[${it.status}] ${it.note || ''}`.trim();
+            tableHtml += `
+          <tr class="strike-row">
+            <td align="center">-</td>
+            <td>${it.name}</td>
+            <td align="center">${itemSrc}</td>
+            <td align="center">${qtyWithUnit}</td>
+            <td align="right">${Number(it.price).toFixed(2)}</td>
+            <td align="right">${lineTotal.toFixed(2)}</td>
+            <td style="text-decoration:none; color:#c0392b;">${noteTxt}</td>
+          </tr>
+        `;
+        });
+    }
+
+    tableHtml += `
         </table>
       </body>
       </html>
@@ -10927,12 +10965,32 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
    let parsedItems = [];
    try { parsedItems = JSON.parse(decodeURIComponent(itemsJsonStr)); } catch(e) { parsedItems = []; }
 
-   // กรองเอาเฉพาะรายการสินค้าจริง (ไม่เอา VAT / ค่าส่ง)
-   const realItems = parsedItems.filter(it => it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#');
+   // รายการเดิมจาก ผง.2 (กรอง VAT/Shipping ออก)
+   const originalItems = parsedItems
+     .filter(it => it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#')
+     .map((it, idx) => ({
+       uid: 'orig_' + idx,
+       name: String(it.name || '').trim(),
+       qty: Number(it.qty) || 1,
+       unit: String(it.unit || '').trim(),
+       price: Number(it.price) || 0,
+       status: it.status || 'ปกติ', // ปกติ | ยกเลิก | แจงย่อยแล้ว | เพิ่มเติม
+       note: it.note || '',
+       isOriginal: (it.status !== 'เพิ่มเติม')
+     }));
 
-   // เก็บสถานะบิลแต่ละใบในหน่วยความจำ [{ id, file, previewUrl, amount, selectedItems: Set }]
+   let addedItems = []; // รายการที่เพิ่มใหม่หรือแจงย่อยในรอบนี้
+   let addedCounter = 0;
    let billList = [];
    let uidCounter = 0;
+   let isAdjustOpen = false;
+
+   // ดึงเฉพาะรายการที่ "ซื้อจริง" เพื่อนำไปสร้างปุ่มชิปเชื่อมโยงบิล
+   const getActiveLinkableItems = () => {
+       const activeOrig = originalItems.filter(it => it.status !== 'ยกเลิก' && it.status !== 'แจงย่อยแล้ว');
+       const activeAdded = addedItems.filter(it => String(it.name || '').trim() !== '');
+       return [...activeOrig, ...activeAdded];
+   };
 
    const updateSummaryBar = () => {
        const countEl = document.getElementById('billTotalCount');
@@ -10945,14 +11003,149 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
        }
    };
 
+   const renderAdjustPanel = () => {
+       const panel = document.getElementById('billAdjustBody');
+       const badge = document.getElementById('billAdjustBadge');
+       if (!panel) return;
+
+       const changedCount = originalItems.filter(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว').length + addedItems.length;
+       if (badge) {
+           badge.textContent = changedCount > 0 ? `ปรับปรุงแล้ว ${changedCount} รายการ` : 'ไม่ตรงแผน / แจงย่อย กดที่นี่';
+           badge.style.background = changedCount > 0 ? '#8e44ad' : '#eef2f7';
+           badge.style.color = changedCount > 0 ? '#fff' : '#566573';
+       }
+
+       panel.style.display = isAdjustOpen ? 'block' : 'none';
+       if (!isAdjustOpen) return;
+
+       const origHtml = originalItems.map((it) => {
+           const isStrike = (it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว');
+           const statusTag = it.status === 'ยกเลิก'
+               ? `<span style="background:#fdedec; color:#c0392b; font-size:0.72rem; padding:1px 6px; border-radius:4px; margin-left:4px;">ไม่ได้จัดซื้อ</span>`
+               : (it.status === 'แจงย่อยแล้ว'
+                   ? `<span style="background:#ebf5fb; color:#2471a3; font-size:0.72rem; padding:1px 6px; border-radius:4px; margin-left:4px;">แจงย่อยแล้ว</span>`
+                   : '');
+
+           return `
+             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:6px 8px; border-bottom:1px solid #eee; background:${isStrike ? '#f8f9f9' : '#fff'};">
+               <div style="flex:1; font-size:0.82rem; color:${isStrike ? '#95a5a6' : '#2c3e50'}; ${isStrike ? 'text-decoration:line-through;' : ''}">
+                 ${it.name} <span style="font-size:0.75rem; color:#7f8c8d;">(${it.qty} ${it.unit} × ${it.price.toLocaleString()} บ.)</span>${statusTag}
+               </div>
+               <div style="display:flex; gap:4px; flex-shrink:0;">
+                 ${!isStrike ? `
+                   <button type="button" class="btn-split-orig" data-uid="${it.uid}" style="background:#ebf5fb; color:#2980b9; border:1px solid #aed6f1; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit';" title="แตกเป็นรายการย่อย">↳ แจงย่อย</button>
+                   <button type="button" class="btn-cancel-orig" data-uid="${it.uid}" style="background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit';" title="ไม่ได้จัดซื้อรายการนี้">✕ ไม่ได้ซื้อ</button>
+                 ` : `
+                   <button type="button" class="btn-restore-orig" data-uid="${it.uid}" style="background:#eafaf1; color:#27ae60; border:1px solid #a9dfbf; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit';">↺ คืนค่า</button>
+                 `}
+               </div>
+             </div>`;
+       }).join('');
+
+       const addedHtml = addedItems.map((ad, idx) => `
+         <div style="display:grid; grid-template-columns: 2.2fr 0.7fr 0.8fr 1fr auto; gap:5px; align-items:center; padding:6px; background:#fef9e7; border:1px solid #f9e79f; border-radius:6px; margin-top:6px;">
+           <input type="text" class="inp-add-name" data-id="${ad.id}" value="${String(ad.name).replace(/"/g, '&quot;')}" placeholder="ชื่อรายการที่ซื้อจริง *" style="padding:4px 6px; border:1px solid #ccc; border-radius:4px; font-size:0.8rem; font-family:'Kanit';">
+           <input type="number" step="any" min="0" class="inp-add-qty" data-id="${ad.id}" value="${ad.qty}" placeholder="จำนวน" style="padding:4px 5px; border:1px solid #ccc; border-radius:4px; font-size:0.8rem; font-family:'Kanit';">
+           <input type="text" class="inp-add-unit" data-id="${ad.id}" value="${String(ad.unit).replace(/"/g, '&quot;')}" placeholder="หน่วย" style="padding:4px 5px; border:1px solid #ccc; border-radius:4px; font-size:0.8rem; font-family:'Kanit';">
+           <input type="number" step="0.01" min="0" class="inp-add-price" data-id="${ad.id}" value="${ad.price}" placeholder="ราคา/หน่วย" style="padding:4px 5px; border:1px solid #ccc; border-radius:4px; font-size:0.8rem; font-family:'Kanit';">
+           <button type="button" class="btn-del-add" data-id="${ad.id}" style="background:#e74c3c; color:#fff; border:none; border-radius:4px; padding:4px 7px; font-size:0.75rem; cursor:pointer;">✕</button>
+           <div style="grid-column: 1 / -1; font-size:0.72rem; color:#9a7d0a;">หมายเหตุ: ${ad.note}</div>
+         </div>
+       `).join('');
+
+       panel.innerHTML = `
+         <div style="border:1px solid #e5e8e8; border-radius:6px; overflow:hidden; margin-bottom:8px;">
+           ${origHtml || '<div style="padding:8px; font-size:0.8rem; color:#95a5a6;">ไม่มีรายการเดิม</div>'}
+         </div>
+         ${addedHtml}
+         <button type="button" id="btnAddNewActualItem" style="margin-top:8px; width:100%; padding:6px; background:#fef9e7; color:#b7950b; border:1px dashed #f1c40f; border-radius:6px; font-size:0.82rem; font-weight:bold; cursor:pointer; font-family:'Kanit';">
+           + เพิ่มรายการที่จัดซื้อจริง (เพิ่มเติม / ทดแทน)
+         </button>`;
+
+       panel.querySelectorAll('.btn-cancel-orig').forEach(btn => {
+           btn.addEventListener('click', () => {
+               const it = originalItems.find(x => x.uid === btn.dataset.uid);
+               if (it) {
+                   it.status = 'ยกเลิก';
+                   it.note = 'ไม่ได้จัดซื้อ';
+                   billList.forEach(b => b.selectedItems.delete(it.name));
+                   renderAdjustPanel();
+                   renderBillList();
+               }
+           });
+       });
+
+       panel.querySelectorAll('.btn-split-orig').forEach(btn => {
+           btn.addEventListener('click', () => {
+               const it = originalItems.find(x => x.uid === btn.dataset.uid);
+               if (it) {
+                   it.status = 'แจงย่อยแล้ว';
+                   it.note = 'แจงรายละเอียดรายการย่อยตอนส่งบิล';
+                   billList.forEach(b => b.selectedItems.delete(it.name));
+                   addedCounter++;
+                   addedItems.push({ id: addedCounter, name: '', qty: 1, unit: 'ชิ้น', price: '', note: `แจงย่อยจาก: ${it.name}` });
+                   renderAdjustPanel();
+                   renderBillList();
+               }
+           });
+       });
+
+       panel.querySelectorAll('.btn-restore-orig').forEach(btn => {
+           btn.addEventListener('click', () => {
+               const it = originalItems.find(x => x.uid === btn.dataset.uid);
+               if (it) {
+                   it.status = 'ปกติ';
+                   it.note = '';
+                   renderAdjustPanel();
+                   renderBillList();
+               }
+           });
+       });
+
+       const bindAddInput = (selector, field) => {
+           panel.querySelectorAll(selector).forEach(inp => {
+               inp.addEventListener('input', () => {
+                   const ad = addedItems.find(x => x.id === Number(inp.dataset.id));
+                   if (ad) ad[field] = inp.value;
+                   if (field === 'name') renderBillList(); // อัปเดตชื่อปุ่มชิปด้านล่างแบบเรียลไทม์
+               });
+           });
+       };
+       bindAddInput('.inp-add-name', 'name');
+       bindAddInput('.inp-add-qty', 'qty');
+       bindAddInput('.inp-add-unit', 'unit');
+       bindAddInput('.inp-add-price', 'price');
+
+       panel.querySelectorAll('.btn-del-add').forEach(btn => {
+           btn.addEventListener('click', () => {
+               const delObj = addedItems.find(x => x.id === Number(btn.dataset.id));
+               if (delObj) billList.forEach(b => b.selectedItems.delete(delObj.name));
+               addedItems = addedItems.filter(x => x.id !== Number(btn.dataset.id));
+               renderAdjustPanel();
+               renderBillList();
+           });
+       });
+
+       const btnAddNew = document.getElementById('btnAddNewActualItem');
+       if (btnAddNew) {
+           btnAddNew.addEventListener('click', () => {
+               addedCounter++;
+               addedItems.push({ id: addedCounter, name: '', qty: 1, unit: 'รายการ', price: '', note: 'เพิ่มรายการตอนส่งบิล' });
+               renderAdjustPanel();
+           });
+       }
+   };
+
    const renderBillList = () => {
        const container = document.getElementById('billCardsContainer');
        if (!container) return;
 
+       const linkableItems = getActiveLinkableItems();
+
        if (billList.length === 0) {
            container.innerHTML = `
-             <div style="text-align:center; padding:25px 10px; color:#95a5a6; border:1px dashed #d5dbdb; border-radius:10px; background:#fafafa;">
-               <i class="fas fa-receipt" style="font-size:2rem; margin-bottom:8px; color:#bdc3c7;"></i><br>
+             <div style="text-align:center; padding:22px 10px; color:#95a5a6; border:1px dashed #d5dbdb; border-radius:10px; background:#fafafa;">
+               <i class="fas fa-receipt" style="font-size:1.8rem; margin-bottom:6px; color:#bdc3c7;"></i><br>
                ยังไม่มีบิล กรุณากดปุ่มด้านบนเพื่อเลือกรูปบิล (เลือกได้หลายใบพร้อมกัน)
              </div>`;
            updateSummaryBar();
@@ -10962,62 +11155,61 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
        container.innerHTML = billList.map((bill, idx) => {
            const isPdf = !bill.file.type.startsWith('image/');
            const thumbHtml = isPdf
-               ? `<div style="width:56px; height:56px; border-radius:8px; background:#fdedec; color:#e74c3c; display:flex; align-items:center; justify-content:center; font-size:1.5rem; flex-shrink:0; border:1px solid #fadbd8;"><i class="fas fa-file-pdf"></i></div>`
-               : `<img src="${bill.previewUrl}" style="width:56px; height:56px; object-fit:cover; border-radius:8px; flex-shrink:0; border:1px solid #d5dbdb;">`;
+               ? `<div style="width:52px; height:52px; border-radius:8px; background:#fdedec; color:#e74c3c; display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0; border:1px solid #fadbd8;"><i class="fas fa-file-pdf"></i></div>`
+               : `<img src="${bill.previewUrl}" style="width:52px; height:52px; object-fit:cover; border-radius:8px; flex-shrink:0; border:1px solid #d5dbdb;">`;
 
            let chipsHtml = '';
-           if (realItems.length === 0) {
-               chipsHtml = `<span style="font-size:0.78rem; color:#95a5a6;">ไม่มีรายการย่อย (บันทึกเป็น "ไม่ได้ระบุ")</span>`;
+           if (linkableItems.length === 0) {
+               chipsHtml = `<span style="font-size:0.78rem; color:#95a5a6;">ไม่มีรายการ (บันทึกเป็น "ไม่ได้ระบุ")</span>`;
            } else {
-               const allSelected = bill.selectedItems.size === realItems.length;
+               const allSelected = bill.selectedItems.size === linkableItems.length;
                chipsHtml = `
                  <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:4px;">
-                   <button type="button" class="btn-chip-all" data-id="${bill.id}" style="padding:3px 9px; border-radius:14px; font-size:0.76rem; cursor:pointer; font-family:'Kanit'; border:1px solid #2980b9; background:${allSelected ? '#2980b9' : '#fff'}; color:${allSelected ? '#fff' : '#2980b9'}; font-weight:bold;">
+                   <button type="button" class="btn-chip-all" data-id="${bill.id}" style="padding:3px 9px; border-radius:14px; font-size:0.75rem; cursor:pointer; font-family:'Kanit'; border:1px solid #2980b9; background:${allSelected ? '#2980b9' : '#fff'}; color:${allSelected ? '#fff' : '#2980b9'}; font-weight:bold;">
                      ${allSelected ? '✓ ทั้งหมด' : '+ ทั้งหมด'}
                    </button>
-                   ${realItems.map((it) => {
+                   ${linkableItems.map((it) => {
                        const active = bill.selectedItems.has(it.name);
-                       return `<button type="button" class="btn-chip-item" data-id="${bill.id}" data-item="${String(it.name).replace(/"/g, '&quot;')}" style="padding:3px 9px; border-radius:14px; font-size:0.76rem; cursor:pointer; font-family:'Kanit'; border:1px solid ${active ? '#8e44ad' : '#ccd1d1'}; background:${active ? '#8e44ad' : '#fff'}; color:${active ? '#fff' : '#2c3e50'}; transition:0.15s;">
-                         ${active ? '✓ ' : ''}${it.name}
+                       const isNew = !it.isOriginal;
+                       const borderCol = active ? '#8e44ad' : (isNew ? '#f39c12' : '#ccd1d1');
+                       return `<button type="button" class="btn-chip-item" data-id="${bill.id}" data-item="${String(it.name).replace(/"/g, '&quot;')}" style="padding:3px 9px; border-radius:14px; font-size:0.75rem; cursor:pointer; font-family:'Kanit'; border:1px solid ${borderCol}; background:${active ? '#8e44ad' : (isNew ? '#fef9e7' : '#fff')}; color:${active ? '#fff' : '#2c3e50'};">
+                         ${active ? '✓ ' : (isNew ? '★ ' : '')}${it.name}
                        </button>`;
                    }).join('')}
                  </div>`;
            }
 
            return `
-             <div style="border:1px solid #d5dbdb; border-radius:10px; padding:10px 12px; margin-bottom:10px; background:#fff; text-align:left; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+             <div style="border:1px solid #d5dbdb; border-radius:10px; padding:10px 12px; margin-bottom:10px; background:#fff; text-align:left;">
                <div style="display:flex; gap:10px; align-items:center;">
                  ${thumbHtml}
                  <div style="flex:1; min-width:0;">
                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                     <span style="font-weight:bold; color:#8e44ad; font-size:0.9rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                       บิลที่ ${idx + 1}: <span style="font-weight:normal; color:#566573; font-size:0.82rem;">${bill.file.name}</span>
+                     <span style="font-weight:bold; color:#8e44ad; font-size:0.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                       บิลที่ ${idx + 1}: <span style="font-weight:normal; color:#566573; font-size:0.8rem;">${bill.file.name}</span>
                      </span>
-                     <button type="button" class="btn-del-bill" data-id="${bill.id}" style="background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; border-radius:6px; padding:2px 8px; font-size:0.75rem; cursor:pointer; flex-shrink:0;">ลบ</button>
+                     <button type="button" class="btn-del-bill" data-id="${bill.id}" style="background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; border-radius:6px; padding:2px 8px; font-size:0.74rem; cursor:pointer; flex-shrink:0;">ลบ</button>
                    </div>
-                   <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
-                     <label style="font-size:0.82rem; font-weight:bold; color:#2c3e50; white-space:nowrap;">ยอดบิลนี้:</label>
-                     <input type="number" step="0.01" min="0" class="inp-bill-amt" data-id="${bill.id}" value="${bill.amount}" placeholder="ระบุยอดเงิน (บาท)" style="flex:1; max-width:170px; padding:5px 8px; border:1px solid #bdc3c7; border-radius:6px; font-family:'Kanit'; font-size:0.88rem;">
-                     <span style="font-size:0.8rem; color:#7f8c8d;">บาท</span>
+                   <div style="display:flex; align-items:center; gap:8px; margin-top:5px;">
+                     <label style="font-size:0.8rem; font-weight:bold; color:#2c3e50; white-space:nowrap;">ยอดบิลนี้:</label>
+                     <input type="number" step="0.01" min="0" class="inp-bill-amt" data-id="${bill.id}" value="${bill.amount}" placeholder="ระบุยอดเงิน (บาท)" style="flex:1; max-width:160px; padding:4px 8px; border:1px solid #bdc3c7; border-radius:6px; font-family:'Kanit'; font-size:0.86rem;">
+                     <span style="font-size:0.78rem; color:#7f8c8d;">บาท</span>
                    </div>
                  </div>
                </div>
-               <div style="margin-top:8px; padding-top:7px; border-top:1px dashed #eaeded;">
-                 <div style="font-size:0.78rem; color:#7f8c8d; margin-bottom:2px;">เชื่อมโยงรายการค่าใช้จ่ายของบิลใบนี้ (กดเลือกได้หลายรายการ):</div>
+               <div style="margin-top:8px; padding-top:6px; border-top:1px dashed #eaeded;">
+                 <div style="font-size:0.76rem; color:#7f8c8d;">เชื่อมโยงรายการค่าใช้จ่ายของบิลใบนี้:</div>
                  ${chipsHtml}
                </div>
              </div>`;
        }).join('');
 
-       // ผูก Event กับปุ่มลบ / ช่องกรอกยอด / ปุ่มชิปเลือกรายการ
        container.querySelectorAll('.btn-del-bill').forEach(btn => {
            btn.addEventListener('click', () => {
-               const id = Number(btn.dataset.id);
-               billList = billList.filter(b => b.id !== id);
+               billList = billList.filter(b => b.id !== Number(btn.dataset.id));
                renderBillList();
            });
        });
-
        container.querySelectorAll('.inp-bill-amt').forEach(inp => {
            inp.addEventListener('input', () => {
                const bill = billList.find(b => b.id === Number(inp.dataset.id));
@@ -11025,17 +11217,15 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
                updateSummaryBar();
            });
        });
-
        container.querySelectorAll('.btn-chip-all').forEach(btn => {
            btn.addEventListener('click', () => {
                const bill = billList.find(b => b.id === Number(btn.dataset.id));
                if (!bill) return;
-               if (bill.selectedItems.size === realItems.length) bill.selectedItems.clear();
-               else realItems.forEach(it => bill.selectedItems.add(it.name));
+               if (bill.selectedItems.size === linkableItems.length) bill.selectedItems.clear();
+               else linkableItems.forEach(it => bill.selectedItems.add(it.name));
                renderBillList();
            });
        });
-
        container.querySelectorAll('.btn-chip-item').forEach(btn => {
            btn.addEventListener('click', () => {
                const bill = billList.find(b => b.id === Number(btn.dataset.id));
@@ -11052,23 +11242,31 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
 
    Swal.fire({
       title: 'แนบบิลเบิกจ่าย (แยกรายการตามบิล)',
-      width: 720,
+      width: 760,
       html: `
-        <div style="font-size:0.98rem; color:#8e44ad; font-weight:bold; margin-bottom:2px; line-height:1.3;">${projectName}</div>
-        <div style="font-size:0.83rem; color:#7f8c8d; margin-bottom:10px;">รหัสคำขอ: ${reqId}</div>
+        <div style="font-size:0.96rem; color:#8e44ad; font-weight:bold; margin-bottom:2px;">${projectName}</div>
+        <div style="font-size:0.82rem; color:#7f8c8d; margin-bottom:10px;">รหัสคำขอ: ${reqId}</div>
 
-        <label for="multiBillFileInput" style="display:block; width:100%; padding:12px; margin-bottom:10px; border:2px dashed #3498db; border-radius:10px; background:#ebf5fb; color:#2980b9; font-weight:bold; cursor:pointer; box-sizing:border-box; font-size:0.92rem;">
+        <div style="border:1px solid #d5dbdb; border-radius:10px; margin-bottom:10px; overflow:hidden; text-align:left;">
+          <button type="button" id="btnToggleAdjustPanel" style="width:100%; padding:9px 12px; background:#f8f9f9; border:none; display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-family:'Kanit'; font-size:0.86rem; font-weight:bold; color:#2c3e50;">
+            <span><i class="fas fa-sliders-h" style="color:#8e44ad;"></i> ปรับปรุงรายการจัดซื้อจริง (ยกเลิกรายการเก่า / แจงย่อย / เพิ่มรายการ)</span>
+            <span id="billAdjustBadge" style="padding:2px 8px; border-radius:10px; font-size:0.74rem; font-weight:normal;"></span>
+          </button>
+          <div id="billAdjustBody" style="display:none; padding:10px; background:#fff; border-top:1px solid #e5e8e8; max-height:220px; overflow-y:auto;"></div>
+        </div>
+
+        <label for="multiBillFileInput" style="display:block; width:100%; padding:11px; margin-bottom:10px; border:2px dashed #3498db; border-radius:10px; background:#ebf5fb; color:#2980b9; font-weight:bold; cursor:pointer; box-sizing:border-box; font-size:0.9rem;">
           <i class="fas fa-cloud-upload-alt"></i> คลิกเพื่อเลือกรูปบิล / PDF (เลือกได้หลายใบพร้อมกัน)
           <input type="file" id="multiBillFileInput" accept="image/*,.pdf" multiple style="display:none;">
         </label>
 
-        <div style="background:#eafaf1; border:1px solid #a9dfbf; border-radius:8px; padding:7px 12px; margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:0.86rem;">
+        <div style="background:#eafaf1; border:1px solid #a9dfbf; border-radius:8px; padding:7px 12px; margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:0.85rem;">
           <span>แนบแล้ว: <b id="billTotalCount">0</b> ใบ</span>
           <span>ขอเบิกไว้: <b>${Number(totalAmount).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</b> บ.</span>
           <span>รวมยอดบิล: <b id="billRunningSum" style="color:#27ae60;">0.00</b> บ.</span>
         </div>
 
-        <div id="billCardsContainer" style="max-height:48vh; overflow-y:auto; padding-right:4px;"></div>
+        <div id="billCardsContainer" style="max-height:42vh; overflow-y:auto; padding-right:4px;"></div>
       `,
       showCancelButton: true,
       confirmButtonText: 'บันทึกบิลทั้งหมด',
@@ -11076,31 +11274,45 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
       confirmButtonColor: '#27ae60',
       customClass: { container: 'kanit-font' },
       didOpen: () => {
+         renderAdjustPanel();
          renderBillList();
+         document.getElementById('btnToggleAdjustPanel').addEventListener('click', () => {
+             isAdjustOpen = !isAdjustOpen;
+             renderAdjustPanel();
+         });
          const fileInput = document.getElementById('multiBillFileInput');
          fileInput.addEventListener('change', (e) => {
-             const files = Array.from(e.target.files || []);
-             files.forEach(file => {
+             Array.from(e.target.files || []).forEach(file => {
                  uidCounter++;
                  const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : '';
-                 billList.push({
-                     id: uidCounter,
-                     file: file,
-                     previewUrl: previewUrl,
-                     amount: '',
-                     selectedItems: new Set()
-                 });
+                 billList.push({ id: uidCounter, file, previewUrl, amount: '', selectedItems: new Set() });
              });
-             fileInput.value = ''; // รีเซ็ตเพื่อให้กดเลือกเพิ่มไฟล์อีกได้
+             fileInput.value = '';
              renderBillList();
          });
       },
       preConfirm: () => {
+         // ตรวจสอบรายการที่เพิ่มใหม่ (ต้องกรอกชื่อและราคา)
+         for (let i = 0; i < addedItems.length; i++) {
+             const ad = addedItems[i];
+             if (!String(ad.name || '').trim()) {
+                 isAdjustOpen = true; renderAdjustPanel();
+                 Swal.showValidationMessage(`รายการที่เพิ่มใหม่แถวที่ ${i + 1}: กรุณากรอกชื่อรายการ (หรือกด ✕ ลบออก)`);
+                 return false;
+             }
+             if (ad.price === '' || isNaN(parseFloat(ad.price))) {
+                 isAdjustOpen = true; renderAdjustPanel();
+                 Swal.showValidationMessage(`รายการ "${ad.name}": กรุณาระบุราคาต่อหน่วย`);
+                 return false;
+             }
+         }
+
          if (billList.length === 0) {
              Swal.showValidationMessage('กรุณาเลือกรูปบิลอย่างน้อย 1 ใบ');
              return false;
          }
 
+         const activeItemsCount = getActiveLinkableItems().length;
          for (let i = 0; i < billList.length; i++) {
              const b = billList[i];
              const amt = parseFloat(b.amount);
@@ -11108,7 +11320,7 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
                  Swal.showValidationMessage(`บิลที่ ${i + 1} (${b.file.name}): กรุณาระบุยอดเงินตามบิล`);
                  return false;
              }
-             if (realItems.length > 0 && b.selectedItems.size === 0) {
+             if (activeItemsCount > 0 && b.selectedItems.size === 0) {
                  Swal.showValidationMessage(`บิลที่ ${i + 1} (${b.file.name}): กรุณากดเลือกรายการค่าใช้จ่ายอย่างน้อย 1 รายการ`);
                  return false;
              }
@@ -11147,40 +11359,59 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
              reader.readAsDataURL(file);
          });
 
+         const modifiedOriginals = originalItems
+           .filter(it => it.isOriginal)
+           .map(it => ({ name: it.name, status: it.status, note: it.note }));
+
          return Promise.all(billList.map(b =>
              compressFileToBase64(b.file).then(fileObj => ({
                  file: fileObj,
                  actualAmount: parseFloat(b.amount),
                  matchedItems: b.selectedItems.size > 0 ? Array.from(b.selectedItems).join(', ') : "ไม่ได้ระบุ"
              }))
-         )).catch(err => {
+         )).then(bills => ({
+             bills,
+             itemUpdates: {
+                 hasChanges: originalItems.some(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว') || addedItems.length > 0,
+                 modifiedOriginals,
+                 addedItems
+             }
+         })).catch(err => {
              Swal.showValidationMessage(err.message);
              return false;
          });
       }
    }).then(async (result) => {
       if (result.isConfirmed) {
-          const bills = result.value;
+          const { bills, itemUpdates } = result.value;
           Swal.fire({
-              title: 'กำลังบันทึกบิล...',
-              text: `กำลังส่งบิลใบที่ 1 จาก ${bills.length} ใบ`,
+              title: 'กำลังบันทึกข้อมูล...',
+              text: 'กำลังเตรียมบันทึกรายการและอัปโหลดบิล...',
               allowOutsideClick: false,
               didOpen: () => Swal.showLoading()
           });
 
-          const uploadOneBill = (billObj) => new Promise((resolve, reject) => {
+          const callGas = (fnName, ...args) => new Promise((resolve, reject) => {
               google.script.run
                 .withSuccessHandler(res => (res && res.success) ? resolve(res) : reject(new Error(res?.message || 'บันทึกไม่สำเร็จ')))
                 .withFailureHandler(err => reject(err))
-                .saveDisbursementBills(reqId, [billObj]);
+                [fnName](...args);
           });
 
           try {
+              // 1. บันทึกรายการที่ปรับปรุง/แจงย่อย/ยกเลิก ลง Disbursement_Items ก่อน
+              if (itemUpdates.hasChanges) {
+                  const textEl = Swal.getHtmlContainer();
+                  if (textEl) textEl.textContent = 'กำลังอัปเดตรายการพัสดุที่ปรับปรุง...';
+                  await callGas('updateDisbursementItemsForClearance', reqId, itemUpdates);
+              }
+
+              // 2. ทยอยอัปโหลดบิลทีละใบ
               let lastRes = null;
               for (let i = 0; i < bills.length; i++) {
                   const textEl = Swal.getHtmlContainer();
                   if (textEl) textEl.textContent = `กำลังส่งบิลใบที่ ${i + 1} จาก ${bills.length} ใบ...`;
-                  lastRes = await uploadOneBill(bills[i]);
+                  lastRes = await callGas('saveDisbursementBills', reqId, [bills[i]]);
               }
               Swal.fire('สำเร็จ', lastRes.message, 'success').then(() => {
                   loadDisbursementDashboardData();
