@@ -520,10 +520,13 @@ function loadAmendmentDocs() {
             actionBtn = `<button onclick="printAmendmentDoc('${item.id}')" style="background:#3498db; color:white; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold; box-shadow: 0 2px 4px rgba(41,128,185,0.2);"><i class="fas fa-print"></i> พิมพ์ ผง.3</button>`;
         } 
         // ถ้ายังรอตรวจอยู่ ให้โชว์ปุ่ม "ตรวจสอบ" (สำหรับคนที่มีสิทธิ์ที่ไม่ใช่ user ทั่วไป)
-        else if (item.reqStatus.includes('รอ') && window.userRole !== 'user') {
+        const isA3 = window.userRole && (window.userRole.includes('a3') || window.userRole.includes('approver3') || window.userRole.includes('ผอ'));
+        if (isApproved) {
+            actionBtn = `<button onclick="printAmendmentDoc('${item.id}')" style="background:#3498db; color:white; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold; box-shadow: 0 2px 4px rgba(41,128,185,0.2);"><i class="fas fa-print"></i> พิมพ์ ผง.3</button>`;
+        } else if (item.reqStatus.includes('รอ') && isA3) {
             actionBtn = `<button onclick="openAmendReviewModal('${item.id}')" style="background:#8e44ad; color:white; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold;"><i class="fas fa-search"></i> ตรวจสอบ</button>`;
         } else {
-            actionBtn = `<span style="color:#95a5a6; font-size:0.85rem;">รอผู้ตรวจสอบ</span>`;
+            actionBtn = `<span style="color:#95a5a6; font-size:0.85rem;">รอผู้อำนวยการพิจารณา</span>`;
         }
 
         html += `
