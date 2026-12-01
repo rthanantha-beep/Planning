@@ -10899,114 +10899,148 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
    let parsedItems = [];
    try { parsedItems = JSON.parse(decodeURIComponent(itemsJsonStr)); } catch(e) { parsedItems = []; }
 
-   // กรองเอาเฉพาะสินค้าจริง ไม่เอา VAT/Shipping มาโชว์ให้ติ๊ก
+   // กรองเอาเฉพาะรายการสินค้าจริง (ไม่เอา VAT / ค่าส่ง)
    const realItems = parsedItems.filter(it => it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#');
-   let billCounter = 0;
 
-   const createBillCardHtml = (idx) => {
-       let itemsCheckHtml = '';
-       if (realItems.length === 0) {
-           itemsCheckHtml = `<div style="color:#e74c3c; font-size:0.8rem;">ไม่พบรายการย่อย (ระบบจะบันทึกเป็น "ไม่ได้ระบุ")</div>`;
-       } else {
-           itemsCheckHtml = `
-             <div style="max-height:110px; overflow-y:auto; border:1px solid #e5e8e8; padding:8px; border-radius:6px; background:#fff;">
-               <div style="margin-bottom:5px; border-bottom:1px solid #eee; padding-bottom:4px;">
-                 <label style="font-weight:bold; cursor:pointer; color:#2980b9; font-size:0.85rem;">
-                   <input type="checkbox" class="bill-select-all" style="margin-right:6px;"> เลือกทุกรายการ
-                 </label>
-               </div>
-               ${realItems.map((item) => `
-                 <div style="margin-bottom:3px;">
-                   <label style="cursor:pointer; font-size:0.83rem; color:#2c3e50;">
-                     <input type="checkbox" class="bill-item-cb" value="${String(item.name).replace(/"/g, '&quot;')}" style="margin-right:6px;"> ${item.name}
-                   </label>
-                 </div>
-               `).join('')}
-             </div>`;
-       }
+   // เก็บสถานะบิลแต่ละใบในหน่วยความจำ [{ id, file, previewUrl, amount, selectedItems: Set }]
+   let billList = [];
+   let uidCounter = 0;
 
-       return `
-         <div class="bill-card" data-idx="${idx}" style="border:1px solid #d5dbdb; border-radius:10px; padding:12px; margin-bottom:12px; background:#f8f9f9; text-align:left; position:relative;">
-           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-             <span class="bill-card-title" style="font-weight:bold; color:#8e44ad; font-size:0.95rem;">🧾 บิลใบที่ ${idx}</span>
-             <button type="button" class="btn-remove-bill" style="background:#e74c3c; color:#fff; border:none; border-radius:5px; padding:2px 8px; font-size:0.78rem; cursor:pointer;">ลบใบนี้</button>
-           </div>
-
-           <div style="font-size:0.85rem; font-weight:bold; color:#2c3e50; margin-bottom:4px;">1. รายการในบิลใบนี้:</div>
-           ${itemsCheckHtml}
-
-           <div style="display:grid; grid-template-columns: 1fr 1.3fr; gap:10px; margin-top:10px;">
-             <div>
-               <div style="font-size:0.85rem; font-weight:bold; color:#2c3e50; margin-bottom:4px;">2. ยอดตามบิล (บาท):</div>
-               <input type="number" step="0.01" min="0" class="bill-amount-input" placeholder="0.00" style="width:100%; padding:7px 10px; border:1px solid #bdc3c7; border-radius:6px; box-sizing:border-box; font-family:'Kanit';">
-             </div>
-             <div>
-               <div style="font-size:0.85rem; font-weight:bold; color:#2c3e50; margin-bottom:4px;">3. รูปบิล / PDF (1 ไฟล์):</div>
-               <input type="file" class="bill-file-input" accept="image/*,.pdf" style="width:100%; padding:5px; border:1px dashed #bdc3c7; border-radius:6px; background:#fff; box-sizing:border-box; font-size:0.8rem; font-family:'Kanit';">
-             </div>
-           </div>
-         </div>`;
-   };
-
-   const refreshBillUI = () => {
-       const cards = document.querySelectorAll('#billCardsContainer .bill-card');
-       let sum = 0;
-       cards.forEach((card, i) => {
-           const title = card.querySelector('.bill-card-title');
-           if (title) title.textContent = `🧾 บิลใบที่ ${i + 1}`;
-           const rmBtn = card.querySelector('.btn-remove-bill');
-           if (rmBtn) rmBtn.style.display = cards.length > 1 ? 'inline-block' : 'none';
-           const val = parseFloat(card.querySelector('.bill-amount-input')?.value) || 0;
-           sum += val;
-       });
+   const updateSummaryBar = () => {
+       const countEl = document.getElementById('billTotalCount');
        const sumEl = document.getElementById('billRunningSum');
+       const total = billList.reduce((acc, b) => acc + (parseFloat(b.amount) || 0), 0);
+       if (countEl) countEl.textContent = billList.length;
        if (sumEl) {
-           sumEl.textContent = sum.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-           sumEl.style.color = sum > totalAmount ? '#e74c3c' : '#27ae60';
+           sumEl.textContent = total.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+           sumEl.style.color = total > totalAmount ? '#e74c3c' : '#27ae60';
        }
    };
 
-   const addBillCard = () => {
-       billCounter++;
+   const renderBillList = () => {
        const container = document.getElementById('billCardsContainer');
        if (!container) return;
-       const wrapper = document.createElement('div');
-       wrapper.innerHTML = createBillCardHtml(billCounter);
-       const card = wrapper.firstElementChild;
 
-       card.querySelector('.btn-remove-bill').addEventListener('click', () => {
-           card.remove();
-           refreshBillUI();
-       });
-       const selAll = card.querySelector('.bill-select-all');
-       if (selAll) {
-           selAll.addEventListener('change', (e) => {
-               card.querySelectorAll('.bill-item-cb').forEach(cb => cb.checked = e.target.checked);
-           });
+       if (billList.length === 0) {
+           container.innerHTML = `
+             <div style="text-align:center; padding:25px 10px; color:#95a5a6; border:1px dashed #d5dbdb; border-radius:10px; background:#fafafa;">
+               <i class="fas fa-receipt" style="font-size:2rem; margin-bottom:8px; color:#bdc3c7;"></i><br>
+               ยังไม่มีบิล กรุณากดปุ่มด้านบนเพื่อเลือกรูปบิล (เลือกได้หลายใบพร้อมกัน)
+             </div>`;
+           updateSummaryBar();
+           return;
        }
-       card.querySelector('.bill-amount-input').addEventListener('input', refreshBillUI);
 
-       container.appendChild(card);
-       refreshBillUI();
+       container.innerHTML = billList.map((bill, idx) => {
+           const isPdf = !bill.file.type.startsWith('image/');
+           const thumbHtml = isPdf
+               ? `<div style="width:56px; height:56px; border-radius:8px; background:#fdedec; color:#e74c3c; display:flex; align-items:center; justify-content:center; font-size:1.5rem; flex-shrink:0; border:1px solid #fadbd8;"><i class="fas fa-file-pdf"></i></div>`
+               : `<img src="${bill.previewUrl}" style="width:56px; height:56px; object-fit:cover; border-radius:8px; flex-shrink:0; border:1px solid #d5dbdb;">`;
+
+           let chipsHtml = '';
+           if (realItems.length === 0) {
+               chipsHtml = `<span style="font-size:0.78rem; color:#95a5a6;">ไม่มีรายการย่อย (บันทึกเป็น "ไม่ได้ระบุ")</span>`;
+           } else {
+               const allSelected = bill.selectedItems.size === realItems.length;
+               chipsHtml = `
+                 <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:4px;">
+                   <button type="button" class="btn-chip-all" data-id="${bill.id}" style="padding:3px 9px; border-radius:14px; font-size:0.76rem; cursor:pointer; font-family:'Kanit'; border:1px solid #2980b9; background:${allSelected ? '#2980b9' : '#fff'}; color:${allSelected ? '#fff' : '#2980b9'}; font-weight:bold;">
+                     ${allSelected ? '✓ ทั้งหมด' : '+ ทั้งหมด'}
+                   </button>
+                   ${realItems.map((it) => {
+                       const active = bill.selectedItems.has(it.name);
+                       return `<button type="button" class="btn-chip-item" data-id="${bill.id}" data-item="${String(it.name).replace(/"/g, '&quot;')}" style="padding:3px 9px; border-radius:14px; font-size:0.76rem; cursor:pointer; font-family:'Kanit'; border:1px solid ${active ? '#8e44ad' : '#ccd1d1'}; background:${active ? '#8e44ad' : '#fff'}; color:${active ? '#fff' : '#2c3e50'}; transition:0.15s;">
+                         ${active ? '✓ ' : ''}${it.name}
+                       </button>`;
+                   }).join('')}
+                 </div>`;
+           }
+
+           return `
+             <div style="border:1px solid #d5dbdb; border-radius:10px; padding:10px 12px; margin-bottom:10px; background:#fff; text-align:left; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+               <div style="display:flex; gap:10px; align-items:center;">
+                 ${thumbHtml}
+                 <div style="flex:1; min-width:0;">
+                   <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                     <span style="font-weight:bold; color:#8e44ad; font-size:0.9rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                       บิลที่ ${idx + 1}: <span style="font-weight:normal; color:#566573; font-size:0.82rem;">${bill.file.name}</span>
+                     </span>
+                     <button type="button" class="btn-del-bill" data-id="${bill.id}" style="background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; border-radius:6px; padding:2px 8px; font-size:0.75rem; cursor:pointer; flex-shrink:0;">ลบ</button>
+                   </div>
+                   <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
+                     <label style="font-size:0.82rem; font-weight:bold; color:#2c3e50; white-space:nowrap;">ยอดบิลนี้:</label>
+                     <input type="number" step="0.01" min="0" class="inp-bill-amt" data-id="${bill.id}" value="${bill.amount}" placeholder="ระบุยอดเงิน (บาท)" style="flex:1; max-width:170px; padding:5px 8px; border:1px solid #bdc3c7; border-radius:6px; font-family:'Kanit'; font-size:0.88rem;">
+                     <span style="font-size:0.8rem; color:#7f8c8d;">บาท</span>
+                   </div>
+                 </div>
+               </div>
+               <div style="margin-top:8px; padding-top:7px; border-top:1px dashed #eaeded;">
+                 <div style="font-size:0.78rem; color:#7f8c8d; margin-bottom:2px;">เชื่อมโยงรายการค่าใช้จ่ายของบิลใบนี้ (กดเลือกได้หลายรายการ):</div>
+                 ${chipsHtml}
+               </div>
+             </div>`;
+       }).join('');
+
+       // ผูก Event กับปุ่มลบ / ช่องกรอกยอด / ปุ่มชิปเลือกรายการ
+       container.querySelectorAll('.btn-del-bill').forEach(btn => {
+           btn.addEventListener('click', () => {
+               const id = Number(btn.dataset.id);
+               billList = billList.filter(b => b.id !== id);
+               renderBillList();
+           });
+       });
+
+       container.querySelectorAll('.inp-bill-amt').forEach(inp => {
+           inp.addEventListener('input', () => {
+               const bill = billList.find(b => b.id === Number(inp.dataset.id));
+               if (bill) bill.amount = inp.value;
+               updateSummaryBar();
+           });
+       });
+
+       container.querySelectorAll('.btn-chip-all').forEach(btn => {
+           btn.addEventListener('click', () => {
+               const bill = billList.find(b => b.id === Number(btn.dataset.id));
+               if (!bill) return;
+               if (bill.selectedItems.size === realItems.length) bill.selectedItems.clear();
+               else realItems.forEach(it => bill.selectedItems.add(it.name));
+               renderBillList();
+           });
+       });
+
+       container.querySelectorAll('.btn-chip-item').forEach(btn => {
+           btn.addEventListener('click', () => {
+               const bill = billList.find(b => b.id === Number(btn.dataset.id));
+               if (!bill) return;
+               const itemName = btn.dataset.item;
+               if (bill.selectedItems.has(itemName)) bill.selectedItems.delete(itemName);
+               else bill.selectedItems.add(itemName);
+               renderBillList();
+           });
+       });
+
+       updateSummaryBar();
    };
 
    Swal.fire({
-      title: 'แนบบิลเบิกจ่าย (แยกตามใบเสร็จ)',
-      width: 680,
+      title: 'แนบบิลเบิกจ่าย (แยกรายการตามบิล)',
+      width: 720,
       html: `
-        <div style="font-size:1rem; color:#8e44ad; font-weight:bold; margin-bottom:4px; line-height:1.3;">${projectName}</div>
-        <div style="font-size:0.85rem; color:#7f8c8d; margin-bottom:10px;">รหัสคำขอ: ${reqId}</div>
+        <div style="font-size:0.98rem; color:#8e44ad; font-weight:bold; margin-bottom:2px; line-height:1.3;">${projectName}</div>
+        <div style="font-size:0.83rem; color:#7f8c8d; margin-bottom:10px;">รหัสคำขอ: ${reqId}</div>
 
-        <div style="background:#eafaf1; border:1px solid #a9dfbf; border-radius:8px; padding:8px 12px; margin-bottom:12px; display:flex; justify-content:space-between; font-size:0.9rem;">
-          <span>ยอดที่ขอเบิกไว้: <b>${Number(totalAmount).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</b> บาท</span>
-          <span>รวมบิลที่กรอก: <b id="billRunningSum" style="color:#27ae60;">0.00</b> บาท</span>
+        <label for="multiBillFileInput" style="display:block; width:100%; padding:12px; margin-bottom:10px; border:2px dashed #3498db; border-radius:10px; background:#ebf5fb; color:#2980b9; font-weight:bold; cursor:pointer; box-sizing:border-box; font-size:0.92rem;">
+          <i class="fas fa-cloud-upload-alt"></i> คลิกเพื่อเลือกรูปบิล / PDF (เลือกได้หลายใบพร้อมกัน)
+          <input type="file" id="multiBillFileInput" accept="image/*,.pdf" multiple style="display:none;">
+        </label>
+
+        <div style="background:#eafaf1; border:1px solid #a9dfbf; border-radius:8px; padding:7px 12px; margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:0.86rem;">
+          <span>แนบแล้ว: <b id="billTotalCount">0</b> ใบ</span>
+          <span>ขอเบิกไว้: <b>${Number(totalAmount).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</b> บ.</span>
+          <span>รวมยอดบิล: <b id="billRunningSum" style="color:#27ae60;">0.00</b> บ.</span>
         </div>
 
-        <div id="billCardsContainer" style="max-height:52vh; overflow-y:auto; padding-right:4px;"></div>
-
-        <button type="button" id="btnAddBillCard" style="width:100%; padding:9px; margin-top:6px; background:#ebf5fb; color:#2980b9; border:1px dashed #3498db; border-radius:8px; font-weight:bold; cursor:pointer; font-family:'Kanit'; font-size:0.9rem;">
-          + เพิ่มบิลอีกใบ
-        </button>
+        <div id="billCardsContainer" style="max-height:48vh; overflow-y:auto; padding-right:4px;"></div>
       `,
       showCancelButton: true,
       confirmButtonText: 'บันทึกบิลทั้งหมด',
@@ -11014,14 +11048,42 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
       confirmButtonColor: '#27ae60',
       customClass: { container: 'kanit-font' },
       didOpen: () => {
-         addBillCard(); // เปิดมาแสดงบิลใบที่ 1 ทันที
-         document.getElementById('btnAddBillCard').addEventListener('click', addBillCard);
+         renderBillList();
+         const fileInput = document.getElementById('multiBillFileInput');
+         fileInput.addEventListener('change', (e) => {
+             const files = Array.from(e.target.files || []);
+             files.forEach(file => {
+                 uidCounter++;
+                 const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : '';
+                 billList.push({
+                     id: uidCounter,
+                     file: file,
+                     previewUrl: previewUrl,
+                     amount: '',
+                     selectedItems: new Set()
+                 });
+             });
+             fileInput.value = ''; // รีเซ็ตเพื่อให้กดเลือกเพิ่มไฟล์อีกได้
+             renderBillList();
+         });
       },
       preConfirm: () => {
-         const cards = Array.from(document.querySelectorAll('#billCardsContainer .bill-card'));
-         if (cards.length === 0) {
-             Swal.showValidationMessage('กรุณาเพิ่มบิลอย่างน้อย 1 ใบ');
+         if (billList.length === 0) {
+             Swal.showValidationMessage('กรุณาเลือกรูปบิลอย่างน้อย 1 ใบ');
              return false;
+         }
+
+         for (let i = 0; i < billList.length; i++) {
+             const b = billList[i];
+             const amt = parseFloat(b.amount);
+             if (isNaN(amt) || amt <= 0) {
+                 Swal.showValidationMessage(`บิลที่ ${i + 1} (${b.file.name}): กรุณาระบุยอดเงินตามบิล`);
+                 return false;
+             }
+             if (realItems.length > 0 && b.selectedItems.size === 0) {
+                 Swal.showValidationMessage(`บิลที่ ${i + 1} (${b.file.name}): กรุณากดเลือกรายการค่าใช้จ่ายอย่างน้อย 1 รายการ`);
+                 return false;
+             }
          }
 
          const compressFileToBase64 = (file) => new Promise((resolve, reject) => {
@@ -11057,37 +11119,13 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
              reader.readAsDataURL(file);
          });
 
-         const billTasks = [];
-         for (let i = 0; i < cards.length; i++) {
-             const card = cards[i];
-             const billNo = i + 1;
-             const checkedItems = Array.from(card.querySelectorAll('.bill-item-cb:checked')).map(cb => cb.value).join(', ');
-             const amtVal = parseFloat(card.querySelector('.bill-amount-input').value);
-             const fileInput = card.querySelector('.bill-file-input');
-
-             if (realItems.length > 0 && !checkedItems) {
-                 Swal.showValidationMessage(`บิลใบที่ ${billNo}: กรุณาเลือกรายการอย่างน้อย 1 รายการ`);
-                 return false;
-             }
-             if (isNaN(amtVal) || amtVal <= 0) {
-                 Swal.showValidationMessage(`บิลใบที่ ${billNo}: กรุณาระบุยอดเงินตามบิล`);
-                 return false;
-             }
-             if (!fileInput.files.length) {
-                 Swal.showValidationMessage(`บิลใบที่ ${billNo}: กรุณาแนบไฟล์รูปบิลหรือ PDF`);
-                 return false;
-             }
-
-             billTasks.push(
-                 compressFileToBase64(fileInput.files[0]).then(fileObj => ({
-                     file: fileObj,
-                     actualAmount: amtVal,
-                     matchedItems: checkedItems || "ไม่ได้ระบุ"
-                 }))
-             );
-         }
-
-         return Promise.all(billTasks).catch(err => {
+         return Promise.all(billList.map(b =>
+             compressFileToBase64(b.file).then(fileObj => ({
+                 file: fileObj,
+                 actualAmount: parseFloat(b.amount),
+                 matchedItems: b.selectedItems.size > 0 ? Array.from(b.selectedItems).join(', ') : "ไม่ได้ระบุ"
+             }))
+         )).catch(err => {
              Swal.showValidationMessage(err.message);
              return false;
          });
