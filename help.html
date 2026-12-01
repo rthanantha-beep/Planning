@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>คู่มือการใช้งานระบบงานแผนงานออนไลน์</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    :root {
+      --primary: #6c3483;
+      --primary-light: #8e44ad;
+      --primary-bg: #f5eef8;
+      --secondary: #2980b9;
+      --success: #27ae60;
+      --success-bg: #eafaf1;
+      --warning-bg: #fef5e7;
+      --danger: #c0392b;
+      --danger-bg: #fdedec;
+      --text-main: #2c3e50;
+      --text-muted: #566573;
+      --border: #e5e8e8;
+      --bg-page: #f4f6f9;
+      --white: #ffffff;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Kanit', sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.65;
+      padding-bottom: 50px;
+    }
+
+    /* Header */
+    .hero-header {
+      background: linear-gradient(135deg, #4a235a 0%, #8e44ad 100%);
+      color: var(--white);
+      padding: 24px 16px 20px;
+      box-shadow: 0 4px 14px rgba(74, 35, 90, 0.2);
+    }
+    .hero-inner {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .hero-title h1 {
+      font-size: 1.45rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .hero-title p {
+      font-size: 0.9rem;
+      opacity: 0.9;
+      margin-top: 2px;
+      font-weight: 300;
+    }
+    .btn-back-system {
+      background: rgba(255, 255, 255, 0.18);
+      color: var(--white);
+      text-decoration: none;
+      padding: 8px 16px;
+      border-radius: 30px;
+      font-size: 0.88rem;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      transition: 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-back-system:hover { background: rgba(255, 255, 255, 0.3); }
+
+    /* Sticky Bar (แสดงเฉพาะตอนเข้าไปอ่านเนื้อหา) */
+    .sub-nav-wrap {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+      display: none;
+    }
+    .sub-nav-wrap.show { display: block; }
+    .sub-nav {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      gap: 10px;
+    }
+    .btn-home-menu {
+      background: var(--primary-bg);
+      color: var(--primary);
+      border: 1px solid #d2b4de;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-family: 'Kanit', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.2s;
+    }
+    .btn-home-menu:hover { background: var(--primary-light); color: #fff; }
+    .current-topic-label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 920px;
+      margin: 24px auto 0;
+      padding: 0 16px;
+    }
+    .view-section { display: none; animation: fadeIn 0.25s ease; }
+    .view-section.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Home Hub Cards */
+    .hub-intro {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .hub-intro h2 {
+      font-size: 1.25rem;
+      color: var(--text-main);
+      margin-bottom: 4px;
+    }
+    .hub-intro p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+    .hub-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .hub-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 20px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: left;
+      position: relative;
+      overflow: hidden;
+    }
+    .hub-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 20px rgba(108, 52, 131, 0.12);
+      border-color: #d2b4de;
+    }
+    .hub-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.35rem;
+      margin-bottom: 14px;
+    }
+    .hub-icon.purple { background: #f5eef8; color: #8e44ad; }
+    .hub-icon.green { background: #eafaf1; color: #27ae60; }
+    .hub-icon.blue { background: #ebf5fb; color: #2980b9; }
+    .hub-card h3 {
+      font-size: 1.08rem;
+      color: var(--text-main);
+      margin-bottom: 6px;
+    }
+    .hub-card p {
+      font-size: 0.87rem;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+      flex: 1;
+    }
+    .hub-card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+      font-weight: 500;
+      color: var(--primary-light);
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+    .badge-soon {
+      background: #eef2f7;
+      color: #7f8c8d;
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 400;
+    }
+
+    /* Content Cards */
+    .card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 22px;
+      margin-bottom: 18px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+      border: 1px solid var(--border);
+    }
+    .section-title {
+      font-size: 1.12rem;
+      font-weight: 600;
+      color: var(--primary);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--primary-bg);
+    }
+
+    /* Comparison Grid */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .compare-box { border-radius: 12px; padding: 16px 18px; }
+    .compare-box.must { background: var(--danger-bg); border: 1px solid #f5b7b1; }
+    .compare-box.no-need { background: var(--success-bg); border: 1px solid #a9dfbf; }
+    .compare-box h3 { font-size: 1rem; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+    .compare-box.must h3 { color: var(--danger); }
+    .compare-box.no-need h3 { color: var(--success); }
+    .compare-box ul { padding-left: 20px; font-size: 0.92rem; }
+    .compare-box li { margin-bottom: 6px; }
+
+    /* Importance Grid */
+    .why-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .why-item {
+      background: #fafbfc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px;
+    }
+    .why-item .icon-circle {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--primary-bg);
+      color: var(--primary-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      margin-bottom: 8px;
+    }
+    .why-item h4 { font-size: 0.95rem; margin-bottom: 4px; color: var(--text-main); }
+    .why-item p { font-size: 0.86rem; color: var(--text-muted); }
+
+    /* Step-by-Step */
+    .step-list { display: flex; flex-direction: column; gap: 14px; }
+    .step-item {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      background: #fdfefe;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .step-num {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--primary-light);
+      color: var(--white);
+      font-weight: 600;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .step-content h4 { font-size: 0.98rem; color: var(--text-main); margin-bottom: 4px; }
+    .step-content p { font-size: 0.9rem; color: var(--text-muted); }
+
+    /* UI Button Chips */
+    .ui-pill {
+      display: inline-block;
+      padding: 1px 9px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      vertical-align: middle;
+    }
+    .pill-purple { background: #8e44ad; color: #fff; }
+    .pill-blue { background: #2980b9; color: #fff; }
+    .pill-green { background: #27ae60; color: #fff; }
+    .pill-orange { background: #f39c12; color: #fff; }
+    .pill-gray { background: #eef2f7; color: #2c3e50; border: 1px solid #d5dbdb; }
+
+    .tip-box {
+      background: var(--warning-bg);
+      border-left: 4px solid #f39c12;
+      border-radius: 8px;
+      padding: 12px 15px;
+      margin-top: 14px;
+      font-size: 0.88rem;
+      color: #7e5109;
+    }
+
+    /* FAQ */
+    .faq-item { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+    .faq-q {
+      width: 100%;
+      background: #fafbfc;
+      border: none;
+      padding: 13px 16px;
+      text-align: left;
+      font-family: 'Kanit', sans-serif;
+      font-size: 0.93rem;
+      font-weight: 500;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .faq-q i { color: var(--primary-light); transition: transform 0.2s; }
+    .faq-item.open .faq-q i { transform: rotate(180deg); }
+    .faq-a {
+      display: none;
+      padding: 12px 16px 15px;
+      background: var(--white);
+      font-size: 0.89rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+    }
+    .faq-item.open .faq-a { display: block; }
+
+    /* Coming Soon */
+    .coming-soon-box { text-align: center; padding: 36px 20px; color: var(--text-muted); }
+    .coming-soon-box i { font-size: 2.8rem; color: #bb8fce; margin-bottom: 12px; }
+    .roadmap-list {
+      max-width: 480px;
+      margin: 16px auto 0;
+      text-align: left;
+      background: #fafbfc;
+      border: 1px dashed #d2b4de;
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-size: 0.88rem;
+    }
+    .roadmap-list li { margin-bottom: 5px; }
+
+    .footer-note {
+      text-align: center;
+      font-size: 0.82rem;
+      color: #7f8c8d;
+      margin-top: 28px;
+      padding: 0 16px;
+    }
+
+    @media (max-width: 600px) {
+      .hero-title h1 { font-size: 1.22rem; }
+      .card { padding: 16px; }
+      .step-item { padding: 12px; gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="hero-header">
+    <div class="hero-inner">
+      <div class="hero-title">
+        <h1><i class="fas fa-book-open"></i> คู่มือการใช้งานระบบงานแผนงาน</h1>
+        <p>โรงเรียนโสภณศิริราษฎร์ — เลือกหัวข้อที่ต้องการอ่านได้จากหน้านี้เลย</p>
+      </div>
+      <a href="index.html" class="btn-back-system">
+        <i class="fas fa-arrow-left"></i> กลับเข้าสู่ระบบ
+      </a>
+    </div>
+  </header>
+
+  <!-- แถบนำทางย่อย (โผล่เฉพาะตอนกดเข้าไปอ่านเนื้อหา) -->
+  <div id="subNavWrap" class="sub-nav-wrap">
+    <div class="sub-nav">
+      <button class="btn-home-menu" onclick="openView('home')">
+        <i class="fas fa-th-large"></i> กลับหน้าสารบัญ
+      </button>
+      <span id="currentTopicLabel" class="current-topic-label"></span>
+    </div>
+  </div>
+
+  <main class="container">
+
+    <!-- ================================================= -->
+    <!-- หน้าหลัก: สารบัญเลือกเรื่องที่จะอ่าน -->
+    <!-- ================================================= -->
+    <section id="view-home" class="view-section active">
+      <div class="hub-intro">
+        <h2>เลือกหัวข้อคู่มือที่ต้องการศึกษา</h2>
+        <p>แตะที่การ์ดด้านล่างเพื่อดูขอบเขต เงื่อนไข และขั้นตอนการใช้งานทีละขั้น</p>
+      </div>
+
+      <div class="hub-grid">
+        <!-- การ์ด 1: ผง.3 -->
+        <div class="hub-card" onclick="openView('amend')">
+          <div>
+            <div class="hub-icon purple"><i class="fas fa-file-signature"></i></div>
+            <h3>การขอเปลี่ยนแปลงโครงการ (ผง.3)</h3>
+            <p>เช็กกรณีที่ต้องยื่น vs ไม่ต้องยื่น ความสำคัญของการยื่นคำร้อง และขั้นตอนการส่งตรงถึงผู้อำนวยการ</p>
+          </div>
+          <div class="hub-card-footer">
+            <span>อ่านคู่มือเรื่องนี้</span>
+            <i class="fas fa-arrow-right"></i>
+          </div>
+        </div>
+
+        <!-- การ์ด 2: แนบบิล -->
+        <div class="hub-card" onclick="openView('bills')">
+          <div>
+            <div class="hub-icon green"><i class="fas fa-receipt"></i></div>
+            <h3>การแนบบิล &amp; แจงรายการย่อย</h3>
+            <p>วิธีอัปโหลดบิลหลายใบพร้อมกัน การเชื่อมโยงรายการ การขีดฆ่ารายการที่ไม่ได้ซื้อ และการแจงย่อยรายการเหมา</p>
+          </div>
+          <div class="hub-card-footer">
+            <span>อ่านคู่มือเรื่องนี้</span>
+            <i class="fas fa-arrow-right"></i>
+          </div>
+        </div>
+
+        <!-- การ์ด 3: รายงานผลโครงการ -->
+        <div class="hub-card" onclick="openView('report')">
+          <div>
+            <div class="hub-icon blue"><i class="fas fa-chart-line"></i></div>
+            <h3>การรายงานผลโครงการ <span class="badge-soon">เร็วๆ นี้</span></h3>
+            <p>ขั้นตอนการกรอกตัวชี้วัด (KPI) ผลประเมินความพึงพอใจ สร้างเอกสารรายงาน และส่งตรวจสอบ</p>
+          </div>
+          <div class="hub-card-footer">
+            <span>ดูโครงร่างหัวข้อ</span>
+            <i class="fas fa-arrow-right"></i>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================= -->
+    <!-- เรื่องที่ 1: การขอเปลี่ยนแปลงโครงการ (ผง.3) -->
+    <!-- ================================================= -->
+    <section id="view-amend" class="view-section">
+      <div class="card">
+        <div class="section-title">
+          <i class="fas fa-balance-scale"></i> 1. เช็กก่อนยื่น: กรณีไหน "ต้องยื่น ผง.3" และกรณีไหน "ไม่ต้องยื่น"?
+        </div>
+        <div class="compare-grid">
+          <div class="compare-box must">
+            <h3><i class="fas fa-exclamation-circle"></i> กรณีที่ "ต้องยื่น" ขอเปลี่ยนแปลง (ผง.3)</h3>
+            <ul>
+              <li><strong>ขอเพิ่มงบประมาณ</strong> เกินกว่ายอดที่ได้รับจัดสรรในแผนปฏิบัติการ</li>
+              <li><strong>เปลี่ยนสาระสำคัญของโครงการ</strong> เช่น วัตถุประสงค์, กลุ่มเป้าหมาย, กิจกรรมหลัก หรือช่วงเวลาดำเนินงานที่ต่างจากเดิมมาก</li>
+              <li><strong>เปลี่ยนรายการครุภัณฑ์ หรือรายการหลัก</strong> จากที่เคยขออนุมัติไว้ใน ผง.1</li>
+              <li><strong>ขอยกเลิกโครงการ</strong> หรือปรับลดกิจกรรมหลักที่ส่งผลต่อเป้าหมายของโครงการ</li>
+            </ul>
+          </div>
+          <div class="compare-box no-need">
+            <h3><i class="fas fa-check-circle"></i> กรณีที่ "ไม่ต้องยื่น" ผง.3</h3>
+            <ul>
+              <li><strong>แจงรายละเอียดรายการเหมา</strong> ที่เคยตั้งไว้คร่าวๆ ใน ผง.2 (เช่น "ของรางวัลการแข่งขัน" แตกเป็นสมุด ปากกา ถ้วยรางวัล)</li>
+              <li><strong>ปรับเปลี่ยนวัสดุย่อยบางรายการ</strong> ที่ยังอยู่ในกรอบวัตถุประสงค์เดิมและไม่เกินวงเงินที่ได้รับอนุมัติ</li>
+              <li><strong>ไม่ได้จัดซื้อบางรายการย่อย</strong> ทำให้ยอดจ่ายจริงน้อยกว่าที่ขอเบิกไว้</li>
+            </ul>
+            <div style="margin-top:10px; font-size:0.84rem; color:#1e8449; background:#fff; padding:8px 10px; border-radius:8px; border:1px dashed #82e0aa;">
+              <i class="fas fa-lightbulb"></i> <strong>ทำอย่างไรแทน?</strong> กรณีเหล่านี้สามารถกดปุ่ม <b>"ไม่ใช่ (ปรับรายการ / แจงย่อย)"</b> ในขั้นตอน <b>แนบบิล</b> ได้เลย ระบบจะอัปเดตให้พัสดุอัตโนมัติครับ
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <i class="fas fa-star"></i> 2. ทำไมต้องยื่นขอเปลี่ยนแปลงโครงการ (ผง.3)?
+        </div>
+        <div class="why-grid">
+          <div class="why-item">
+            <div class="icon-circle"><i class="fas fa-shield-alt"></i></div>
+            <h4>ถูกต้องตามระเบียบการเงิน-พัสดุ</h4>
+            <p>การเบิกจ่ายและตรวจรับพัสดุต้องสอดคล้องกับแผนปฏิบัติการที่ได้รับอนุมัติ หากมีการเปลี่ยนแปลงจึงต้องมีหลักฐานการอนุมัติจากผู้อำนวยการรองรับ</p>
+          </div>
+          <div class="why-item">
+            <div class="icon-circle"><i class="fas fa-wallet"></i></div>
+            <h4>ปรับยอดงบประมาณเป็นปัจจุบัน</h4>
+            <p>กรณีขอสมทบงบเพิ่มเติม ระบบจะบันทึกและปรับยอดงบประมาณโครงการให้ตรงกับความเป็นจริง ป้องกันปัญหางบไม่พอตอนตั้งเบิก ผง.2</p>
+          </div>
+          <div class="why-item">
+            <div class="icon-circle"><i class="fas fa-folder-open"></i></div>
+            <h4>ตรวจสอบย้อนหลังได้ครบถ้วน</h4>
+            <p>มีเอกสาร ผง.3 ฉบับสมบูรณ์เก็บเป็นหลักฐานคู่กับโครงการ สำหรับการประเมินประกันคุณภาพ (QA) และการตรวจสอบภายใน</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <i class="fas fa-list-ol"></i> 3. ขั้นตอนการยื่นขอเปลี่ยนแปลงโครงการ (ผง.3) ในระบบ
+        </div>
+        <div class="step-list">
+          <div class="step-item">
+            <div class="step-num">1</div>
+            <div class="step-content">
+              <h4>เข้าเมนู "โครงการของฉัน"</h4>
+              <p>เข้าสู่ระบบด้วยบัญชี Google โรงเรียน แล้วคลิกเมนู <span class="ui-pill pill-gray">โครงการของฉัน</span> จากแถบด้านซ้าย จากนั้นค้นหาโครงการที่ได้รับอนุมัติแล้วที่ต้องการขอเปลี่ยนแปลง</p>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">2</div>
+            <div class="step-content">
+              <h4>กดปุ่ม "ขอเปลี่ยนแปลง (ผง.3)"</h4>
+              <p>คลิกปุ่ม <span class="ui-pill pill-orange">ขอเปลี่ยนแปลง (ผง.3)</span> ท้ายแถวของโครงการนั้น เพื่อเปิดแบบฟอร์มกรอกรายละเอียดการเปลี่ยนแปลง</p>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">3</div>
+            <div class="step-content">
+              <h4>กรอกเหตุผล และเทียบรายละเอียด "เดิม vs ใหม่"</h4>
+              <p>ระบุเหตุผลความจำเป็นให้ชัดเจน กรอกตารางเปรียบเทียบรายการเดิมกับรายการใหม่ (ชื่อรายการ จำนวน หน่วย ราคา) และระบุว่ามีการ <b>ขอเพิ่มงบประมาณ</b> หรือ <b>ใช้งบประมาณเท่าเดิม</b></p>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">4</div>
+            <div class="step-content">
+              <h4>กดส่งคำร้อง (ส่งตรงถึงผู้อำนวยการ)</h4>
+              <p>ตรวจสอบความถูกต้องแล้วกด <span class="ui-pill pill-green">ส่งคำร้องขออนุมัติ</span> ระบบจะส่งเรื่องตรงไปที่ <b>ผู้อำนวยการสถานศึกษา</b> ทันทีพร้อมแจ้งเตือนผ่าน LINE น้องแผนดี</p>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">5</div>
+            <div class="step-content">
+              <h4>ติดตามสถานะ และพิมพ์เอกสาร ผง.3</h4>
+              <p>เมื่อผู้อำนวยการอนุมัติแล้ว ระบบจะแจ้งเตือนผ่าน LINE สถานะโครงการจะเปลี่ยนเป็น <span class="ui-pill pill-green">อนุมัติ (ฉบับปรับปรุง)</span> คุณครูสามารถเข้าไปที่เมนู <span class="ui-pill pill-gray">ทะเบียนคำร้อง (ผง.3)</span> แล้วกดปุ่ม <span class="ui-pill pill-blue"><i class="fas fa-print"></i> พิมพ์ ผง.3</span> เพื่อเก็บเข้าแฟ้มโครงการได้เลย</p>
+            </div>
+          </div>
+        </div>
+        <div class="tip-box">
+          <i class="fas fa-bell"></i> <strong>ระบบแจ้งเตือนอัตโนมัติ:</strong> หากคำร้อง ผง.3 ค้างรอพิจารณาครบ 2 วันทำการ น้องแผนดีจะส่งข้อความ LINE แจ้งเตือนผู้อำนวยการให้อัตโนมัติครับ
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <i class="fas fa-question-circle"></i> 4. คำถามที่พบบ่อย (FAQ)
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            <span>ถ้าผู้อำนวยการส่งกลับแก้ไขคำร้อง ผง.3 ต้องทำอย่างไร?</span>
+            <i class="fas fa-chevron-down"></i>
+          </button>
+          <div class="faq-a">
+            คุณครูจะได้รับแจ้งเตือนผ่าน LINE พร้อมข้อเสนอแนะ สามารถกลับไปที่เมนู <strong>โครงการของฉัน</strong> กดปุ่มขอเปลี่ยนแปลงโครงการเดิม ระบบจะดึงข้อมูลที่เคยกรอกไว้ขึ้นมาให้แก้ไข แล้วกดส่งคำร้องใหม่อีกครั้งได้เลยครับ
+          </div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            <span>โครงการที่ยังเป็น "แบบร่าง" หรือ "รออนุมัติ ผง.1" ยื่น ผง.3 ได้ไหม?</span>
+            <i class="fas fa-chevron-down"></i>
+          </button>
+          <div class="faq-a">
+            ไม่ต้องยื่น ผง.3 ครับ เพราะโครงการยังไม่ได้รับอนุมัติสมบูรณ์ สามารถเปิดไฟล์ Google Docs โครงการเพื่อแก้ไขเนื้อหาโดยตรงได้เลย
+          </div>
+        </div>
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            <span>ยื่น ผง.3 ขอเปลี่ยนแปลงแล้ว ต้องไปแก้ไฟล์โครงการ ผง.1 เดิมไหม?</span>
+            <i class="fas fa-chevron-down"></i>
+          </button>
+          <div class="faq-a">
+            ไม่ต้องแก้ไฟล์ ผง.1 เดิมครับ ให้พิมพ์ใบ <strong>ผง.3</strong> ที่ได้รับอนุมัติแล้วแนบไว้คู่กับเอกสารโครงการเดิม เพื่อใช้เป็นหลักฐานอ้างอิงร่วมกันได้เลย
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================= -->
+    <!-- เรื่องที่ 2: การแนบบิล & แจงรายการย่อย -->
+    <!-- ================================================= -->
+    <section id="view-bills" class="view-section">
+      <div class="card">
+        <div class="section-title">
+          <i class="fas fa-receipt"></i> ขั้นตอนการแนบบิลเบิกจ่าย (รองรับหลายบิล + แจงรายการย่อย)
+        </div>
+        <div class="step-list">
+          <div class="step-item">
+            <div class="step-num">1</div>
+            <div class="step-content">
+              <h4>กดปุ่ม "แนบบิล" ในรายการที่ได้รับอนุมัติแล้ว</h4>
+              <p>เข้าเมนู <span class="ui-pill pill-gray">เบิกจ่าย</span> (หรือแท็บประวัติเบิกจ่ายบนมือถือ) เลือกรายการที่มีสถานะ <b>อนุมัติเบิกจ่าย (รอแนบบิล)</b> แล้วกดปุ่ม <span class="ui-pill pill-orange">แนบบิล</span></p>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">2</div>
+            <div class="step-content">
+              <h4>ตอบคำถามตรวจสอบรายการ</h4>
+              <p>ระบบจะแสดงรายการที่เคยขอไว้และถามว่าจัดซื้อตรงตามที่เสนอหรือไม่:
+                <br>• หากตรงทุกอย่าง กด <span class="ui-pill pill-green">✅ ใช่ ตรงตามที่เสนอ</span>
+                <br>• หากมีรายการไม่ได้ซื้อ, ซื้อเปลี่ยนใหม่ หรือต้องการแจงย่อยรายการเหมา กด <span class="ui-pill pill-purple">✏️ ไม่ใช่ (ปรับรายการ / แจงย่อย)</span>
+              </p>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">3</div>
+            <div class="step-content">
+              <h4>ปรับปรุงรายการจัดซื้อจริง (เฉพาะกรณีเลือก "ไม่ใช่")</h4>
+              <p>สามารถกด <b>✕ ไม่ได้ซื้อ</b> เพื่อขีดฆ่ารายการเก่า, กด <b>↳ แจงย่อย</b> เพื่อแตกยอดเหมาเป็นรายการย่อย หรือกด <b>+ เพิ่มรายการที่ซื้อจริง</b> เพื่อให้ข้อมูลตรงกับใบเสร็จและช่วยงานพัสดุ Export ไปตรวจรับได้ทันที</p>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">4</div>
+            <div class="step-content">
+              <h4>เลือกรูปบิล (เลือกพร้อมกันได้หลายใบ) และเชื่อมโยงรายการ</h4>
+              <p>อัปโหลดรูปภาพหรือ PDF บิลทั้งหมดพร้อมกัน ระบบจะแยกการ์ดให้ทีละใบ จากนั้นกรอก <b>ยอดเงินของบิลใบนั้น</b> และแตะเลือกรายการค่าใช้จ่ายที่อยู่ในบิลใบนั้น แล้วกด <span class="ui-pill pill-green">บันทึกบิลทั้งหมด</span></p>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">5</div>
+            <div class="step-content">
+              <h4>เขียนรหัสคำขอเบิกลงบนบิลตัวจริง</h4>
+              <p>หลังบันทึกสำเร็จ หน้าจอจะแสดง <strong>รหัสคำขอเบิก (เช่น REQ-019)</strong> ตัวใหญ่ชัดเจน กรุณาเขียนรหัสนี้ด้วยดินสอลงมุมขวาบนของบิลตัวจริงทุกใบก่อนนำส่งงานพัสดุครับ</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================= -->
+    <!-- เรื่องที่ 3: การรายงานผลโครงการ (เตรียมไว้สำหรับอนาคต) -->
+    <!-- ================================================= -->
+    <section id="view-report" class="view-section">
+      <div class="card">
+        <div class="section-title">
+          <i class="fas fa-chart-line"></i> คู่มือการรายงานผลโครงการ
+        </div>
+        <div class="coming-soon-box">
+          <i class="fas fa-tools"></i>
+          <h3 style="color:#2c3e50; margin-bottom:6px;">กำลังจัดเตรียมเนื้อหาคู่มือส่วนนี้</h3>
+          <p style="font-size:0.9rem;">เมื่อเปิดช่วงรายงานผลโครงการ งานแผนงานจะอัปเดตรายละเอียดขั้นตอนในหน้านี้ครับ</p>
+          <div class="roadmap-list">
+            <strong style="color:#6c3483;">หัวข้อที่จะเพิ่มเติมในส่วนนี้:</strong>
+            <ul style="padding-left:20px; margin-top:6px;">
+              <li>กำหนดระยะเวลาและเงื่อนไขการรายงานผลโครงการ</li>
+              <li>วิธีกรอกตัวชี้วัดความสำเร็จ (KPI) และผลประเมินความพึงพอใจ</li>
+              <li>ขั้นตอนการสร้างเอกสารรายงาน (Google Docs) และการแนบภาพกิจกรรม</li>
+              <li>การส่งตรวจสอบและติดตามสถานะจนถึงอนุมัติสมบูรณ์</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer-note">
+    ระบบงานแผนงานออนไลน์ โรงเรียนโสภณศิริราษฎร์ &bull; หากพบปัญหาการใช้งาน ติดต่อหัวหน้างานแผนงาน
+  </footer>
+
+  <script>
+    const TOPIC_TITLES = {
+      amend: 'การขอเปลี่ยนแปลงโครงการ (ผง.3)',
+      bills: 'การแนบบิล & แจงรายการย่อย',
+      report: 'การรายงานผลโครงการ'
+    };
+
+    function openView(viewId) {
+      document.querySelectorAll('.view-section').forEach(sec => {
+        sec.classList.toggle('active', sec.id === 'view-' + viewId);
+      });
+
+      const subNav = document.getElementById('subNavWrap');
+      const label = document.getElementById('currentTopicLabel');
+
+      if (viewId === 'home') {
+        subNav.classList.remove('show');
+      } else {
+        subNav.classList.add('show');
+        label.textContent = TOPIC_TITLES[viewId] || '';
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleFaq(btn) {
+      btn.closest('.faq-item').classList.toggle('open');
+    }
+  </script>
+</body>
+</html>
