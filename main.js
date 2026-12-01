@@ -10952,47 +10952,90 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
          if (realItems.length > 0 && !selectedItems) { Swal.showValidationMessage('กรุณาเลือกรายการอย่างน้อย 1 รายการ'); return false; }
          if (!actualAmt) { Swal.showValidationMessage('กรุณาระบุยอดเงินตามบิลจริง'); return false; }
          if (!fileInput.files.length) { Swal.showValidationMessage('กรุณาอัปโหลดรูปบิลอย่างน้อย 1 ใบ'); return false; }
-         
-         let filePromises = Array.from(fileInput.files).map(file => {
-             return new Promise((resolve) => {
-                 const reader = new FileReader();
-                 reader.onload = e => {
+         // 🌟 ฟังก์ชันย่อขนาดรูปภาพก่อนส่ง (PDF ส่งตามเดิม)
+         const compressFileToBase64 = (file) => new Promise((resolve, reject) => {
+             const reader = new FileReader();
+             reader.onerror = () => reject(new Error("อ่านไฟล์ไม่สำเร็จ: " + file.name));
+             reader.onload = (e) => {
+                 if (!file.type.startsWith('image/')) {
                      const splitBase = e.target.result.split(',');
-                     resolve({ base64: splitBase[1], mimeType: splitBase[0].split(';')[0].replace('data:', ''), name: file.name });
+                     resolve({ base64: splitBase[1], mimeType: file.type || 'application/pdf', name: file.name });
+                     return;
+                 }
+                 const img = new Image();
+                 img.onerror = () => reject(new Error("แปลงรูปไม่สำเร็จ: " + file.name));
+                 img.onload = () => {
+                     const MAX_DIM = 1400; // ชัดพออ่านตัวเลขบิลได้สบาย
+                     let w = img.width, h = img.height;
+                     if (w > MAX_DIM || h > MAX_DIM) {
+                         if (w > h) { h = Math.round(h * MAX_DIM / w); w = MAX_DIM; }
+                         else { w = Math.round(w * MAX_DIM / h); h = MAX_DIM; }
+                     }
+                     const canvas = document.createElement('canvas');
+                     canvas.width = w; canvas.height = h;
+                     canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                     const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+                     resolve({
+                         base64: dataUrl.split(',')[1],
+                         mimeType: 'image/jpeg',
+                         name: file.name.replace(/\.[^/.]+$/, '') + '.jpg'
+                     });
                  };
-                 reader.readAsDataURL(file);
-             });
+                 img.src = e.target.result;
+             };
+             reader.readAsDataURL(file);
          });
-         return Promise.all(filePromises).then(filesBase64 => {
-             return { items: selectedItems || "ไม่ได้ระบุ", amount: actualAmt, files: filesBase64 };
-         });
+
+         return Promise.all(Array.from(fileInput.files).map(compressFileToBase64))
+           .then(filesBase64 => ({
+               items: selectedItems || "ไม่ได้ระบุ",
+               amount: actualAmt,
+               files: filesBase64
+           }))
+           .catch(err => {
+               Swal.showValidationMessage(err.message);
+               return false;
+           });
       }
-   }).then((result) => {
+   }).then(async (result) => {
       if (result.isConfirmed) {
           const files = result.value.files;
-          Swal.fire({ title: 'กำลังบันทึก...', text: `กำลังอัปโหลดเอกสาร ${files.length} ไฟล์`, allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-          
-          const billsData = files.map((f, index) => ({
-              file: f,
-              actualAmount: index === 0 ? result.value.amount : 0, 
-              matchedItems: result.value.items
-          }));
-             
-          google.script.run
-            .withSuccessHandler(res => {
-                if(res.success) {
-                    Swal.fire('สำเร็จ', res.message, 'success').then(() => {
-                        loadDisbursementDashboardData(); // รีโหลดข้อมูลตารางใหม่
-                    });
-                } else {
-                    Swal.fire('ผิดพลาด', res.message, 'error');
-                }
-            })
-            .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
-            .saveDisbursementBills(reqId, billsData); 
+          Swal.fire({
+              title: 'กำลังอัปโหลดเอกสาร...',
+              text: `กำลังส่งใบที่ 1 จาก ${files.length} ใบ`,
+              allowOutsideClick: false,
+              didOpen: () => Swal.showLoading()
+          });
+
+          const uploadOneBill = (billObj) => new Promise((resolve, reject) => {
+              google.script.run
+                .withSuccessHandler(res => (res && res.success) ? resolve(res) : reject(new Error(res?.message || 'บันทึกไม่สำเร็จ')))
+                .withFailureHandler(err => reject(err))
+                .saveDisbursementBills(reqId, [billObj]);
+          });
+
+          try {
+              let lastRes = null;
+              for (let i = 0; i < files.length; i++) {
+                  const textEl = Swal.getHtmlContainer();
+                  if (textEl) textEl.textContent = `กำลังส่งใบที่ ${i + 1} จาก ${files.length} ใบ...`;
+
+                  lastRes = await uploadOneBill({
+                      file: files[i],
+                      actualAmount: i === 0 ? result.value.amount : 0,
+                      matchedItems: result.value.items
+                  });
+              }
+              Swal.fire('สำเร็จ', lastRes.message, 'success').then(() => {
+                  loadDisbursementDashboardData();
+              });
+          } catch (err) {
+              Swal.fire('ผิดพลาด', err.message || 'อัปโหลดไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'error');
+          }
       }
    });
 }
+         
 function openEditBillsPopup(reqId, projectName, itemsJsonStr) {
   let parsedItems = [];
   try { parsedItems = JSON.parse(decodeURIComponent(itemsJsonStr)); } catch(e) { parsedItems = []; }
