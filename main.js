@@ -587,6 +587,7 @@ function openAmendReviewModal(projectId) {
                 data.summary.forEach(s => {
                   opt += `<option value="${s.source}">${s.source} (เหลือ ${Number(s.balance).toLocaleString()} บ.)</option>`;
                 });
+              } else {
                 opt = '<option value="">-- ไม่พบกองเงินงบกลางปี ' + targetYear + ' --</option>';
               }
               sourceSel.innerHTML = opt;
