@@ -11292,7 +11292,9 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
       width: 760,
       html: `
         <div style="font-size:0.96rem; color:#8e44ad; font-weight:bold; margin-bottom:2px;">${projectName}</div>
-        <div style="font-size:0.82rem; color:#7f8c8d; margin-bottom:10px;">รหัสคำขอ: ${reqId}</div>
+        <div style="display:inline-block; background:#fff3cd; color:#c0392b; border:2px solid #f39c12; border-radius:8px; padding:4px 16px; font-size:1.15rem; font-weight:bold; letter-spacing:1px; margin:4px 0 10px 0;">
+  📌 รหัสคำขอเบิก: ${reqId}
+</div>
 
         <div id="quickSwitchToAdjust" style="text-align:right; margin-bottom:6px; display:${isModifiedMode ? 'none' : 'block'};">
           <button type="button" id="btnSwitchToAdjust" style="background:none; border:none; color:#8e44ad; font-size:0.8rem; cursor:pointer; text-decoration:underline; font-family:'Kanit';">
@@ -11466,9 +11468,22 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
                   if (textEl) textEl.textContent = `กำลังส่งบิลใบที่ ${i + 1} จาก ${bills.length} ใบ...`;
                   lastRes = await callGas('saveDisbursementBills', reqId, [bills[i]]);
               }
-              Swal.fire('สำเร็จ', lastRes.message, 'success').then(() => {
-                  loadDisbursementDashboardData();
-              });
+              Swal.fire({
+    icon: 'success',
+    title: 'บันทึกบิลเรียบร้อยแล้ว!',
+    html: `
+      <div style="margin:10px 0; padding:14px; background:#fff3cd; border:2px dashed #e67e22; border-radius:12px;">
+        <div style="font-size:0.9rem; color:#7f6000; margin-bottom:6px;">📌 กรุณาเขียนรหัสนี้ด้วยดินสอลงมุมขวาบนของบิลตัวจริง</div>
+        <div style="font-size:1.9rem; font-weight:bold; color:#c0392b; letter-spacing:2px; margin:4px 0;">${reqId}</div>
+        <div style="font-size:0.85rem; color:#566573;">ก่อนนำส่งงานพัสดุครับ</div>
+      </div>
+    `,
+    confirmButtonText: 'รับทราบ',
+    confirmButtonColor: '#27ae60',
+    customClass: { container: 'kanit-font' }
+}).then(() => {
+    loadDisbursementDashboardData();
+});
           } catch (err) {
               Swal.fire('ผิดพลาด', err.message || 'อัปโหลดไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'error');
           }
