@@ -5221,11 +5221,11 @@ function openReconActionModal(reqId, requestedTotal) {
           <tr class="header-row">
             <th>ลำดับ</th>
             <th>รายการพัสดุ</th>
-            <th>แหล่งงบประมาณ</th>
             <th>จำนวน/หน่วยนับ</th>
             <th>ราคา/หน่วย (บาท)</th>
             <th>จำนวนเงินรวม (บาท)</th>
             <th>หมายเหตุ</th>
+            <th>แหล่งงบประมาณ</th>
           </tr>
     `;
 
@@ -5246,11 +5246,11 @@ function openReconActionModal(reqId, requestedTotal) {
           <tr${rowClass}>
             <td align="center">${idx + 1}</td>
             <td>${it.name}</td>
-            <td align="center">${itemSrc}</td>
             <td align="center">${qtyWithUnit}</td>
             <td align="right">${Number(it.price).toFixed(2)}</td>
             <td align="right">${lineTotal.toFixed(2)}</td>
             <td>${noteTxt}</td>
+            <td align="center">${itemSrc}</td>
           </tr>
         `;
         });
@@ -5260,8 +5260,9 @@ function openReconActionModal(reqId, requestedTotal) {
 
     tableHtml += `
           <tr>
-            <td colspan="5" align="right" class="title-row">รวมเป็นเงินทั้งสิ้น (บาท)</td>
+            <td colspan="4" align="right" class="title-row">รวมเป็นเงินทั้งสิ้น (บาท)</td>
             <td align="right" class="title-row" style="color: red;">${sum.toFixed(2)}</td>
+            <td class="title-row"></td>
             <td class="title-row"></td>
           </tr>
     `;
@@ -5281,11 +5282,11 @@ function openReconActionModal(reqId, requestedTotal) {
           <tr class="strike-row">
             <td align="center">-</td>
             <td>${it.name}</td>
-            <td align="center">${itemSrc}</td>
             <td align="center">${qtyWithUnit}</td>
             <td align="right">${Number(it.price).toFixed(2)}</td>
             <td align="right">${lineTotal.toFixed(2)}</td>
             <td style="text-decoration:none; color:#c0392b;">${noteTxt}</td>
+            <td align="center">${itemSrc}</td>
           </tr>
         `;
         });
