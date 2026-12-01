@@ -10961,11 +10961,56 @@ function executeReportApprovalDecision(reportId, action, comment) {
 // ==========================================
 // 🌟 ระบบ Popup แนบบิล (Clearance) ด้วย SweetAlert2
 // ==========================================
+// ==========================================
+// 🌟 ระบบ Popup แนบบิล (แบบถามนำ 2 ขั้นตอน ใช้งานง่าย)
+// ==========================================
 function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
    let parsedItems = [];
    try { parsedItems = JSON.parse(decodeURIComponent(itemsJsonStr)); } catch(e) { parsedItems = []; }
 
-   // รายการเดิมจาก ผง.2 (กรอง VAT/Shipping ออก)
+   const realItems = parsedItems.filter(it => it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#');
+   const previewListHtml = realItems.length > 0
+     ? `<div style="text-align:left; background:#f8f9f9; border:1px solid #e5e8e8; border-radius:8px; padding:10px 12px; margin:12px 0; max-height:150px; overflow-y:auto; font-size:0.84rem; color:#2c3e50;">
+          <div style="font-weight:bold; color:#7f8c8d; margin-bottom:5px; font-size:0.78rem;">รายการที่เสนอขอไว้ (${realItems.length} รายการ):</div>
+          ${realItems.map((it, i) => `<div style="margin-bottom:3px;">${i + 1}. ${it.name} <span style="color:#7f8c8d;">(${it.qty} ${it.unit})</span></div>`).join('')}
+        </div>`
+     : '';
+
+   // ขั้นตอนที่ 1: หน้าต่างถามนำ
+   Swal.fire({
+      title: 'ตรวจสอบรายการก่อนแนบบิล',
+      icon: 'question',
+      html: `
+        <div style="font-size:0.95rem; color:#8e44ad; font-weight:bold; margin-bottom:4px;">${projectName}</div>
+        <div style="font-size:0.85rem; color:#34495e; margin-top:6px;">
+          ท่านได้ดำเนินการจัดซื้อจัดจ้าง <b>ตรงตามรายการที่เสนอขอไว้ทั้งหมด</b> หรือไม่?
+        </div>
+        ${previewListHtml}
+        <div style="font-size:0.78rem; color:#7f8c8d;">
+          * หากมีการเปลี่ยนรายการ, ยกเลิกบางรายการ หรือต้องแจงรายละเอียดรายการเหมา ให้เลือก <b>"ไม่ใช่"</b>
+        </div>
+      `,
+      showDenyButton: true,
+      showCancelButton: true,
+      confirmButtonText: '✅ ใช่ ตรงตามที่เสนอ',
+      denyButtonText: '✏️ ไม่ใช่ (ปรับรายการ / แจงย่อย)',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#27ae60',
+      denyButtonColor: '#8e44ad',
+      customClass: { container: 'kanit-font' }
+   }).then((ans) => {
+      if (ans.isConfirmed) {
+          // ตรงตามแผน -> เปิดหน้าแนบบิลแบบคลีนๆ
+          openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, false);
+      } else if (ans.isDenied) {
+          // มีปรับเปลี่ยน / แจงย่อย -> เปิดหน้าแนบบิลพร้อมกางกล่องปรับปรุงรายการรอไว้เลย
+          openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, true);
+      }
+   });
+}
+
+// ขั้นตอนที่ 2: หน้าต่างแนบบิล (รองรับทั้งโหมดปกติ และโหมดปรับปรุงรายการ)
+function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isModifiedMode) {
    const originalItems = parsedItems
      .filter(it => it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#')
      .map((it, idx) => ({
@@ -10974,18 +11019,17 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
        qty: Number(it.qty) || 1,
        unit: String(it.unit || '').trim(),
        price: Number(it.price) || 0,
-       status: it.status || 'ปกติ', // ปกติ | ยกเลิก | แจงย่อยแล้ว | เพิ่มเติม
+       status: it.status || 'ปกติ',
        note: it.note || '',
        isOriginal: (it.status !== 'เพิ่มเติม')
      }));
 
-   let addedItems = []; // รายการที่เพิ่มใหม่หรือแจงย่อยในรอบนี้
+   let addedItems = [];
    let addedCounter = 0;
    let billList = [];
    let uidCounter = 0;
-   let isAdjustOpen = false;
+   let isAdjustOpen = !!isModifiedMode; // ถ้าเลือก "ไม่ใช่" จะกางกล่องปรับรายการทันที
 
-   // ดึงเฉพาะรายการที่ "ซื้อจริง" เพื่อนำไปสร้างปุ่มชิปเชื่อมโยงบิล
    const getActiveLinkableItems = () => {
        const activeOrig = originalItems.filter(it => it.status !== 'ยกเลิก' && it.status !== 'แจงย่อยแล้ว');
        const activeAdded = addedItems.filter(it => String(it.name || '').trim() !== '');
@@ -11004,18 +11048,22 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
    };
 
    const renderAdjustPanel = () => {
+       const wrapper = document.getElementById('billAdjustWrapper');
        const panel = document.getElementById('billAdjustBody');
        const badge = document.getElementById('billAdjustBadge');
-       if (!panel) return;
+       if (!panel || !wrapper) return;
+
+       wrapper.style.display = isAdjustOpen ? 'block' : 'none';
+       const quickSwitch = document.getElementById('quickSwitchToAdjust');
+       if (quickSwitch) quickSwitch.style.display = isAdjustOpen ? 'none' : 'block';
 
        const changedCount = originalItems.filter(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว').length + addedItems.length;
        if (badge) {
-           badge.textContent = changedCount > 0 ? `ปรับปรุงแล้ว ${changedCount} รายการ` : 'ไม่ตรงแผน / แจงย่อย กดที่นี่';
+           badge.textContent = changedCount > 0 ? `ปรับปรุงแล้ว ${changedCount} รายการ` : 'เลือกยกเลิก / แจงย่อย / เพิ่มใหม่';
            badge.style.background = changedCount > 0 ? '#8e44ad' : '#eef2f7';
            badge.style.color = changedCount > 0 ? '#fff' : '#566573';
        }
 
-       panel.style.display = isAdjustOpen ? 'block' : 'none';
        if (!isAdjustOpen) return;
 
        const origHtml = originalItems.map((it) => {
@@ -11033,8 +11081,8 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
                </div>
                <div style="display:flex; gap:4px; flex-shrink:0;">
                  ${!isStrike ? `
-                   <button type="button" class="btn-split-orig" data-uid="${it.uid}" style="background:#ebf5fb; color:#2980b9; border:1px solid #aed6f1; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit';" title="แตกเป็นรายการย่อย">↳ แจงย่อย</button>
-                   <button type="button" class="btn-cancel-orig" data-uid="${it.uid}" style="background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit';" title="ไม่ได้จัดซื้อรายการนี้">✕ ไม่ได้ซื้อ</button>
+                   <button type="button" class="btn-split-orig" data-uid="${it.uid}" style="background:#ebf5fb; color:#2980b9; border:1px solid #aed6f1; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit';">↳ แจงย่อย</button>
+                   <button type="button" class="btn-cancel-orig" data-uid="${it.uid}" style="background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit';">✕ ไม่ได้ซื้อ</button>
                  ` : `
                    <button type="button" class="btn-restore-orig" data-uid="${it.uid}" style="background:#eafaf1; color:#27ae60; border:1px solid #a9dfbf; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit';">↺ คืนค่า</button>
                  `}
@@ -11042,7 +11090,7 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
              </div>`;
        }).join('');
 
-       const addedHtml = addedItems.map((ad, idx) => `
+       const addedHtml = addedItems.map((ad) => `
          <div style="display:grid; grid-template-columns: 2.2fr 0.7fr 0.8fr 1fr auto; gap:5px; align-items:center; padding:6px; background:#fef9e7; border:1px solid #f9e79f; border-radius:6px; margin-top:6px;">
            <input type="text" class="inp-add-name" data-id="${ad.id}" value="${String(ad.name).replace(/"/g, '&quot;')}" placeholder="ชื่อรายการที่ซื้อจริง *" style="padding:4px 6px; border:1px solid #ccc; border-radius:4px; font-size:0.8rem; font-family:'Kanit';">
            <input type="number" step="any" min="0" class="inp-add-qty" data-id="${ad.id}" value="${ad.qty}" placeholder="จำนวน" style="padding:4px 5px; border:1px solid #ccc; border-radius:4px; font-size:0.8rem; font-family:'Kanit';">
@@ -11074,7 +11122,6 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
                }
            });
        });
-
        panel.querySelectorAll('.btn-split-orig').forEach(btn => {
            btn.addEventListener('click', () => {
                const it = originalItems.find(x => x.uid === btn.dataset.uid);
@@ -11089,7 +11136,6 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
                }
            });
        });
-
        panel.querySelectorAll('.btn-restore-orig').forEach(btn => {
            btn.addEventListener('click', () => {
                const it = originalItems.find(x => x.uid === btn.dataset.uid);
@@ -11107,7 +11153,7 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
                inp.addEventListener('input', () => {
                    const ad = addedItems.find(x => x.id === Number(inp.dataset.id));
                    if (ad) ad[field] = inp.value;
-                   if (field === 'name') renderBillList(); // อัปเดตชื่อปุ่มชิปด้านล่างแบบเรียลไทม์
+                   if (field === 'name') renderBillList();
                });
            });
        };
@@ -11241,22 +11287,28 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
    };
 
    Swal.fire({
-      title: 'แนบบิลเบิกจ่าย (แยกรายการตามบิล)',
+      title: isModifiedMode ? 'ปรับปรุงรายการ & แนบบิลเบิกจ่าย' : 'แนบบิลเบิกจ่าย (แยกรายการตามบิล)',
       width: 760,
       html: `
         <div style="font-size:0.96rem; color:#8e44ad; font-weight:bold; margin-bottom:2px;">${projectName}</div>
         <div style="font-size:0.82rem; color:#7f8c8d; margin-bottom:10px;">รหัสคำขอ: ${reqId}</div>
 
-        <div style="border:1px solid #d5dbdb; border-radius:10px; margin-bottom:10px; overflow:hidden; text-align:left;">
-          <button type="button" id="btnToggleAdjustPanel" style="width:100%; padding:9px 12px; background:#f8f9f9; border:none; display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-family:'Kanit'; font-size:0.86rem; font-weight:bold; color:#2c3e50;">
-            <span><i class="fas fa-sliders-h" style="color:#8e44ad;"></i> ปรับปรุงรายการจัดซื้อจริง (ยกเลิกรายการเก่า / แจงย่อย / เพิ่มรายการ)</span>
-            <span id="billAdjustBadge" style="padding:2px 8px; border-radius:10px; font-size:0.74rem; font-weight:normal;"></span>
+        <div id="quickSwitchToAdjust" style="text-align:right; margin-bottom:6px; display:${isModifiedMode ? 'none' : 'block'};">
+          <button type="button" id="btnSwitchToAdjust" style="background:none; border:none; color:#8e44ad; font-size:0.8rem; cursor:pointer; text-decoration:underline; font-family:'Kanit';">
+            ✏️ เปลี่ยนใจ: ต้องการปรับปรุงรายการ / แจงรายการย่อย
           </button>
-          <div id="billAdjustBody" style="display:none; padding:10px; background:#fff; border-top:1px solid #e5e8e8; max-height:220px; overflow-y:auto;"></div>
+        </div>
+
+        <div id="billAdjustWrapper" style="border:2px solid #d2b4de; border-radius:10px; margin-bottom:10px; overflow:hidden; text-align:left; display:${isModifiedMode ? 'block' : 'none'};">
+          <div style="padding:8px 12px; background:#f5eef8; display:flex; justify-content:space-between; align-items:center; font-size:0.86rem; font-weight:bold; color:#6c3483;">
+            <span>1. ปรับปรุงรายการจัดซื้อจริง (ยกเลิก / แจงย่อย / เพิ่มใหม่)</span>
+            <span id="billAdjustBadge" style="padding:2px 8px; border-radius:10px; font-size:0.74rem; font-weight:normal;"></span>
+          </div>
+          <div id="billAdjustBody" style="padding:10px; background:#fff; border-top:1px solid #e8daef; max-height:220px; overflow-y:auto;"></div>
         </div>
 
         <label for="multiBillFileInput" style="display:block; width:100%; padding:11px; margin-bottom:10px; border:2px dashed #3498db; border-radius:10px; background:#ebf5fb; color:#2980b9; font-weight:bold; cursor:pointer; box-sizing:border-box; font-size:0.9rem;">
-          <i class="fas fa-cloud-upload-alt"></i> คลิกเพื่อเลือกรูปบิล / PDF (เลือกได้หลายใบพร้อมกัน)
+          <i class="fas fa-cloud-upload-alt"></i> ${isModifiedMode ? '2. ' : ''}คลิกเพื่อเลือกรูปบิล / PDF (เลือกได้หลายใบพร้อมกัน)
           <input type="file" id="multiBillFileInput" accept="image/*,.pdf" multiple style="display:none;">
         </label>
 
@@ -11276,10 +11328,13 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
       didOpen: () => {
          renderAdjustPanel();
          renderBillList();
-         document.getElementById('btnToggleAdjustPanel').addEventListener('click', () => {
-             isAdjustOpen = !isAdjustOpen;
-             renderAdjustPanel();
-         });
+         const btnSwitch = document.getElementById('btnSwitchToAdjust');
+         if (btnSwitch) {
+             btnSwitch.addEventListener('click', () => {
+                 isAdjustOpen = true;
+                 renderAdjustPanel();
+             });
+         }
          const fileInput = document.getElementById('multiBillFileInput');
          fileInput.addEventListener('change', (e) => {
              Array.from(e.target.files || []).forEach(file => {
@@ -11292,7 +11347,6 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
          });
       },
       preConfirm: () => {
-         // ตรวจสอบรายการที่เพิ่มใหม่ (ต้องกรอกชื่อและราคา)
          for (let i = 0; i < addedItems.length; i++) {
              const ad = addedItems[i];
              if (!String(ad.name || '').trim()) {
@@ -11399,14 +11453,12 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
           });
 
           try {
-              // 1. บันทึกรายการที่ปรับปรุง/แจงย่อย/ยกเลิก ลง Disbursement_Items ก่อน
               if (itemUpdates.hasChanges) {
                   const textEl = Swal.getHtmlContainer();
                   if (textEl) textEl.textContent = 'กำลังอัปเดตรายการพัสดุที่ปรับปรุง...';
                   await callGas('updateDisbursementItemsForClearance', reqId, itemUpdates);
               }
 
-              // 2. ทยอยอัปโหลดบิลทีละใบ
               let lastRes = null;
               for (let i = 0; i < bills.length; i++) {
                   const textEl = Swal.getHtmlContainer();
