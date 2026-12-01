@@ -297,10 +297,7 @@ function loadMyProjects() {
     const selectElem = document.getElementById('myprojects-year-filter');
     const selectedYear = selectElem ? selectElem.value : "";
     
-    container.innerHTML = '<div style="text-align: center; padding: 50px;"><i class="fas fa-spinner fa-spin fa-3x" style="color:#2980b9;"></i><br><span style="margin-top:15px; display:block; color:#7f8c8d; font-family:\'Kanit\';">กำลังโหลดข้อมูลโครงการ...</span></div>';
-    
-    google.script.run
-      .withSuccessHandler(function(projects) {
+    const renderMyProjectsTable = function(projects) {
         if(projects.length === 0) {
           container.innerHTML = `<div style="text-align: center; padding: 30px; background: #fff; border-radius: 8px; color:#e74c3c; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px dashed #e74c3c;">ไม่พบโครงการของคุณในปีงบประมาณนี้</div>`;
           return;
@@ -461,9 +458,28 @@ function loadMyProjects() {
 
         html += `</tbody></table></div>`;
         container.innerHTML = html;
+      };
+
+    // 🌟 ถ้ามีแคชของปีนี้อยู่แล้ว ให้แสดงตารางทันทีไม่ต้องรอหมุน
+    const cachedList = window.AppCache && window.AppCache.myProjectsByYear && window.AppCache.myProjectsByYear[selectedYear];
+    if (Array.isArray(cachedList)) {
+      renderMyProjectsTable(cachedList);
+    } else {
+      container.innerHTML = '<div style="text-align: center; padding: 50px;"><i class="fas fa-spinner fa-spin fa-3x" style="color:#2980b9;"></i><br><span style="margin-top:15px; display:block; color:#7f8c8d; font-family:\'Kanit\';">กำลังโหลดข้อมูลโครงการ...</span></div>';
+    }
+
+    // อัปเดตข้อมูลล่าสุดเบื้องหลังเสมอ
+    google.script.run
+      .withSuccessHandler(function(projects) {
+        window.AppCache = window.AppCache || {};
+        window.AppCache.myProjectsByYear = window.AppCache.myProjectsByYear || {};
+        window.AppCache.myProjectsByYear[selectedYear] = projects;
+        renderMyProjectsTable(projects);
       })
-      .withFailureHandler(function(error) { 
-        container.innerHTML = `<div style="text-align: center; color: red; padding: 30px; background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">โหลดข้อมูลล้มเหลว: ${error.message}</div>`; 
+      .withFailureHandler(function(error) {
+        if (!Array.isArray(cachedList)) {
+          container.innerHTML = `<div style="text-align: center; color: red; padding: 30px; background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">โหลดข้อมูลล้มเหลว: ${error.message}</div>`;
+        }
       })
       .getMyProjectsData(selectedYear);
 }
@@ -8272,6 +8288,18 @@ window.onload = async function() {
        window._STRAT_KPI_DATA_ = preloadedStrategyKpiRes;
        if (typeof applyStrategicKpiDashboardData_ === 'function') {
          applyStrategicKpiDashboardData_(preloadedStrategyKpiRes);
+       }
+    }
+    if (Array.isArray(bundle.myProjects)) {
+       window.AppCache.myProjectsByYear = window.AppCache.myProjectsByYear || {};
+       window.AppCache.myProjectsByYear[defaultReconYear] = bundle.myProjects;
+    }
+    if (Array.isArray(bundle.disbProjects) && Array.isArray(bundle.disbHistory)) {
+       window.AppCache.disbProjects = bundle.disbProjects;
+       window.AppCache.disbHistory = bundle.disbHistory;
+       window.globalDisbursementsData = bundle.disbHistory;
+       if (typeof renderDisbursementDashboard === 'function') {
+         renderDisbursementDashboard(bundle.disbProjects, bundle.disbHistory);
        }
     }
 
