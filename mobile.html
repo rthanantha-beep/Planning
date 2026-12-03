@@ -46,6 +46,7 @@
     .card.myrequest::before { background: #9b59b6; }
     .card.approval-proj::before { background: #3498db; }
     .card.approval-disb::before { background: #e67e22; }
+    .card.approval-amend::before { background: #8e44ad; }
     
     .badge { padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; color: white; display: inline-block; }
     
@@ -585,9 +586,8 @@
           });
           reqContainer.innerHTML = reqHtml;
       }
-
-      // ===================================
-      // 3. ตะกร้างานตรวจสอบ (ผสม ผง.1 และ ผง.2)
+// ===================================
+      // 3. ตะกร้างานตรวจสอบ (ผสม ผง.1, ผง.2 และ ผง.3)
       // ===================================
       const appContainer = document.getElementById('approval-list');
       const appBadge = document.getElementById('approval-badge');
@@ -597,18 +597,40 @@
       document.getElementById('sum-pending-bills').innerText = pendingBillsCount;
       document.getElementById('sum-approvals').innerText = pendingApprovalsCount;
 
-      if (pendingBillsCount > 0) { billBadge.innerText = pendingBillsCount; billBadge.style.display = 'flex'; }
-      if (pendingApprovalsCount > 0) { appBadge.innerText = pendingApprovalsCount; appBadge.style.display = 'flex'; }
+      if (pendingBillsCount > 0) {
+          billBadge.innerText = pendingBillsCount;
+          billBadge.style.display = 'flex';
+      } else {
+          billBadge.style.display = 'none';
+      }
+
+      if (pendingApprovalsCount > 0) {
+          appBadge.innerText = pendingApprovalsCount;
+          appBadge.style.display = 'flex';
+      } else {
+          appBadge.style.display = 'none';
+      }
       
       if (pendingApprovalsCount > 0) {
           let aHtml = '';
           res.pendingApprovals.forEach(a => {
              let isProject = a.type === 'project';
-             let typeTag = isProject ? '<span style="background:#3498db; color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem;">ผง.1 โครงการ</span>' : '<span style="background:#e67e22; color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem;">ผง.2 เบิกจ่าย</span>';
-             let cardClass = isProject ? 'approval-proj' : 'approval-disb';
+             let isAmend = a.type === 'amendment';
 
-             let actionFunc = isProject ? `handleProjectApproval('${a.reqId}', 'return')` : `handleApproval('${a.reqId}', 'return')`;
-             let approveFunc = isProject ? `handleProjectApproval('${a.reqId}', 'approve')` : `handleApproval('${a.reqId}', 'approve')`;
+             let typeTag = isProject
+               ? '<span style="background:#3498db; color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem;">ผง.1 โครงการ</span>'
+               : (isAmend
+                   ? '<span style="background:#8e44ad; color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem;">ผง.3 เปลี่ยนแปลง</span>'
+                   : '<span style="background:#e67e22; color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem;">ผง.2 เบิกจ่าย</span>');
+
+             let cardClass = isProject ? 'approval-proj' : (isAmend ? 'approval-amend' : 'approval-disb');
+
+             let actionFunc = isProject
+               ? `handleProjectApproval('${a.reqId}', 'return')`
+               : (isAmend ? `handleAmendApproval('${a.reqId}', 'return')` : `handleApproval('${a.reqId}', 'return')`);
+             let approveFunc = isProject
+               ? `handleProjectApproval('${a.reqId}', 'approve')`
+               : (isAmend ? `handleAmendApproval('${a.reqId}', 'approve')` : `handleApproval('${a.reqId}', 'approve')`);
              
              let detailBoxHtml = '';
              let historyHtml = '';
@@ -646,6 +668,34 @@
                   </div>
                   ${docBtnHtml}
                 `;
+             } else if (isAmend) {
+                let amendListHtml = '';
+                if (a.amendItems && a.amendItems.length > 0) {
+                   amendListHtml = a.amendItems.map((it, idx) => `
+                     <div style="background:#fff; border:1px solid #e8daef; border-radius:6px; padding:8px; margin-top:6px; font-size:0.82rem;">
+                       <div style="color:#7f8c8d; text-decoration:line-through;"><b>เดิม ${idx+1}:</b> ${it.oldName || '-'} (${it.oldQty || ''} ${it.oldUnit || ''} / ${it.oldPrice || ''})</div>
+                       <div style="color:#6c3483; margin-top:3px;"><b>ใหม่ ${idx+1}:</b> ${it.newName || '-'} (${it.newQty || ''} ${it.newUnit || ''} / ${it.newPrice || ''})</div>
+                     </div>
+                   `).join('');
+                } else {
+                   amendListHtml = `<div style="font-size:0.82rem; color:#7f8c8d; margin-top:4px;">ไม่มีตารางเปรียบเทียบรายการย่อย</div>`;
+                }
+
+                let addBudgetHtml = a.isAddBudget === 'increase'
+                  ? `<div style="background:#fdedec; color:#c0392b; border:1px solid #f5b7b1; padding:8px 10px; border-radius:6px; margin-top:8px; font-size:0.85rem; font-weight:bold;"><i class="fas fa-plus-circle"></i> ขอสมทบงบประมาณเพิ่ม: ${Number(a.addAmount || 0).toLocaleString()} ฿</div>`
+                  : `<div style="background:#eafaf1; color:#1e8449; padding:6px 10px; border-radius:6px; margin-top:8px; font-size:0.82rem;"><i class="fas fa-check-circle"></i> ใช้งบประมาณวงเงินเดิม (${Number(a.total || 0).toLocaleString()} ฿)</div>`;
+
+                detailBoxHtml = `
+                  <div style="background:#f5eef8; border-left:4px solid #8e44ad; padding:10px 12px; border-radius:6px; margin-top:10px; font-size:0.86rem; color:#4a235a;">
+                    <div style="font-weight:bold; margin-bottom:4px;"><i class="fas fa-comment-dots"></i> เหตุผลความจำเป็น:</div>
+                    <div>${a.amendReason || '-'}</div>
+                  </div>
+                  ${addBudgetHtml}
+                  <details open style="margin-top:8px; background:#fafbfc; border:1px solid #d2b4de; border-radius:6px; padding:8px;">
+                    <summary style="font-weight:bold; color:#6c3483; font-size:0.85rem; cursor:pointer;"><i class="fas fa-exchange-alt"></i> รายละเอียดที่ขอเปลี่ยนแปลง (${(a.amendItems || []).length} รายการ)</summary>
+                    ${amendListHtml}
+                  </details>
+                `;
              } else {
                 let remainingColor = a.budgetRemaining < 0 ? '#e74c3c' : '#27ae60';
                 let itemsHtml = '';
@@ -672,7 +722,6 @@
                    if (vatAmt > 0) itemsHtml += `  <div style="display:flex; justify-content:space-between; color:#e67e22;"><span>ภาษีมูลค่าเพิ่ม (VAT):</span> <b>${vatAmt.toLocaleString()} ฿</b></div>`;
                    if (shipAmt > 0) itemsHtml += `  <div style="display:flex; justify-content:space-between; color:#e67e22;"><span>ค่าจัดส่ง:</span> <b>${shipAmt.toLocaleString()} ฿</b></div>`;
                    
-                   // 🌟 เพิ่มบรรทัดสรุปยอดสุทธิ (Grand Total) ให้เห็นชัดเจน
                    itemsHtml += `  <div style="display:flex; justify-content:space-between; color:#c0392b; font-size: 1rem; font-weight: bold; margin-top: 5px; border-top: 2px solid #e74c3c; padding-top: 5px;"><span>รวมเป็นเงินทั้งสิ้น:</span> <b>${Number(a.total || 0).toLocaleString()} ฿</b></div>`;
                    itemsHtml += `</div>`;
                 } else {
@@ -736,6 +785,7 @@
           appContainer.innerHTML = '<div style="text-align:center; padding:50px 20px; color:#27ae60;"><i class="fas fa-check-circle fa-4x" style="margin-bottom:15px; opacity:0.8;"></i><br><span style="font-weight:bold; font-size:1.1rem;">ตะกร้างานว่างเปล่า</span><br><span style="font-size:0.85rem; color:#7f8c8d;">คุณไม่มีรายการค้างพิจารณาครับ</span></div>';
       }
     }
+      
 
 // ==========================================
 // 🌟 ระบบ Popup แนบบิล (Mobile-First ถามนำ 2 ขั้นตอน)
@@ -1228,11 +1278,16 @@ function openMobileBillUploadModal_(reqId, projectName, totalAmount, parsedItems
       }
    });
 }
-   
 function openEditBillsPopup(reqId, projectName, itemsJsonStr) {
   let parsedItems = [];
   try { parsedItems = JSON.parse(decodeURIComponent(itemsJsonStr)); } catch(e) { parsedItems = []; }
-  const realItems = parsedItems.filter(it => it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#');
+  // กรองเฉพาะรายการที่จัดซื้อจริง (ตัด VAT, ค่าส่ง และรายการที่ยกเลิก/แจงย่อยแล้วออก)
+  const realItems = parsedItems.filter(it =>
+    it.name !== '#SYS_VAT#' &&
+    it.name !== '#SYS_SHIPPING#' &&
+    it.status !== 'ยกเลิก' &&
+    it.status !== 'แจงย่อยแล้ว'
+  );
 
   Swal.fire({ title: 'กำลังโหลดรายการบิล...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
@@ -1272,7 +1327,7 @@ function openEditBillsPopup(reqId, projectName, itemsJsonStr) {
               </label>
             </div>
             <div style="font-size:0.85rem; font-weight:bold; color:#34495e;">ยอดเงินตามบิล (บาท):</div>
-            <input type="number" id="edit-bill-amt-${idx}" value="${Number(b.actualAmount) || 0}" step="0.01" style="width:100%; padding:7px 10px; border:1px solid #bdc3c7; border-radius:6px; font-family:'Kanit'; font-size:0.95rem; margin:4px 0 8px 0; box-sizing:border-box;">
+            <input type="number" inputmode="decimal" id="edit-bill-amt-${idx}" value="${Number(b.actualAmount) || 0}" step="0.01" style="width:100%; padding:7px 10px; border:1px solid #bdc3c7; border-radius:6px; font-family:'Kanit'; font-size:0.95rem; margin:4px 0 8px 0; box-sizing:border-box;">
             <div style="font-size:0.85rem; font-weight:bold; color:#34495e;">รายการสินค้าที่ตรงกับบิลใบนี้:</div>
             ${chkHtml}
           </div>`;
@@ -1282,7 +1337,9 @@ function openEditBillsPopup(reqId, projectName, itemsJsonStr) {
         title: 'แก้ไขบิลที่แนบไว้',
         html: `
           <div style="font-size:0.95rem; color:#8e44ad; font-weight:bold; margin-bottom:4px;">${projectName}</div>
-          <div style="font-size:0.8rem; color:#7f8c8d; margin-bottom:12px;">รหัสคำขอ: ${reqId}</div>
+          <div style="display:inline-block; background:#fff3cd; color:#c0392b; border:1.5px solid #f39c12; border-radius:8px; padding:2px 12px; font-size:0.95rem; font-weight:bold; letter-spacing:1px; margin:4px 0 12px 0;">
+            📌 รหัสคำขอเบิก: ${reqId}
+          </div>
           <div style="max-height:55vh; overflow-y:auto; padding-right:4px;">${cardsHtml}</div>
         `,
         width: 560,
@@ -1323,7 +1380,7 @@ function openEditBillsPopup(reqId, projectName, itemsJsonStr) {
           .withSuccessHandler(res => {
             Swal.fire('สำเร็จ', res.message, 'success').then(() => {
               if (typeof loadDisbursementDashboardData === 'function') loadDisbursementDashboardData();
-              else if (typeof loadMobileData === 'function') loadMobileData();
+              else if (typeof loadMobileDashboard === 'function') loadMobileDashboard();
               else location.reload();
             });
           })
@@ -1333,7 +1390,8 @@ function openEditBillsPopup(reqId, projectName, itemsJsonStr) {
     })
     .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
     .getDisbursementBillsByReqId(reqId);
-}
+}   
+
 function toggleSelectAll(selectAllCheckbox) {
     document.querySelectorAll('.item-checkbox').forEach(cb => { cb.checked = selectAllCheckbox.checked; });
 }
@@ -1522,7 +1580,68 @@ function toggleSelectAll(selectAllCheckbox) {
         }
       });
     }
+
 // ==========================================
+    // 🌟 4. ระบบกดอนุมัติ / ตีกลับ ผง.3 (เปลี่ยนแปลงโครงการ)
+    // ==========================================
+    function handleAmendApproval(projectId, action) {
+      let swalTitle = action === 'approve'
+        ? '<span style="color:#8e44ad;"><i class="fas fa-check-circle"></i> ยืนยันอนุมัติเปลี่ยนแปลง (ผง.3)</span>'
+        : '<span style="color:#e74c3c;"><i class="fas fa-undo"></i> ตีกลับคำร้อง ผง.3?</span>';
+      let btnColor = action === 'approve' ? '#27ae60' : '#e74c3c';
+      let btnText = action === 'approve' ? 'บันทึกและอนุมัติ ผง.3' : 'ตีกลับแก้ไข';
+      let defaultCommentsHtml = getRoleBasedCheckboxes(action);
+
+      Swal.fire({
+        title: swalTitle,
+        html: `
+          <div style="font-size:0.9rem; color:#7f8c8d; margin-bottom:10px;">รหัสโครงการ: ${projectId}</div>
+          ${defaultCommentsHtml}
+          <div style="text-align:left; font-weight:bold; color:#2c3e50; font-size:0.92rem; margin-bottom:5px;">
+            ความเห็นเพิ่มเติม ${action === 'approve' ? '(ถ้ามี)' : '<span style="color:red;">*</span>'}:
+          </div>
+          <textarea id="swal-amend-comment" class="swal2-textarea" style="margin:0; width:100%; font-family:'Kanit'; font-size:0.92rem;" placeholder="พิมพ์ความเห็นหรือข้อเสนอแนะ..."></textarea>
+        `,
+        showCancelButton: true,
+        confirmButtonColor: btnColor,
+        cancelButtonColor: '#bdc3c7',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonText: btnText,
+        customClass: { container: 'kanit-font' },
+        preConfirm: () => {
+          const selectedCbs = Array.from(document.querySelectorAll('.quick-comment-cb:checked')).map(cb => cb.value);
+          const typedComment = document.getElementById('swal-amend-comment').value.trim();
+
+          let finalComment = selectedCbs.join(', ');
+          if (typedComment) {
+            finalComment = finalComment ? (finalComment + "\n(เพิ่มเติม: " + typedComment + ")") : typedComment;
+          }
+
+          if (action !== 'approve' && !finalComment) {
+            Swal.showValidationMessage('กรุณาเลือกข้อความด่วน หรือระบุเหตุผลในการตีกลับครับ');
+            return false;
+          }
+          return finalComment || "";
+        }
+      }).then((result) => {
+        if (result.isConfirmed) {
+          Swal.fire({ title: 'กำลังบันทึก...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+          google.script.run
+            .withSuccessHandler(res => { Swal.fire('สำเร็จ', res.message, 'success').then(loadMobileDashboard); })
+            .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
+            .submitAmendReviewDecision({
+              projectId: projectId,
+              action: action,
+              comment: result.value,
+              role: 'a3',
+              roleName: 'ผู้อำนวยการ',
+              addSource: '',
+              authKey: getActiveAuthKey()
+            });
+        }
+      });
+    }
+    // ==========================================
 // 🌟 ฟังก์ชันส่งคำขอเบิกจ่ายผ่านมือถือ (Mobile / LIFF)
 // ==========================================
 function submitMobileDisbursement() {
@@ -1779,15 +1898,40 @@ function sendToBackend(formData, fileData, btnSubmit, editReqId, originalBtnHtml
 // 🌟 ฟังก์ชันสร้าง Progress Bar (LIFF / Mobile)
 // ==========================================
 function generateStatusStepper(status) {
+    status = String(status || '');
     let step = 0;
-    let isRejected = status.includes('ส่งกลับ') || status.includes('ไม่อนุมัติ') || status.includes('ไม่ผ่าน');
+    let isRejected = status.includes('ส่งกลับ') || status.includes('ไม่อนุมัติ') || status.includes('ไม่ผ่าน') || status.includes('ยกเลิก');
 
-    if (status.includes('รอแนบบิล') || status.includes('รอกระทบยอด') || status.includes('กระทบยอดแล้ว') || (status.includes('อนุมัติ') && !isRejected)) { step = 6; isRejected = false; }
-    else if (status.includes('รอ ผอ.') || (status.includes('ผอ.') && !status.includes('รอง'))) step = 5;
-    else if (status.includes('รอรอง ผอ.') || status.includes('รอง ผอ.')) step = 4;
-    else if (status.includes('รอการเงิน') || status.includes('การเงิน')) step = 3;
-    else if (status.includes('รอพัสดุ') || status.includes('พัสดุ')) step = 2;
-    else step = 1;
+    if (
+        status.includes('รอแนบบิล') ||
+        status.includes('รอกระทบยอด') ||
+        status.includes('กระทบยอดแล้ว') ||
+        status.includes('เสร็จสิ้น') ||
+        (status.includes('อนุมัติ') && !status.includes('รอ') && !isRejected)
+    ) {
+        step = 6;
+        isRejected = false;
+    }
+    else if (
+        status.includes('รอผู้อำนวยการ') ||
+        status.includes('รอ ผอ.') ||
+        status.includes('รออนุมัติ (ผอ.)') ||
+        ((status.includes('ผู้อำนวยการ') || status.includes('ผอ.')) && !status.includes('รอง'))
+    ) {
+        step = 5;
+    }
+    else if (status.includes('รองผู้อำนวยการ') || status.includes('รอง ผอ.') || status.includes('รองฯ')) {
+        step = 4;
+    }
+    else if (status.includes('การเงิน') || status.includes('งบประมาณ')) {
+        step = 3;
+    }
+    else if (status.includes('พัสดุ')) {
+        step = 2;
+    }
+    else {
+        step = 1;
+    }
 
     const stepsData = [
         { id: 1, label: 'แผน', icon: 'fas fa-sitemap' },
