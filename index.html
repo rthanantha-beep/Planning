@@ -711,28 +711,51 @@ function logoutAndSwitchAccount() {
 
   // แสดงหน้าต่างปุ่ม Sign in with Google
   function showGoogleLoginScreen() {
-    const loader = document.getElementById('loader-overlay');
-    if (loader) loader.style.display = 'none';
+  const loader = document.getElementById('loader-overlay');
+  if (loader) loader.style.display = 'none';
 
-    const loginBox = document.getElementById('google-login-overlay');
-    if (loginBox) loginBox.style.display = 'flex';
+  const loginBox = document.getElementById('google-login-overlay');
+  if (loginBox) loginBox.style.display = 'flex';
 
-    const renderBtn = () => {
-      if (window.google && window.google.accounts && window.google.accounts.id) {
-        google.accounts.id.initialize({
-          client_id: '446785159040-vdo0csttsthqmt3jpdn6dohgvfm47cis.apps.googleusercontent.com',
-          callback: handleGoogleLogin
-        });
-        google.accounts.id.renderButton(
-          document.getElementById('google-signin-btn'),
-          { theme: 'outline', size: 'large', width: 280, text: 'signin_with', shape: 'pill' }
-        );
-      } else {
-        setTimeout(renderBtn, 200);
-      }
-    };
-    renderBtn();
+  const justLoggedOut = sessionStorage.getItem('sopon_just_logged_out') === '1';
+  if (justLoggedOut) {
+    sessionStorage.removeItem('sopon_just_logged_out');
   }
+
+  let retryCount = 0;
+  const renderBtn = () => {
+    if (window.google && window.google.accounts && window.google.accounts.id) {
+      google.accounts.id.initialize({
+        client_id: '446785159040-vdo0csttsthqmt3jpdn6dohgvfm47cis.apps.googleusercontent.com',
+        callback: handleGoogleLogin,
+        auto_select: false,
+        cancel_on_tap_outside: true
+      });
+
+      // ป้องกัน Google เด้งล็อกอินบัญชีเดิมให้อัตโนมัติหลังเพิ่งกดออกจากระบบ
+      google.accounts.id.disableAutoSelect();
+      if (justLoggedOut && typeof google.accounts.id.cancel === 'function') {
+        google.accounts.id.cancel();
+      }
+
+      const btnContainer = document.getElementById('google-signin-btn');
+      if (btnContainer) {
+        btnContainer.innerHTML = '';
+        google.accounts.id.renderButton(btnContainer, {
+          theme: 'outline',
+          size: 'large',
+          width: 280,
+          text: 'signin_with',
+          shape: 'pill'
+        });
+      }
+    } else if (retryCount < 25) {
+      retryCount++;
+      setTimeout(renderBtn, 200);
+    }
+  };
+  renderBtn();
+}
 
   // ฟังก์ชันหลักเริ่มต้นระบบหน้า Desktop
   async function bootDesktopApp() {

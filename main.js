@@ -9074,7 +9074,7 @@ function deleteProject(projectId, projectName) {
 // ==========================================
     // 🌟 ฟังก์ชันออกจากระบบ (Logout)
     // ==========================================
-    function logout() {
+  function logout() {
   Swal.fire({
     title: 'ออกจากระบบ?',
     text: "คุณต้องการออกจากระบบเพื่อสลับบัญชีใช่หรือไม่?",
@@ -9087,15 +9087,27 @@ function deleteProject(projectId, projectName) {
     customClass: { container: 'Prompt-font' }
   }).then((result) => {
     if (result.isConfirmed) {
+      // 1. ล้าง Token และข้อมูลผู้ใช้ทั้งหมด (เพิ่ม sopon_session_token ตัวสำคัญ)
+      localStorage.removeItem('sopon_session_token');
       localStorage.removeItem('appToken');
       localStorage.removeItem('sopon_preferred_email');
       localStorage.removeItem('sopon_mobile_auth');
       localStorage.removeItem('nongPhaenDee_lineUid');
+      sessionStorage.clear();
 
+      // 2. ปักธงว่าเพิ่งกดออกจากระบบ (ป้องกัน Google One Tap เด้งล็อกอินซ้ำทันที)
+      sessionStorage.setItem('sopon_just_logged_out', '1');
+
+      // 3. ปิดการล็อกอินอัตโนมัติของ Google Sign-In
       if (window.google && window.google.accounts && window.google.accounts.id) {
         google.accounts.id.disableAutoSelect();
+        if (typeof google.accounts.id.cancel === 'function') {
+          google.accounts.id.cancel();
+        }
       }
-      window.location.href = window.location.pathname;
+
+      // 4. รีโหลดกลับหน้าแรกแบบล้างพารามิเตอร์บน URL และไม่ให้กด Back กลับมาได้
+      window.location.replace(window.location.origin + window.location.pathname);
     }
   });
 }
