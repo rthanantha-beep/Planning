@@ -483,10 +483,8 @@ function loadMyProjects() {
       })
       .getMyProjectsData(selectedYear);
 }
-// ==========================================
-// 🌟 1. ดึงข้อมูล ผง.3 เข้าตาราง (สำหรับผู้ตรวจสอบ และเจ้าของโครงการ)
-// ==========================================
 let globalAmendmentDocsData = [];
+let globalAmendmentSignatures = {};
 
 function loadAmendmentDocs() {
   const tbody = document.getElementById('amendment-docs-tbody');
@@ -497,56 +495,15 @@ function loadAmendmentDocs() {
   tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 40px; color:#8e44ad;"><i class="fas fa-spinner fa-spin fa-2x"></i><br>กำลังดึงข้อมูลคำร้อง...</td></tr>';
 
   google.script.run
-    .withSuccessHandler(function(data) {
+    .withSuccessHandler(function(res) {
+      const data = Array.isArray(res) ? res : (res && Array.isArray(res.items) ? res.items : []);
       globalAmendmentDocsData = data;
+      globalAmendmentSignatures = (res && res.signatures) ? res.signatures : {};
+
       if (data.length === 0) {
         tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px; color:#95a5a6;">ไม่พบประวัติการยื่นคำร้องในปีงบประมาณนี้</td></tr>';
         return;
       }
-      let html = '';
-      data.forEach(item => {
-        let statusBadge = '';
-        if (item.reqStatus.includes('อนุมัติ')) statusBadge = `<span style="background:#27ae60; color:white; padding:4px 8px; border-radius:4px; font-size:0.8rem;"><i class="fas fa-check"></i> ${item.reqStatus}</span>`;
-        else if (item.reqStatus.includes('รอ')) statusBadge = `<span style="background:#f39c12; color:white; padding:4px 8px; border-radius:4px; font-size:0.8rem;"><i class="fas fa-clock"></i> ${item.reqStatus}</span>`;
-        else if (item.reqStatus.includes('แบบร่าง')) statusBadge = `<span style="background:#95a5a6; color:white; padding:4px 8px; border-radius:4px; font-size:0.8rem;"><i class="fas fa-edit"></i> ${item.reqStatus}</span>`;
-        else statusBadge = `<span style="background:#e74c3c; color:white; padding:4px 8px; border-radius:4px; font-size:0.8rem;"><i class="fas fa-times"></i> ${item.reqStatus}</span>`;
-
-        let actionBtn = '';
-        
-        // 🌟 แก้ไขเงื่อนไขให้รองรับระบบเก่า (เจอคำว่า อนุมัติ และไม่ใช่ ไม่อนุมัติ หรือ รอ)
-        let isApproved = item.reqStatus.includes('อนุมัติ') && !item.reqStatus.includes('ไม่อนุมัติ') && !item.reqStatus.includes('รอ');
-        
-        if (isApproved) {
-            actionBtn = `<button onclick="printAmendmentDoc('${item.id}')" style="background:#3498db; color:white; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold; box-shadow: 0 2px 4px rgba(41,128,185,0.2);"><i class="fas fa-print"></i> พิมพ์ ผง.3</button>`;
-        } 
-        // ถ้ายังรอตรวจอยู่ ให้โชว์ปุ่ม "ตรวจสอบ" (สำหรับคนที่มีสิทธิ์ที่ไม่ใช่ user ทั่วไป)
-        const isA3 = window.userRole && (window.userRole.includes('a3') || window.userRole.includes('approver3') || window.userRole.includes('ผอ'));
-        if (isApproved) {
-            actionBtn = `<button onclick="printAmendmentDoc('${item.id}')" style="background:#3498db; color:white; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold; box-shadow: 0 2px 4px rgba(41,128,185,0.2);"><i class="fas fa-print"></i> พิมพ์ ผง.3</button>`;
-        } else if (item.reqStatus.includes('รอ') && isA3) {
-            actionBtn = `<button onclick="openAmendReviewModal('${item.id}')" style="background:#8e44ad; color:white; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold;"><i class="fas fa-search"></i> ตรวจสอบ</button>`;
-        } else {
-            actionBtn = `<span style="color:#95a5a6; font-size:0.85rem;">รอผู้อำนวยการพิจารณา</span>`;
-        }
-
-        html += `
-          <tr style="border-bottom: 1px solid #ecf0f1;">
-            <td style="padding: 12px; font-weight: bold; color: #8e44ad;">${item.id}</td>
-            <td style="padding: 12px; font-weight: 500; color: #2c3e50;">${item.name}</td>
-            <td style="padding: 12px; color: #555;">${item.owner}</td>
-            <td style="padding: 12px; color: #e67e22; font-size: 0.9rem;">${item.reqReason}</td>
-            <td style="padding: 12px; text-align: center;">${statusBadge}</td>
-            <td style="padding: 12px; text-align: center;">${actionBtn}</td>
-          </tr>
-        `;
-      });
-      tbody.innerHTML = html;
-    })
-    .withFailureHandler(function(err) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: red; padding: 20px;">เกิดข้อผิดพลาด: ${err.message}</td></tr>`;
-    })
-    .getAmendmentHistoryList(year);
-}
 
 // ==========================================
 // 🌟 2. เปิดหน้าต่างตรวจสอบคำร้อง (สำหรับ 4 ด่าน)
@@ -670,110 +627,167 @@ function printAmendmentDoc(projectId) {
   const data = globalAmendmentDocsData.find(d => d.id === projectId);
   if (!data) return;
 
-  const payload = JSON.parse(data.payload || "{}");
-  
-  // แปลง Array ตาราง เป็น HTML 
-  let tableHtml = '';
-  if(payload.items && payload.items.length > 0) {
-     payload.items.forEach((it, idx) => {
-        let oldTotal = (Number(it.oldQty)||0) * (Number(it.oldPrice)||0);
-        let newTotal = (Number(it.newQty)||0) * (Number(it.newPrice)||0);
-        tableHtml += `<tr>
-          <td class="center">${idx+1}</td><td>${it.oldName}</td><td class="center">${it.oldQty}</td><td class="center">${it.oldUnit}<br>${it.oldPrice}</td><td class="right">${oldTotal.toLocaleString()}</td>
-          <td class="center">${idx+1}</td><td style="color:#27ae60;">${it.newName}</td><td class="center">${it.newQty}</td><td class="center">${it.newUnit}<br>${it.newPrice}</td><td class="right" style="color:#27ae60; font-weight:bold;">${newTotal.toLocaleString()}</td>
-        </tr>`;
-     });
-  }
+  let payload = {};
+  try { payload = JSON.parse(data.payload || "{}"); } catch (e) { payload = {}; }
 
-  // แปลงลายเซ็นจากข้อมูล (ต้องทำฟังก์ชัน createPrintSignatureBlock ดึงลายเซ็นมาเหมือน ผง.2)
-  const extractSig = (text) => {
-      if(!text) return "<br><br><br>";
-      const match = text.match(/^\((.*?)\s*-/);
-      return match ? `<br><br>( ${match[1]} )<br>` : "<br><br><br>";
+  const sigs = globalAmendmentSignatures || {};
+  const adminSig = sigs.adminSig || '';
+  const adminName = sigs.adminName || 'นายรัตนปกรณ์ ธนันทา';
+  const a3Sig = sigs.a3Sig || '';
+  const a3Name = sigs.a3Name || 'นางปิยนุช โรจนกุล';
+
+  const cleanCommentText = (txt) => {
+    if (!txt) return '';
+    return String(txt).replace(/^\(.*?\):\s*/, '').trim();
   };
 
-  let docHtml = `
-    <html><head><title>แบบ ผง. 3 - ${projectId}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
-    <style>
-      body { font-family: 'Sarabun', sans-serif; padding: 20px 40px; font-size: 16pt; line-height: 1.2; }
-      .center { text-align: center; } .right { text-align: right; } .bold { font-weight: bold; } .indent { text-indent: 40px; }
-      table { width: 100%; border-collapse: collapse; font-size: 14pt; margin-top: 10px; }
-      td, th { border: 1px solid #000; padding: 8px; vertical-align: top; }
-    </style></head><body>
-      <div style="position:absolute; top:20px; right:40px; font-weight:bold; font-size:14pt;">แบบ ผง. 3</div>
-      <h2 class="center" style="font-size: 22pt; margin-bottom: 5px;">บันทึกข้อความ</h2>
-      
-      <div style="display:flex; justify-content:space-between; margin-bottom: 5px;">
-         <div><b>ส่วนราชการ</b> โรงเรียนโสภณศิริราษฎร์</div>
+  const extractDateFromCom = (txt) => {
+    const m = String(txt || '').match(/-\s*(\d{2}\/\d{2}\/\d{4})/);
+    return m ? m[1] : '';
+  };
+
+  const displayDate = (data.reqTime && data.reqTime !== '-')
+    ? data.reqTime
+    : (extractDateFromCom(data.a3Com) || extractDateFromCom(data.adminCom) || '.......................................');
+
+  const adminComment = cleanCommentText(data.adminCom);
+  const a3Comment = cleanCommentText(data.a3Com);
+  const addAmt = Number(payload.addAmount) || 0;
+
+  let tableHtml = '';
+  if (Array.isArray(payload.items) && payload.items.length > 0) {
+    payload.items.forEach((it, idx) => {
+      const oldTotal = (Number(it.oldQty) || 0) * (Number(it.oldPrice) || 0);
+      const newTotal = (Number(it.newQty) || 0) * (Number(it.newPrice) || 0);
+      tableHtml += `
+        <tr>
+          <td class="center">${idx + 1}</td>
+          <td>${it.oldName || '-'}</td>
+          <td class="center">${it.oldQty || 0}</td>
+          <td class="center">${it.oldUnit || ''}<br>${Number(it.oldPrice || 0).toLocaleString()}</td>
+          <td class="right">${oldTotal.toLocaleString()}</td>
+          <td class="center">${idx + 1}</td>
+          <td class="bold">${it.newName || '-'}</td>
+          <td class="center">${it.newQty || 0}</td>
+          <td class="center">${it.newUnit || ''}<br>${Number(it.newPrice || 0).toLocaleString()}</td>
+          <td class="right bold">${newTotal.toLocaleString()}</td>
+        </tr>`;
+    });
+  } else {
+    tableHtml = '<tr><td colspan="10" class="center">ไม่มีรายการเปรียบเทียบ</td></tr>';
+  }
+
+  const docHtml = `
+    <!DOCTYPE html>
+    <html lang="th">
+    <head>
+      <meta charset="utf-8">
+      <title>แบบ ผง. 3 - ${projectId}</title>
+      <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+      <style>
+        @page { size: A4; margin: 18mm; }
+        body { font-family: 'Sarabun', sans-serif; font-size: 14pt; line-height: 1.45; color: #000; margin: 0; padding: 10px 20px; }
+        .center { text-align: center; }
+        .right { text-align: right; }
+        .bold { font-weight: 700; }
+        .indent { text-indent: 40px; }
+        table.data-tbl { width: 100%; border-collapse: collapse; font-size: 12.5pt; margin-top: 10px; }
+        table.data-tbl th, table.data-tbl td { border: 1px solid #000; padding: 6px; vertical-align: top; }
+        table.sig-grid { width: 100%; border-collapse: collapse; margin-top: 18px; page-break-inside: avoid; }
+        table.sig-grid td { width: 50%; border: 1px solid #000; padding: 12px 14px; vertical-align: top; }
+        .sig-wrap { text-align: center; margin-top: 12px; }
+        .sig-img { max-height: 52px; max-width: 180px; display: block; margin: 0 auto 4px auto; }
+        .sig-spacer { height: 52px; }
+      </style>
+    </head>
+    <body>
+      <div style="text-align:right; font-weight:700; font-size:13pt;">แบบ ผง. 3</div>
+      <h2 class="center" style="font-size:20pt; margin:4px 0 12px 0;">บันทึกข้อความ</h2>
+
+      <div style="margin-bottom:4px;"><b>ส่วนราชการ</b> โรงเรียนโสภณศิริราษฎร์</div>
+      <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+        <div><b>ที่</b> ...........................................................</div>
+        <div><b>วันที่</b> ${displayDate}</div>
       </div>
-      <div style="display:flex; justify-content:space-between; margin-bottom: 5px;">
-         <div><b>ที่</b> .....................................................</div>
-         <div><b>วันที่</b> ${data.reqTime !== '-' ? data.reqTime : '.......................................'}</div>
+      <div style="margin-bottom:4px;"><b>เรื่อง</b> ขออนุมัติเปลี่ยนแปลงรายละเอียดโครงการ/กิจกรรม</div>
+      <div style="margin-bottom:14px;"><b>เรียน</b> ผู้อำนวยการโรงเรียนโสภณศิริราษฎร์</div>
+
+      <div class="indent" style="text-align:justify; margin-bottom:8px;">
+        ด้วย ข้าพเจ้า <b>${data.owner}</b> ผู้รับผิดชอบโครงการ/กิจกรรม <b>${data.name}</b> (รหัส ${projectId}) มีความประสงค์ขอเปลี่ยนแปลงรายละเอียดการใช้งบประมาณในโครงการ/กิจกรรมดังกล่าวตามแผนปฏิบัติการ โดยมีเหตุผลและความจำเป็นดังนี้
       </div>
-      <div style="margin-bottom: 5px;"><b>เรื่อง</b> ขออนุมัติเปลี่ยนแปลงรายละเอียดโครงการ/กิจกรรม</div>
-      <div style="margin-bottom: 15px;"><b>เรียน</b> ผู้อำนวยการโรงเรียนโสภณศิริราษฎร์</div>
-      
-      <div class="indent" style="text-align: justify; margin-bottom: 10px;">
-         ด้วย ข้าพเจ้า <b>${data.owner}</b> ผู้รับผิดชอบกิจกรรม <b>${data.name}</b> มีความประสงค์ขอเปลี่ยนแปลงรายละเอียดการใช้งบประมาณในโครงการ/กิจกรรมดังกล่าวตามแผนปฏิบัติการ โดยมีเหตุผลและความจำเป็นดังนี้ 
+      <div style="padding-left:40px; margin-bottom:10px; font-weight:700;">"${data.reqReason}"</div>
+      <div class="indent" style="text-align:justify; margin-bottom:14px;">
+        ในการนี้ เพื่อให้การดำเนินการโครงการ/กิจกรรมเป็นไปด้วยความเรียบร้อยตามวัตถุประสงค์ของสถานศึกษา ข้าพเจ้าจึงขออนุมัติเปลี่ยนแปลงรายละเอียดโครงการ/กิจกรรมข้างต้น ตามตารางรายละเอียดที่แนบมาพร้อมนี้
       </div>
-      <div style="padding-left: 40px; margin-bottom: 10px; font-weight:bold;">"${data.reqReason}"</div>
-      
-      <div class="indent" style="text-align: justify; margin-bottom: 20px;">
-         ในการนี้ เพื่อให้การดำเนินการโครงการ/กิจกรรมเป็นไปด้วยความเรียบร้อยตามวัตถุประสงค์ตามแผนปฏิบัติการของสถานศึกษา ข้าพเจ้าจึงขออนุมัติเปลี่ยนแปลงรายละเอียดโครงการ/กิจกรรมข้างต้น โดยข้าพเจ้าได้แนบรายละเอียดตารางแสดงรายการที่ขอเปลี่ยนแปลงในโครงการมาพร้อมเอกสารฉบับนี้แล้ว
-      </div>
-      <div style="margin-bottom: 30px;">จึงเรียนมาเพื่อทราบและโปรดพิจารณา ดังนี้</div>
-      <div style="text-align: right; margin-bottom: 30px;">
-         (ลงชื่อ) ...................................................................... ผู้รับผิดชอบกิจกรรม<br>( ${data.owner} )
+      <div style="margin-bottom:24px;">จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ</div>
+
+      <div style="text-align:right; margin-bottom:20px; padding-right:10px;">
+        (ลงชื่อ) ............................................................ ผู้รับผิดชอบโครงการ<br>
+        ( ${data.owner} )
       </div>
 
-      <table style="border: none; margin: 0; padding: 0;">
+      <!-- กล่องความเห็น 2 ฝั่ง: งานแผนงาน และ ผู้อำนวยการโรงเรียน -->
+      <table class="sig-grid">
         <tr>
-          <td style="width: 50%; border: 1px solid #000; padding: 10px;">
-             <b>ความเห็นหัวหน้างานแผนงานโรงเรียน</b><br>
-             [ / ] เห็นควรอนุมัติ<br>
-             &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[ ${payload.isAddBudget==='no_change'?'/':' '} ] โดยใช้งบประมาณเดิม<br>
-             &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[ ${payload.isAddBudget==='increase'?'/':' '} ] โดยอนุมัติงบประมาณเพิ่มเติม จากงบกลาง<br><br>
-             <b>แหล่งงบประมาณ:</b> ${data.source}<br>
-             <div class="center" style="margin-top:10px;">ลงชื่อ ${extractSig(data.adminCom)}</div>
+          <td>
+            <div class="bold" style="margin-bottom:6px;">ความเห็นหัวหน้างานแผนงาน</div>
+            <div>[ / ] เห็นควรอนุมัติ</div>
+            <div style="padding-left:18px;">[ ${payload.isAddBudget === 'no_change' ? '/' : '&nbsp;'} ] โดยใช้งบประมาณเดิม</div>
+            <div style="padding-left:18px;">[ ${payload.isAddBudget === 'increase' ? '/' : '&nbsp;'} ] ขอสมทบงบประมาณเพิ่มเติม${addAmt > 0 ? ' ' + addAmt.toLocaleString() + ' บาท' : ''}</div>
+            <div style="margin-top:6px;"><b>แหล่งงบประมาณ:</b> ${data.addSource || data.source || '-'}</div>
+            ${adminComment ? `<div style="margin-top:4px;"><b>หมายเหตุ:</b> ${adminComment}</div>` : ''}
+            <div class="sig-wrap">
+              ${adminSig ? `<img src="${adminSig}" class="sig-img">` : `<div class="sig-spacer"></div>`}
+              <div>( ${adminName} )</div>
+              <div>หัวหน้างานแผนงาน</div>
+            </div>
           </td>
-          <td style="width: 50%; padding: 0; border: none;">
-             <div style="border: 1px solid #000; padding: 10px; margin-bottom: 10px;">
-                <b>ความเห็นหัวหน้ากลุ่มบริหารงานงบประมาณ</b><br>[ / ] เห็นควรให้ดำเนินการ<br>
-                <div class="center">ลงชื่อ ${extractSig(data.finCom)}</div>
-             </div>
-             <div style="border: 1px solid #000; padding: 10px; margin-bottom: 10px;">
-                <b>ความเห็นรองผู้อำนวยการโรงเรียน</b><br>[ / ] เห็นควรอนุมัติ<br>
-                <div class="center">ลงชื่อ ${extractSig(data.a2Com)}</div>
-             </div>
-             <div style="border: 1px solid #000; padding: 10px;">
-                <b>ความเห็นผู้อำนวยการโรงเรียน</b><br>[ / ] อนุมัติ<br>
-                <div class="center">ลงชื่อ ${extractSig(data.a3Com)}</div>
-             </div>
+          <td>
+            <div class="bold" style="margin-bottom:6px;">คำสั่งผู้อำนวยการโรงเรียน</div>
+            <div>[ / ] อนุมัติ</div>
+            <div>[ &nbsp; ] ไม่อนุมัติ</div>
+            ${a3Comment ? `<div style="margin-top:8px;"><b>ความเห็นเพิ่มเติม:</b> ${a3Comment}</div>` : '<div style="height:26px;"></div>'}
+            <div class="sig-wrap" style="margin-top:26px;">
+              ${a3Sig ? `<img src="${a3Sig}" class="sig-img">` : `<div class="sig-spacer"></div>`}
+              <div>( ${a3Name} )</div>
+              <div>ผู้อำนวยการโรงเรียนโสภณศิริราษฎร์</div>
+            </div>
           </td>
         </tr>
       </table>
 
-      <!-- หน้า 2: ตารางเปรียบเทียบ -->
+      <!-- หน้า 2: ตารางเปรียบเทียบรายละเอียดเดิม / ใหม่ -->
       <div style="page-break-before: always;"></div>
-      <h3 class="center bold" style="margin-bottom:15px; margin-top:20px;">ตารางแสดงรายการที่ขอเปลี่ยนแปลงในโครงการ/กิจกรรม</h3>
-      <table>
-        <thead style="background:#f0f0f0;">
-          <tr><th colspan="5" style="width:50%;">รายละเอียดเดิม</th><th colspan="5" style="width:50%;">รายละเอียดใหม่</th></tr>
+      <h3 class="center bold" style="margin:10px 0 12px 0; font-size:16pt;">ตารางแสดงรายการที่ขอเปลี่ยนแปลงในโครงการ/กิจกรรม</h3>
+      <table class="data-tbl">
+        <thead style="background:#f2f2f2;">
           <tr>
-            <th>ที่</th><th>รายการ</th><th>จำนวน</th><th>หน่วย/ราคา</th><th>รวม(บ.)</th>
-            <th>ที่</th><th>รายการ</th><th>จำนวน</th><th>หน่วย/ราคา</th><th>รวม(บ.)</th>
+            <th colspan="5" style="width:50%;">รายละเอียดเดิม</th>
+            <th colspan="5" style="width:50%;">รายละเอียดใหม่</th>
+          </tr>
+          <tr>
+            <th>ที่</th><th>รายการ</th><th>จำนวน</th><th>หน่วย/ราคา</th><th>รวม (บาท)</th>
+            <th>ที่</th><th>รายการ</th><th>จำนวน</th><th>หน่วย/ราคา</th><th>รวม (บาท)</th>
           </tr>
         </thead>
         <tbody>${tableHtml}</tbody>
       </table>
-      <div style="margin-top:20px; font-weight:bold; text-align:center;">
-        ทั้งนี้ ขอเปลี่ยนแปลงรายละเอียดตามข้างต้น โดย [ ${payload.isAddBudget==='no_change'?'/':' '} ] ไม่ขอเพิ่มงบประมาณ / [ ${payload.isAddBudget==='increase'?'/':' '} ] ขอเพิ่มงบประมาณตามจำนวนข้างต้น
+      <div class="center bold" style="margin-top:16px;">
+        ทั้งนี้ ขอเปลี่ยนแปลงรายละเอียดตามข้างต้น โดย [ ${payload.isAddBudget === 'no_change' ? '/' : '&nbsp;'} ] ไม่ขอเพิ่มงบประมาณ / [ ${payload.isAddBudget === 'increase' ? '/' : '&nbsp;'} ] ขอเพิ่มงบประมาณ${addAmt > 0 ? ' ' + addAmt.toLocaleString() + ' บาท' : ''}
       </div>
-      <script>setTimeout(() => window.print(), 500);<\/script>
-    </body></html>`;
-  
-  let printWindow = window.open('', '_blank', 'width=850,height=900');
+
+      <script>
+        window.onload = function() { setTimeout(function() { window.print(); }, 600); };
+      <\/script>
+    </body>
+    </html>`;
+
+  const printWindow = window.open('', '_blank', 'width=850,height=950');
+  if (!printWindow) {
+    Swal.fire('ถูกบล็อกป๊อปอัป', 'กรุณาอนุญาต Pop-up ที่ช่อง URL เพื่อพิมพ์เอกสาร ผง.3 ครับ', 'warning');
+    return;
+  }
+  printWindow.document.open();
   printWindow.document.write(docHtml);
   printWindow.document.close();
 }
