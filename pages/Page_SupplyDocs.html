@@ -6,7 +6,7 @@
         <i class="fas fa-box-open" style="color:#8e44ad;"></i> ตะกร้างานจัดทำเอกสารพัสดุ
       </h2>
       <div style="font-size:0.88rem; color:#7f8c8d; margin-top:2px;">
-        ติ๊กทำเอกสารทีละบิล ระบบจะย้ายงานที่ทำบิลรอบนี้ครบแล้วลงโซนรอบิลเพิ่มให้อัตโนมัติ
+        ติ๊กทำเอกสารทีละบิล ระบบจะย้ายรายการที่ทำบิลรอบนี้ครบแล้วไปแท็บ "รอแนบบิล" อัตโนมัติ
       </div>
     </div>
 
@@ -23,29 +23,35 @@
     </div>
   </div>
 
-  <!-- การ์ดสรุป 3 สถานะ -->
+  <!-- การ์ดสรุป 3 สถานะ (กดเพื่อสลับแท็บได้ทันที) -->
   <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:18px;">
-    <div style="background:#fff; border-left:5px solid #e67e22; border-radius:10px; padding:14px 18px; box-shadow:0 2px 8px rgba(0,0,0,0.05);">
-      <div style="font-size:0.84rem; color:#7f8c8d;">บิลใหม่รอจัดทำเอกสาร (งานค้างจริง)</div>
+    <div onclick="switchSupplyTab('action')" style="background:#fff; border-left:5px solid #e67e22; border-radius:10px; padding:14px 18px; box-shadow:0 2px 8px rgba(0,0,0,0.05); cursor:pointer;">
+      <div style="font-size:0.84rem; color:#7f8c8d;">รอเบิกจ่าย (แนบบิลแล้ว)</div>
       <div id="sup-stat-action" style="font-size:1.8rem; font-weight:bold; color:#d35400;">0</div>
     </div>
-    <div style="background:#fff; border-left:5px solid #7f8c8d; border-radius:10px; padding:14px 18px; box-shadow:0 2px 8px rgba(0,0,0,0.05);">
-      <div style="font-size:0.84rem; color:#7f8c8d;">พักรอบิลเพิ่มเติม / รอครูแนบบิล</div>
+    <div onclick="switchSupplyTab('waiting')" style="background:#fff; border-left:5px solid #7f8c8d; border-radius:10px; padding:14px 18px; box-shadow:0 2px 8px rgba(0,0,0,0.05); cursor:pointer;">
+      <div style="font-size:0.84rem; color:#7f8c8d;">รอแนบบิล / รอบิลเพิ่ม</div>
       <div id="sup-stat-waiting" style="font-size:1.8rem; font-weight:bold; color:#566573;">0</div>
     </div>
-    <div style="background:#fff; border-left:5px solid #27ae60; border-radius:10px; padding:14px 18px; box-shadow:0 2px 8px rgba(0,0,0,0.05);">
-      <div style="font-size:0.84rem; color:#7f8c8d;">ปิดจ๊อบจัดทำเอกสารแล้ว</div>
+    <div onclick="switchSupplyTab('completed')" style="background:#fff; border-left:5px solid #27ae60; border-radius:10px; padding:14px 18px; box-shadow:0 2px 8px rgba(0,0,0,0.05); cursor:pointer;">
+      <div style="font-size:0.84rem; color:#7f8c8d;">เบิกจ่ายแล้ว</div>
       <div id="sup-stat-done" style="font-size:1.8rem; font-weight:bold; color:#27ae60;">0</div>
     </div>
   </div>
 
-  <!-- แท็บสลับมุมมอง -->
-  <div style="display:flex; gap:8px; margin-bottom:16px; border-bottom:2px solid #ebdef0; padding-bottom:10px;">
-    <button id="sup-tab-active" onclick="switchSupplyTab('active')" style="background:#8e44ad; color:#fff; border:none; padding:9px 18px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600;">
-      <i class="fas fa-inbox"></i> ตะกร้างานปัจจุบัน
+  <!-- แถบ 3 แท็บ -->
+  <div style="display:flex; gap:8px; margin-bottom:16px; border-bottom:2px solid #ebdef0; padding-bottom:10px; flex-wrap:wrap;">
+    <button id="sup-tab-action" onclick="switchSupplyTab('action')" style="background:#e67e22; color:#fff; border:none; padding:9px 18px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; display:inline-flex; align-items:center; gap:8px;">
+      <i class="fas fa-file-invoice-dollar"></i> รอเบิกจ่าย
+      <span id="sup-tab-badge-action" style="background:rgba(255,255,255,0.25); padding:1px 8px; border-radius:12px; font-size:0.78rem;">0</span>
     </button>
-    <button id="sup-tab-completed" onclick="switchSupplyTab('completed')" style="background:#f4f6f7; color:#566573; border:1px solid #d5dbdb; padding:9px 18px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:500;">
-      <i class="fas fa-check-double"></i> ประวัติปิดจ๊อบแล้ว
+    <button id="sup-tab-waiting" onclick="switchSupplyTab('waiting')" style="background:#f4f6f7; color:#566573; border:1px solid #d5dbdb; padding:9px 18px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:500; display:inline-flex; align-items:center; gap:8px;">
+      <i class="fas fa-hourglass-half"></i> รอแนบบิล
+      <span id="sup-tab-badge-waiting" style="background:#e5e8e8; color:#566573; padding:1px 8px; border-radius:12px; font-size:0.78rem;">0</span>
+    </button>
+    <button id="sup-tab-completed" onclick="switchSupplyTab('completed')" style="background:#f4f6f7; color:#566573; border:1px solid #d5dbdb; padding:9px 18px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:500; display:inline-flex; align-items:center; gap:8px;">
+      <i class="fas fa-check-double"></i> เบิกจ่ายแล้ว
+      <span id="sup-tab-badge-completed" style="background:#e5e8e8; color:#566573; padding:1px 8px; border-radius:12px; font-size:0.78rem;">0</span>
     </button>
   </div>
 
@@ -60,10 +66,10 @@
 
 <script>
 (function() {
-  window.AppCache = window.AppCache || {};
-  window.AppCache.supplyDocsByYear = window.AppCache.supplyDocsByYear || {};
+  // 🌟 แยกแคชเฉพาะหน้าพัสดุ ไม่ผูกกับ window.AppCache กันโดน main.js ล้างทิ้ง
+  if (!window._SupplyDocsCache) window._SupplyDocsCache = {};
   window.supplyDocsDataCache = { actionNeeded: [], waitingMoreBills: [], completed: [] };
-  window.supplyDocsCurrentTab = 'active';
+  window.supplyDocsCurrentTab = 'action';
   let isSupplyFetching = false;
 
   function escHtml(str) {
@@ -80,7 +86,7 @@
   }
 
   function findRecordInCache(reqId) {
-    const d = window.supplyDocsDataCache;
+    const d = window.supplyDocsDataCache || {};
     for (const key of ['actionNeeded', 'waitingMoreBills', 'completed']) {
       const idx = (d[key] || []).findIndex(x => x.reqId === reqId);
       if (idx !== -1) return { listKey: key, idx: idx, item: d[key][idx] };
@@ -88,32 +94,43 @@
     return null;
   }
 
+  function styleTabButton(btnId, badgeId, isActive, activeColor) {
+    const btn = document.getElementById(btnId);
+    const bdg = document.getElementById(badgeId);
+    if (!btn) return;
+    if (isActive) {
+      btn.style.background = activeColor;
+      btn.style.color = '#fff';
+      btn.style.border = 'none';
+      btn.style.fontWeight = '600';
+      if (bdg) { bdg.style.background = 'rgba(255,255,255,0.28)'; bdg.style.color = '#fff'; }
+    } else {
+      btn.style.background = '#f4f6f7';
+      btn.style.color = '#566573';
+      btn.style.border = '1px solid #d5dbdb';
+      btn.style.fontWeight = '500';
+      if (bdg) { bdg.style.background = '#e5e8e8'; bdg.style.color = '#566573'; }
+    }
+  }
+
   window.switchSupplyTab = function(tab) {
     window.supplyDocsCurrentTab = tab;
-    const btnActive = document.getElementById('sup-tab-active');
-    const btnComp = document.getElementById('sup-tab-completed');
-    if (btnActive && btnComp) {
-      if (tab === 'active') {
-        btnActive.style.background = '#8e44ad'; btnActive.style.color = '#fff'; btnActive.style.border = 'none';
-        btnComp.style.background = '#f4f6f7'; btnComp.style.color = '#566573'; btnComp.style.border = '1px solid #d5dbdb';
-      } else {
-        btnComp.style.background = '#27ae60'; btnComp.style.color = '#fff'; btnComp.style.border = 'none';
-        btnActive.style.background = '#f4f6f7'; btnActive.style.color = '#566573'; btnActive.style.border = '1px solid #d5dbdb';
-      }
-    }
+    styleTabButton('sup-tab-action', 'sup-tab-badge-action', tab === 'action', '#e67e22');
+    styleTabButton('sup-tab-waiting', 'sup-tab-badge-waiting', tab === 'waiting', '#5d6d7e');
+    styleTabButton('sup-tab-completed', 'sup-tab-badge-completed', tab === 'completed', '#27ae60');
     window.renderSupplyDocsView();
   };
 
-  // โหลดแบบ Cache-First: แสดงข้อมูลแคชทันทีแล้วค่อยรีเฟรชเงียบๆ เบื้องหลัง
   window.loadSupplyDocsInbox = function(forceRefresh) {
     if (isSupplyFetching && !forceRefresh) return;
+    if (!window._SupplyDocsCache) window._SupplyDocsCache = {};
 
     const container = document.getElementById('supply-docs-container');
     const yearEl = document.getElementById('supply-year-filter');
-    const targetYear = yearEl ? yearEl.value : '70';
+    const targetYear = (yearEl && yearEl.value) ? yearEl.value : '70';
     const refreshIcon = document.getElementById('ico-supply-refresh');
 
-    const cached = window.AppCache.supplyDocsByYear[targetYear];
+    const cached = window._SupplyDocsCache[targetYear];
     if (cached) {
       window.supplyDocsDataCache = cached;
       window.renderSupplyDocsView();
@@ -130,7 +147,7 @@
         isSupplyFetching = false;
         if (refreshIcon) refreshIcon.classList.remove('fa-spin');
         const safeRes = res || { actionNeeded: [], waitingMoreBills: [], completed: [] };
-        window.AppCache.supplyDocsByYear[targetYear] = safeRes;
+        window._SupplyDocsCache[targetYear] = safeRes;
         window.supplyDocsDataCache = safeRes;
         window.renderSupplyDocsView();
         updateSupplySidebarBadge();
@@ -162,9 +179,9 @@
 
     const borderStyle = isAction
       ? 'border:1px solid #f5cba7; border-left:5px solid #e67e22; background:#fff;'
-      : (isWaiting ? 'border:1px dashed #bdc3c7; border-left:5px solid #95a5a6; background:#f8f9f9;' : 'border:1px solid #a9dfbf; border-left:5px solid #27ae60; background:#fff;');
+      : (isWaiting ? 'border:1px dashed #bdc3c7; border-left:5px solid #95a5a6; background:#fcfdfd;' : 'border:1px solid #a9dfbf; border-left:5px solid #27ae60; background:#fff;');
 
-    // 🌟 เทียบสียอดขอเบิก vs ยอดบิลรวม (เขียว = ต่ำกว่า/เท่ากับ, แดง = สูงกว่า)
+    // เทียบสียอดขอเบิก vs ยอดบิลรวม (เขียว = ต่ำกว่า/เท่ากับ, แดง = สูงกว่า)
     const grandTotal = Number(item.grandTotal) || 0;
     const billedTotal = Number(item.totalBilledAmount) || 0;
     const diff = Number((billedTotal - grandTotal).toFixed(2));
@@ -185,7 +202,6 @@
       diffBadgeHtml = `<div style="display:inline-block; background:#eafaf1; color:#1e8449; border:1px solid #a9dfbf; padding:1px 8px; border-radius:12px; font-size:0.74rem; font-weight:600; margin-top:3px;">✓ ตรงตามยอดขอเบิก</div>`;
     }
 
-    // ป้ายสถานะรายการเชื่อมบิล
     let itemProgressBadge = '';
     if (item.activeItemCount > 0) {
       if (item.missingItems.length === 0) {
@@ -203,10 +219,10 @@
         ? `<span style="background:#ebedef; color:#566573; padding:3px 10px; border-radius:20px; font-size:0.78rem; font-weight:600;">⏳ ทำแล้ว ${item.checkedBillCount} บิล • รอบิลเพิ่ม</span>`
         : `<span style="background:#ebedef; color:#7f8c8d; padding:3px 10px; border-radius:20px; font-size:0.78rem;">📄 ยังไม่มีบิลจากครู</span>`;
     } else {
-      statusTag = `<span style="background:#27ae60; color:#fff; padding:3px 10px; border-radius:20px; font-size:0.78rem; font-weight:600;">✅ ปิดจ๊อบแล้ว</span>`;
+      statusTag = `<span style="background:#27ae60; color:#fff; padding:3px 10px; border-radius:20px; font-size:0.78rem; font-weight:600;">✅ เบิกจ่ายแล้ว</span>`;
     }
 
-    // รายการบิลแต่ละใบพร้อมปุ่มติ๊ก
+    // รายการบิลแต่ละใบพร้อมช่องติ๊กทำเอกสาร
     let billsHtml = '';
     if (item.bills && item.bills.length > 0) {
       billsHtml = `<div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">`;
@@ -264,8 +280,9 @@
         </details>`;
     }
 
-    // ปุ่ม Action ท้ายการ์ด (คืนปุ่มทำเอกสารจัดซื้อ/จัดจ้างกลับมาให้ครบ)
-    const procurementDocBtn = `<button onclick="openSupplyProcurementDoc('${escHtml(item.reqId)}')" style="background:#8e44ad; color:#fff; border:none; padding:7px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.83rem; font-weight:600;"><i class="fas fa-file-word"></i> ทำเอกสารจัดซื้อ/จัดจ้าง</button>`;
+    // 🌟 ปุ่มจัดซื้อ + ปุ่มจัดจ้าง + พิมพ์ ผง.2 + ปิดจ๊อบ
+    const buyBtn = `<button onclick="handleSupplyDocType('${escHtml(item.reqId)}', 'จัดซื้อ')" style="background:#2980b9; color:#fff; border:none; padding:7px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.83rem; font-weight:600;"><i class="fas fa-shopping-cart"></i> จัดซื้อ</button>`;
+    const hireBtn = `<button onclick="handleSupplyDocType('${escHtml(item.reqId)}', 'จัดจ้าง')" style="background:#8e44ad; color:#fff; border:none; padding:7px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.83rem; font-weight:600;"><i class="fas fa-tools"></i> จัดจ้าง</button>`;
     const printBtn = (typeof printDisbursementDocument === 'function')
       ? `<button onclick="printDisbursementDocument('${escHtml(item.reqId)}')" style="background:#34495e; color:#fff; border:none; padding:7px 13px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.83rem;"><i class="fas fa-print"></i> พิมพ์ ผง.2</button>`
       : '';
@@ -273,17 +290,19 @@
     let footerBtns = '';
     if (isDone) {
       footerBtns = `
-        ${procurementDocBtn}
+        ${buyBtn}
+        ${hireBtn}
         ${printBtn}
         <button onclick="handleSupplyJobAction('${escHtml(item.reqId)}', 'reopen')" style="background:#fff; color:#7f8c8d; border:1px solid #bdc3c7; padding:7px 13px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.83rem;">
           <i class="fas fa-undo"></i> ดึงกลับมาทำใหม่
         </button>`;
     } else {
       footerBtns = `
-        ${procurementDocBtn}
+        ${buyBtn}
+        ${hireBtn}
         ${printBtn}
         <button onclick="handleSupplyJobAction('${escHtml(item.reqId)}', 'complete')" style="background:#27ae60; color:#fff; border:none; padding:7px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.83rem; font-weight:600;">
-          <i class="fas fa-check-double"></i> ปิดจ๊อบเอกสาร
+          <i class="fas fa-check-double"></i> เบิกจ่ายแล้ว (ปิดจ๊อบ)
         </button>`;
     }
 
@@ -325,95 +344,85 @@
     const data = window.supplyDocsDataCache || { actionNeeded: [], waitingMoreBills: [], completed: [] };
     const kw = (document.getElementById('supply-search-input')?.value || '').trim().toLowerCase();
 
-    const actionList = filterList(data.actionNeeded || [], kw);
-    const waitingList = filterList(data.waitingMoreBills || [], kw);
-    const compList = filterList(data.completed || [], kw);
+    const rawAction = data.actionNeeded || [];
+    const rawWaiting = data.waitingMoreBills || [];
+    const rawComp = data.completed || [];
 
-    const elA = document.getElementById('sup-stat-action');
-    const elW = document.getElementById('sup-stat-waiting');
-    const elD = document.getElementById('sup-stat-done');
-    if (elA) elA.textContent = (data.actionNeeded || []).length;
-    if (elW) elW.textContent = (data.waitingMoreBills || []).length;
-    if (elD) elD.textContent = (data.completed || []).length;
+    const actionList = filterList(rawAction, kw);
+    const waitingList = filterList(rawWaiting, kw);
+    const compList = filterList(rawComp, kw);
+
+    // อัปเดตตัวเลขบนการ์ดสรุปและบนแถบ 3 แท็บ
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setTxt('sup-stat-action', rawAction.length);
+    setTxt('sup-stat-waiting', rawWaiting.length);
+    setTxt('sup-stat-done', rawComp.length);
+    setTxt('sup-tab-badge-action', rawAction.length);
+    setTxt('sup-tab-badge-waiting', rawWaiting.length);
+    setTxt('sup-tab-badge-completed', rawComp.length);
 
     const container = document.getElementById('supply-docs-container');
     if (!container) return;
 
-    if (window.supplyDocsCurrentTab === 'completed') {
-      if (compList.length === 0) {
-        container.innerHTML = `<div style="text-align:center; padding:40px; background:#fff; border-radius:10px; color:#95a5a6;">ยังไม่มีรายการที่ปิดจ๊อบแล้ว</div>`;
+    if (window.supplyDocsCurrentTab === 'action') {
+      if (actionList.length === 0) {
+        container.innerHTML = `
+          <div style="text-align:center; padding:42px 20px; background:#eafaf1; border:1px dashed #a9dfbf; border-radius:10px; color:#1e8449;">
+            <i class="fas fa-check-circle fa-2x" style="margin-bottom:8px;"></i>
+            <div style="font-weight:600; font-size:1.05rem;">ไม่มีรายการบิลใหม่ค้างรอเบิกจ่ายแล้ว!</div>
+            <div style="font-size:0.85rem; color:#566573; margin-top:4px;">เมื่อครูแนบบิลใหม่เข้ามา ระบบจะเด้งมาแสดงในแท็บนี้โดยอัตโนมัติครับ</div>
+          </div>`;
       } else {
-        container.innerHTML = compList.map(it => buildCardHtml(it, 'completed')).join('');
+        container.innerHTML = actionList.map(it => buildCardHtml(it, 'action')).join('');
       }
       return;
     }
 
-    let html = '';
-    html += `
-      <div style="margin-bottom:24px;">
-        <h3 style="margin:0 0 12px 0; color:#d35400; font-size:1.05rem; display:flex; align-items:center; gap:8px;">
-          <i class="fas fa-fire"></i> งานค้างต้องจัดทำเอกสาร (${actionList.length} คำขอ)
-        </h3>`;
-    if (actionList.length === 0) {
-      html += `
-        <div style="text-align:center; padding:32px 20px; background:#eafaf1; border:1px dashed #a9dfbf; border-radius:10px; color:#1e8449;">
-          <i class="fas fa-check-circle fa-2x" style="margin-bottom:8px;"></i>
-          <div style="font-weight:600; font-size:1rem;">ไม่มีบิลใหม่ค้างจัดทำเอกสารแล้ว!</div>
-          <div style="font-size:0.84rem; color:#566573; margin-top:2px;">หากมีครูแนบบิลใหม่เข้ามา ระบบจะเด้งขึ้นมาที่โซนนี้โดยอัตโนมัติครับ</div>
-        </div>`;
-    } else {
-      html += actionList.map(it => buildCardHtml(it, 'action')).join('');
+    if (window.supplyDocsCurrentTab === 'waiting') {
+      if (waitingList.length === 0) {
+        container.innerHTML = `<div style="text-align:center; padding:40px; background:#fff; border-radius:10px; color:#95a5a6;">ไม่มีรายการที่รอแนบบิล</div>`;
+      } else {
+        container.innerHTML = waitingList.map(it => buildCardHtml(it, 'waiting')).join('');
+      }
+      return;
     }
-    html += `</div>`;
 
-    html += `
-      <details ${waitingList.length > 0 && actionList.length === 0 ? 'open' : ''} style="background:#f2f4f4; border:1px solid #d5dbdb; border-radius:12px; padding:14px 16px;">
-        <summary style="cursor:pointer; font-weight:600; color:#566573; font-size:0.98rem; list-style:none; display:flex; justify-content:space-between; align-items:center;">
-          <span><i class="fas fa-hourglass-half" style="color:#7f8c8d;"></i> โซนพักรอบิลเพิ่มเติม / รอครูแนบบิล (${waitingList.length} คำขอ)</span>
-          <span style="font-size:0.8rem; color:#7f8c8d; font-weight:400;">คลิกเพื่อเปิด/พับรายการ</span>
-        </summary>
-        <div style="margin-top:14px;">
-          ${waitingList.length === 0
-            ? `<div style="text-align:center; padding:18px; color:#95a5a6; font-size:0.88rem;">ไม่มีรายการในโซนนี้</div>`
-            : waitingList.map(it => buildCardHtml(it, 'waiting')).join('')}
-        </div>
-      </details>`;
-
-    container.innerHTML = html;
+    // แท็บ 3: เบิกจ่ายแล้ว
+    if (compList.length === 0) {
+      container.innerHTML = `<div style="text-align:center; padding:40px; background:#fff; border-radius:10px; color:#95a5a6;">ยังไม่มีรายการที่เบิกจ่ายแล้ว</div>`;
+    } else {
+      container.innerHTML = compList.map(it => buildCardHtml(it, 'completed')).join('');
+    }
   };
 
-  // 🌟 เชื่อมต่อปุ่ม "ทำเอกสารจัดซื้อ/จัดจ้าง" กับฟังก์ชันสร้างเอกสารในระบบ
-  window.openSupplyProcurementDoc = function(reqId) {
+  // 🌟 ปุ่มจัดซื้อ / จัดจ้าง (เรียกฟังก์ชันเดิมจากระบบอัตโนมัติถ้ามีอยู่ใน main.js)
+  window.handleSupplyDocType = function(reqId, docType) {
     const found = findRecordInCache(reqId);
     const item = found ? found.item : null;
 
-    // เรียกใช้ฟังก์ชันเดิมจาก main.js อัตโนมัติหากมีอยู่ในระบบ
-    const candidateFns = [
-      'openSupplyDocModal',
-      'openProcurementDocModal',
-      'openCreateSupplyDocModal',
-      'openGenerateSupplyDocsModal',
-      'generateSupplyDocumentModal',
-      'openSupplyGenerateModal'
-    ];
-    for (const fnName of candidateFns) {
+    // ตรวจหาฟังก์ชันเดิมที่อาจอยู่ใน main.js
+    const buyFns = ['generatePurchaseDocs', 'createPurchaseDoc', 'openPurchaseDocModal', 'generateSupplyDoc', 'openSupplyDocModal', 'createSupplyDocument'];
+    const hireFns = ['generateHireDocs', 'createHireDoc', 'openHireDocModal', 'generateSupplyDoc', 'openSupplyDocModal', 'createSupplyDocument'];
+    const candidates = (docType === 'จัดซื้อ') ? buyFns : hireFns;
+
+    for (const fnName of candidates) {
       if (typeof window[fnName] === 'function') {
-        window[fnName](reqId, item);
+        window[fnName](reqId, docType, item);
         return;
       }
     }
 
     Swal.fire({
       icon: 'info',
-      title: 'ต้องเชื่อมฟอร์มทำเอกสารเดิม',
-      html: `ปุ่ม <b>ทำเอกสารจัดซื้อ/จัดจ้าง</b> สำหรับ <b>${escHtml(reqId)}</b> พร้อมทำงานแล้ว<br><br>แต่ฟอร์มสร้างเอกสารเดิมอยู่ในไฟล์ <code>Page_SupplyDocs.html</code> เวอร์ชันก่อนหน้า (ที่ถูกวางทับ)<br>ส่งโค้ดเดิมจาก GitHub History มาให้รวมเข้าหน้านี้ได้เลยครับ`,
+      title: `เชื่อมต่อปุ่ม "${docType}" (${escHtml(reqId)})`,
+      html: `ปุ่ม <b>${docType}</b> ถูกเพิ่มกลับมาแล้วครับ<br>แต่โค้ดสร้างเอกสารเดิมอยู่ในไฟล์ <code>Page_SupplyDocs.html</code> เวอร์ชันก่อนหน้า<br><br>ส่งโค้ดปุ่มจัดซื้อ/จัดจ้างเดิมจาก GitHub History มาวางในแชต เดี๋ยวเชื่อมเข้าปุ่มนี้ให้ทันทีครับ`,
       confirmButtonText: 'รับทราบ',
-      confirmButtonColor: '#8e44ad',
+      confirmButtonColor: docType === 'จัดซื้อ' ? '#2980b9' : '#8e44ad',
       customClass: { container: 'kanit-font' }
     });
   };
 
-  // ติ๊กบิลแล้วอัปเดตหน้าจอทันที (ไม่ต้องรอโหลดข้อมูลทั้งหน้าซ้ำ)
+  // ติ๊กบิลแล้วอัปเดตหน้าจอทันที
   window.handleToggleSupplyBill = function(reqId, billId, isChecked) {
     const found = findRecordInCache(reqId);
     if (found) {
@@ -438,10 +447,10 @@
           Swal.fire({
             icon: 'question',
             title: 'ครบทุกบิลและทุกรายการแล้ว!',
-            html: `คำขอ <b>${escHtml(reqId)}</b> จัดทำเอกสารบิลครบทุกใบและผูกครบทุกรายการแล้ว<br>ต้องการ <b>ปิดจ๊อบเอกสาร</b> เลยหรือไม่?`,
+            html: `คำขอ <b>${escHtml(reqId)}</b> จัดทำเอกสารบิลครบทุกใบและผูกครบทุกรายการแล้ว<br>ต้องการย้ายไปแท็บ <b>"เบิกจ่ายแล้ว"</b> เลยหรือไม่?`,
             showCancelButton: true,
-            confirmButtonText: '✅ ปิดจ๊อบเลย',
-            cancelButtonText: '⏳ ยังไม่ปิด (พักรอบิลเพิ่ม)',
+            confirmButtonText: '✅ ย้ายไปเบิกจ่ายแล้ว',
+            cancelButtonText: '⏳ พักไว้ที่ "รอแนบบิล"',
             confirmButtonColor: '#27ae60',
             cancelButtonColor: '#7f8c8d',
             customClass: { container: 'kanit-font' }
@@ -453,7 +462,7 @@
             toast: true,
             position: 'top-end',
             icon: 'success',
-            title: `ย้าย ${reqId} ลงโซนรอบิลเพิ่มแล้ว (ยังขาด ${res.missingItemsCount} รายการ)`,
+            title: `ย้าย ${reqId} ไปแท็บ "รอแนบบิล" แล้ว (ยังขาด ${res.missingItemsCount} รายการ)`,
             showConfirmButton: false,
             timer: 2800,
             customClass: { container: 'kanit-font' }
@@ -508,33 +517,39 @@
 
     if (skipConfirm) { runAction(); return; }
 
-    const title = action === 'complete' ? `ปิดจ๊อบเอกสาร ${reqId}?` : `ดึง ${reqId} กลับมาทำใหม่?`;
+    const title = action === 'complete' ? `ย้าย ${reqId} ไปแท็บ "เบิกจ่ายแล้ว"?` : `ดึง ${reqId} กลับมาทำใหม่?`;
     const text = action === 'complete'
-      ? 'รายการนี้จะย้ายไปเก็บที่แท็บ "ประวัติปิดจ๊อบแล้ว"'
-      : 'รายการนี้จะถูกดึงกลับไปที่หน้าตะกร้างานปัจจุบัน';
+      ? 'ยืนยันปิดจ๊อบการจัดทำเอกสารของคำขอนี้'
+      : 'รายการนี้จะถูกดึงกลับไปที่ตะกร้างาน';
 
     Swal.fire({
       icon: 'question',
       title: title,
       text: text,
       showCancelButton: true,
-      confirmButtonText: action === 'complete' ? 'ยืนยันปิดจ๊อบ' : 'ยืนยันดึงกลับ',
+      confirmButtonText: action === 'complete' ? 'ยืนยันเบิกจ่ายแล้ว' : 'ยืนยันดึงกลับ',
       cancelButtonText: 'ยกเลิก',
       confirmButtonColor: action === 'complete' ? '#27ae60' : '#8e44ad',
       customClass: { container: 'kanit-font' }
     }).then(r => { if (r.isConfirmed) runAction(); });
   };
 
-  // Auto-load เมื่อกดเปิดหน้า page-supply-docs
+  // Auto-load เมื่อกดเปิดหน้า page-supply-docs (กันยิงซ้ำเมื่อหน้าแสดงอยู่แล้ว)
+  let wasVisible = false;
   const pageNode = document.getElementById('page-supply-docs');
   if (pageNode) {
-    const obs = new MutationObserver(() => {
-      if (pageNode.style.display !== 'none') {
+    const checkAndLoad = () => {
+      const isVisible = pageNode.style.display !== 'none';
+      if (isVisible && !wasVisible) {
+        wasVisible = true;
         window.loadSupplyDocsInbox(false);
+      } else if (!isVisible) {
+        wasVisible = false;
       }
-    });
+    };
+    const obs = new MutationObserver(checkAndLoad);
     obs.observe(pageNode, { attributes: true, attributeFilter: ['style'] });
-    if (pageNode.style.display !== 'none') window.loadSupplyDocsInbox(false);
+    checkAndLoad();
   }
 })();
 </script>
