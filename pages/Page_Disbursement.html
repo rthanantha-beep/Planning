@@ -321,25 +321,47 @@ function renderDisbursementDashboard(projects, allDisbursements) {
             <i class="fas fa-coins" style="color: #f39c12;"></i> แหล่งงบประมาณ: <span style="color:#2c3e50;">${sourceName}</span>
         </div>`;
     }
-
-    // 🌟 ดักจับสถานะว่าใช่โครงการกลางไหม ถ้าใช่ ให้เปลี่ยนสีการ์ดเป็นสีส้ม/เทา
-    let cardHeaderBg = proj.isCentral ? '#e67e22' : '#2c3e50'; 
-    let cardIcon = proj.isCentral ? '<i class="fas fa-hand-holding-usd" style="color: #fff; margin-right: 8px;"></i>' : '<i class="fas fa-folder-open" style="color: #f1c40f; margin-right: 8px;"></i>';
+    // 🌟 ตรวจสอบสถานะ: อยู่ระหว่างขอเปลี่ยนแปลง (ผง.3) / โครงการกลาง / ปกติ
+    let isPendingAmend = proj.isPendingAmend === true;
+    let cardHeaderBg = isPendingAmend ? '#7f8c8d' : (proj.isCentral ? '#e67e22' : '#2c3e50');
+    let cardBg = isPendingAmend ? '#f2f4f4' : 'white';
+    let cardBorder = isPendingAmend ? '2px dashed #95a5a6' : (proj.isCentral ? '2px solid #e67e22' : '1px solid #d9e2ec');
+    let cardIcon = isPendingAmend
+        ? '<i class="fas fa-hourglass-half" style="color: #f9e79f; margin-right: 8px;"></i>'
+        : (proj.isCentral ? '<i class="fas fa-hand-holding-usd" style="color: #fff; margin-right: 8px;"></i>' : '<i class="fas fa-folder-open" style="color: #f1c40f; margin-right: 8px;"></i>');
     let centralTag = proj.isCentral ? '<span style="background:#fff; color:#e67e22; padding:2px 8px; border-radius:12px; font-size:0.8rem; margin-left:10px;">เบิกจากโครงการกลาง</span>' : '';
-    
-    // ถ้าเป็นการ์ดโครงการกลาง ซ่อนปุ่ม "สร้างคำขอเบิก" (บังคับให้ไปกดปุ่มเบิกโครงการกลางสีม่วงด้านบนแทน ป้องกันการหลงโหมด)
-    let createBtnHtml = proj.isCentral ? '' : `
+    let amendTag = isPendingAmend ? `<span style="background:#fef9e7; color:#7d6608; padding:2px 10px; border-radius:12px; font-size:0.8rem; margin-left:10px; font-weight:600;">⏳ รออนุมัติเปลี่ยนแปลง (ผง.3)</span>` : '';
+
+    // ปุ่มสร้างคำขอเบิก (ล็อกเป็นปุ่มสีเทาเมื่ออยู่ระหว่างขอเปลี่ยนแปลง)
+    let createBtnHtml = '';
+    if (isPendingAmend) {
+        createBtnHtml = `
+        <button disabled title="อยู่ระหว่างการอนุมัติเปลี่ยนแปลงรายละเอียด ยังไม่สามารถเบิกจ่ายได้" style="background: #bdc3c7; color: #566573; border: 1px solid #95a5a6; padding: 8px 15px; border-radius: 6px; cursor: not-allowed; font-weight: bold;">
+            <i class="fas fa-lock"></i> ยังไม่สามารถเบิกจ่ายได้
+        </button>`;
+    } else if (!proj.isCentral) {
+        createBtnHtml = `
         <button onclick="openCreateDisbModal('${proj.id}', '${safeName}', ${proj.budget}, ${remaining}, '${safeSection}')" style="background: #f39c12; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">
             <i class="fas fa-plus-circle"></i> สร้างคำขอเบิก
         </button>`;
+    }
+
+    let amendBannerHtml = isPendingAmend ? `
+        <div style="background: #eaeded; color: #566573; padding: 10px 20px; border-bottom: 1px solid #ccd1d1; font-size: 0.92rem; display: flex; align-items: center; gap: 10px;">
+            <i class="fas fa-info-circle" style="color: #7f8c8d; font-size: 1.1rem;"></i>
+            <div>
+                <strong>อยู่ระหว่างการอนุมัติเปลี่ยนแปลงรายละเอียด (ผง.3) — ยังไม่สามารถสร้างคำขอเบิกจ่ายได้ชั่วคราว</strong>
+                ${proj.editReqStatus ? `<span style="font-size:0.84rem; color:#7f8c8d;"> (สถานะปัจจุบัน: ${proj.editReqStatus})</span>` : ''}
+            </div>
+        </div>` : '';
 
     html += `
-    <div style="background: white; border: ${proj.isCentral ? '2px solid #e67e22' : '1px solid #d9e2ec'}; border-radius: 10px; margin-bottom: 25px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); font-family: 'Kanit', sans-serif;">
+    <div style="background: ${cardBg}; border: ${cardBorder}; border-radius: 10px; margin-bottom: 25px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); font-family: 'Kanit', sans-serif; ${isPendingAmend ? 'opacity: 0.92;' : ''}">
         
-        <!-- 🌟 ส่วนหัวการ์ด (เปลี่ยนสีตามประเภท) -->
+        <!-- 🌟 ส่วนหัวการ์ด -->
         <div style="background: ${cardHeaderBg}; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <div style="font-size: 1.15rem; font-weight: bold;">
-                ${cardIcon} ${proj.name} ${centralTag}
+                ${cardIcon} ${proj.name} ${centralTag} ${amendTag}
             </div>
             <div style="display: flex; gap: 8px;">
                 ${createBtnHtml}
@@ -348,6 +370,8 @@ function renderDisbursementDashboard(projects, allDisbursements) {
                 </button>
             </div>
         </div>
+        ${amendBannerHtml}  
+    
 
         <!-- 💰 บอร์ดตัวเลขการเงิน (ภาพรวม) -->
         <div style="background: #f8f9fa; padding: 15px 20px; border-bottom: 1px solid #d9e2ec; display: flex; justify-content: space-around; align-items: center; text-align: center; flex-wrap: wrap; gap: 10px;">
