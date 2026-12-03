@@ -1,311 +1,425 @@
-<!-- ============================================== -->
-<!-- 1. ส่วนตารางแสดงข้อมูล (แบบมีแท็บ) -->
-<!-- ============================================== -->
-<div class="card" style="width: 100%; padding: 20px; background: white; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-top: 20px;">
-  
-  <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #8e44ad; padding-bottom: 10px; margin-bottom: 20px;">
-      <h2 style="margin: 0; color: #2c3e50;"><i class="fas fa-box-open"></i> ตะกร้าเอกสาร ผง.2 (ผอ. อนุมัติแล้ว)</h2>
-<button type="button" onclick="loadSupplyDocsDashboard(true)" style="background: #ecf0f1; color: #333; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-family: 'Kanit';"><i class="fas fa-sync"></i> โหลดข้อมูลใหม่</button>  </div>
+<div style="padding: 10px 5px; font-family: 'Kanit', sans-serif;">
+  <!-- ส่วนหัวและตัวกรอง -->
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+    <div>
+      <h2 style="margin:0; color:#4a235a; display:flex; align-items:center; gap:10px;">
+        <i class="fas fa-box-open" style="color:#8e44ad;"></i> ตะกร้างานจัดทำเอกสารพัสดุ
+      </h2>
+      <div style="font-size:0.88rem; color:#7f8c8d; margin-top:2px;">
+        ติ๊กทำเอกสารทีละบิล ระบบจะย้ายงานที่ทำบิลรอบนี้ครบแล้วลงโซนรอบิลเพิ่มให้อัตโนมัติ
+      </div>
+    </div>
 
-  <!-- 🌟 ช่องค้นหาด่วน (งานพัสดุ) 🌟 -->
-  <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 15px; background: #f8f9fa; padding: 12px 15px; border-radius: 8px; border: 1px solid #e0e6ed;">
-    <i class="fas fa-search" style="color: #8e44ad; font-size: 1.1rem;"></i>
-    <input type="text" id="supply-search-input" oninput="filterSupplyDocsTable()" 
-      placeholder="ค้นหาด้วย เลขที่เอกสาร (REQ-...), ชื่อผู้ขอเบิก, ชื่อโครงการ หรือรายการที่ขอเบิก..." 
-      style="flex: 1; padding: 8px 12px; border: 1px solid #bdc3c7; border-radius: 6px; font-family: 'Kanit'; font-size: 0.95rem; outline: none;">
-    <button type="button" onclick="clearSupplySearch()" style="background: #bdc3c7; color: #2c3e50; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-family: 'Kanit'; font-size: 0.85rem; font-weight: bold;">
-      <i class="fas fa-times"></i> ล้างคำค้น
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <select id="supply-year-filter" onchange="loadSupplyDocsInbox()" style="padding:8px 12px; border:1px solid #d2b4de; border-radius:8px; font-family:'Kanit'; background:#fff; color:#4a235a; font-weight:500;">
+        <option value="70">ปีงบประมาณ 2570</option>
+        <option value="69">ปีงบประมาณ 2569</option>
+        <option value="all">ทุกปีงบประมาณ</option>
+      </select>
+      <input type="text" id="supply-search-input" oninput="renderSupplyDocsView()" placeholder="ค้นหารหัส / โครงการ / ผู้เบิก..." style="padding:8px 14px; border:1px solid #d5dbdb; border-radius:8px; font-family:'Kanit'; min-width:220px;">
+      <button onclick="loadSupplyDocsInbox()" style="background:#8e44ad; color:#fff; border:none; padding:8px 14px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:500;">
+        <i class="fas fa-sync-alt"></i> รีเฟรช
+      </button>
+    </div>
+  </div>
+
+  <!-- การ์ดสรุป 3 สถานะ -->
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:18px;">
+    <div style="background:#fff; border-left:5px solid #e67e22; border-radius:10px; padding:14px 18px; box-shadow:0 2px 8px rgba(0,0,0,0.05);">
+      <div style="font-size:0.84rem; color:#7f8c8d;">บิลใหม่รอจัดทำเอกสาร (งานค้างจริง)</div>
+      <div id="sup-stat-action" style="font-size:1.8rem; font-weight:bold; color:#d35400;">0</div>
+    </div>
+    <div style="background:#fff; border-left:5px solid #7f8c8d; border-radius:10px; padding:14px 18px; box-shadow:0 2px 8px rgba(0,0,0,0.05);">
+      <div style="font-size:0.84rem; color:#7f8c8d;">พักรอบิลเพิ่มเติม / รอครูแนบบิล</div>
+      <div id="sup-stat-waiting" style="font-size:1.8rem; font-weight:bold; color:#566573;">0</div>
+    </div>
+    <div style="background:#fff; border-left:5px solid #27ae60; border-radius:10px; padding:14px 18px; box-shadow:0 2px 8px rgba(0,0,0,0.05);">
+      <div style="font-size:0.84rem; color:#7f8c8d;">ปิดจ๊อบจัดทำเอกสารแล้ว</div>
+      <div id="sup-stat-done" style="font-size:1.8rem; font-weight:bold; color:#27ae60;">0</div>
+    </div>
+  </div>
+
+  <!-- แท็บสลับมุมมอง -->
+  <div style="display:flex; gap:8px; margin-bottom:16px; border-bottom:2px solid #ebdef0; padding-bottom:10px;">
+    <button id="sup-tab-active" onclick="switchSupplyTab('active')" style="background:#8e44ad; color:#fff; border:none; padding:9px 18px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600;">
+      <i class="fas fa-inbox"></i> ตะกร้างานปัจจุบัน
+    </button>
+    <button id="sup-tab-completed" onclick="switchSupplyTab('completed')" style="background:#f4f6f7; color:#566573; border:1px solid #d5dbdb; padding:9px 18px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:500;">
+      <i class="fas fa-check-double"></i> ประวัติปิดจ๊อบแล้ว
     </button>
   </div>
-  <!-- 🌟 ส่วนปุ่ม Tabs สลับหน้าจอ 🌟 -->
-  <div style="display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid #ddd; padding-bottom: 10px;">
-    <button id="tab-btn-pending" onclick="switchSupplyTab('pending')" style="background: #e67e22; color: white; border: none; padding: 10px 20px; border-radius: 6px 6px 0 0; cursor: pointer; font-family: 'Kanit'; font-weight: bold; font-size: 1rem;"><i class="fas fa-hourglass-half"></i> คิวงาน: รอจัดทำเอกสาร</button>
-    <button id="tab-btn-completed" onclick="switchSupplyTab('completed')" style="background: transparent; color: #7f8c8d; border: none; padding: 10px 20px; border-radius: 6px 6px 0 0; cursor: pointer; font-family: 'Kanit'; font-weight: bold; font-size: 1rem;"><i class="fas fa-check-circle"></i> จัดทำเอกสารเรียบร้อยแล้ว</button>
-  </div>
 
-  <!-- 🌟 เนื้อหา Tab 1: รอจัดทำเอกสาร 🌟 -->
-  <div id="tab-content-pending" style="display: block;">
-    <div style="background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); overflow: hidden; border-top: 4px solid #e67e22;">
-      <table style="width: 100%; border-collapse: collapse; font-family: 'Kanit', sans-serif; font-size: 0.95rem;">
-        <thead>
-          <tr style="background: #fdf2e9; color: #333; text-align: left;">
-            <th style="padding: 12px; width: 10%;">วัน/เวลา</th>
-            <th style="padding: 12px; width: 52%;" colspan="2">ข้อมูลโครงการ</th>
-            <th style="padding: 12px; width: 10%; text-align: right;">ยอดรวม</th>
-            <th style="padding: 12px; width: 12%; text-align: center;">สถานะ</th>
-            <th style="padding: 12px; width: 16%; text-align: center;">จัดการ</th>
-          </tr>
-        </thead>
-        <tbody id="supply-docs-pending-tbody">
-          <tr><td colspan="6" style="text-align: center; padding: 40px; color:#e67e22;">กำลังดึงข้อมูล...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- 🌟 เนื้อหา Tab 2: จัดทำเอกสารเรียบร้อยแล้ว 🌟 -->
-  <div id="tab-content-completed" style="display: none;">
-    <div style="background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); overflow: hidden; border-top: 4px solid #2ecc71;">
-      <table style="width: 100%; border-collapse: collapse; font-family: 'Kanit', sans-serif; font-size: 0.95rem;">
-        <thead>
-          <tr style="background: #f4fdf7; color: #333; text-align: left;">
-            <th style="padding: 12px; width: 10%;">วัน/เวลา</th>
-            <th style="padding: 12px; width: 52%;" colspan="2">ข้อมูลโครงการ</th>
-            <th style="padding: 12px; width: 10%; text-align: right;">ยอดรวม</th>
-            <th style="padding: 12px; width: 12%; text-align: center;">สถานะ</th>
-            <th style="padding: 12px; width: 16%; text-align: center;">จัดการ</th>
-          </tr>
-        </thead>
-        <tbody id="supply-docs-completed-tbody">
-          <tr><td colspan="6" style="text-align: center; padding: 40px; color:#27ae60;">กำลังดึงข้อมูล...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-</div>
-
-
-<!-- ============================================== -->
-<!-- 2. ส่วนหน้าต่าง Modal ซ่อนไว้ (พัสดุกรอกข้อมูล) -->
-<!-- ============================================== -->
-<div id="supplyDocModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:9999; justify-content:center; align-items:center;">
-  <div style="background:white; width:95%; max-width:900px; border-radius:10px; overflow:hidden; font-family:'Kanit', sans-serif; display:flex; flex-direction:column; max-height:95vh;">
-    
-    <div style="background:#8e44ad; color:white; padding:15px 20px; display:flex; justify-content:space-between; align-items:center;">
-      <h3 style="margin:0; font-size:1.2rem;"><i class="fas fa-file-word"></i> สร้างเอกสารจัดซื้อจัดจ้าง (ผง.2) - ระบบเลขไทยอัตโนมัติ</h3>
-      <button onclick="document.getElementById('supplyDocModal').style.display='none'" style="background:none; border:none; color:white; font-size:1.5rem; cursor:pointer;">&times;</button>
-    </div>
-    
-    <div style="padding:20px; overflow-y:auto; flex:1; background:#f4f6f8;">
-      <input type="hidden" id="gen-req-id">
-      <input type="hidden" id="gen-action-type">
-
-      <!-- 1. ข้อมูลวันที่รายงาน และ ทะเบียนคุม -->
-      <div style="background:white; padding:15px; border-radius:8px; border-left:4px solid #8e44ad; margin-bottom:15px; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
-         <h4 style="margin:0 0 10px 0; color:#8e44ad;"><i class="fas fa-calendar-alt"></i> 1. ข้อมูลวันที่ขออนุมัติ และ ทะเบียนใบตรวจรับ</h4>
-         <div style="display:flex; gap:10px;">
-            <div style="flex:1;">
-               <label style="font-size:0.85rem; color:#7f8c8d;">วันที่รายงานขอซื้อ/ขอจ้าง (ผง.2):</label>
-               <input type="date" id="gen-req-date" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit';">
-            </div>
-            <div style="flex:1;">
-               <label style="font-size:0.85rem; color:#7f8c8d;">เลขทะเบียนใบตรวจรับ (เช่น 123/2569):</label>
-               <input type="text" id="gen-rec-reg-no" placeholder="ระบุเลขทะเบียนคุม..." style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit';">
-            </div>
-         </div>
-      </div>
-
-      <!-- 2. ข้อมูลร้านค้า และ ประเภทการสั่งซื้อ -->
-      <div style="background:white; padding:15px; border-radius:8px; border-left:4px solid #2980b9; margin-bottom:15px; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
-         <h4 style="margin:0 0 10px 0; color:#2980b9;"><i class="fas fa-store"></i> 2. ข้อมูลคู่ค้า และ การสั่งซื้อ/สั่งจ้าง</h4>
-         <input list="vendor-options" id="gen-vendor" placeholder="เลือกร้านค้าเดิม หรือ พิมพ์ชื่อร้านใหม่..." style="width:100%; padding:10px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; margin-bottom:10px; box-sizing:border-box;">
-         <datalist id="vendor-options"></datalist>
-         
-         <div style="display:flex; gap:10px; margin-bottom:10px;">
-            <div style="flex:1;">
-               <label style="font-size:0.85rem; color:#7f8c8d;">ประเภทการสั่งซื้อ/สั่งจ้าง:</label>
-               <select id="gen-contract-type" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit';">
-                 <option value="ตกลง">ตกลงซื้อ / ตกลงจ้าง (ไม่มีเลขที่)</option>
-                 <option value="ใบสั่ง">ใบสั่งซื้อ / ใบสั่งจ้าง</option>
-                 <option value="สัญญา">สัญญาซื้อขาย / สัญญาจ้าง</option>
-               </select>
-            </div>
-            <div style="flex:1;">
-               <label style="font-size:0.85rem; color:#7f8c8d;">เลขที่ใบสั่ง/สัญญา (ถ้ามี):</label>
-               <input type="text" id="gen-contract-no" placeholder="เลขที่เอกสาร..." style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit';">
-            </div>
-            <div style="flex:1;">
-               <label style="font-size:0.85rem; color:#7f8c8d;">วันที่ทำใบสั่ง/สัญญา:</label>
-               <input type="date" id="gen-contract-date" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit';">
-            </div>
-         </div>
-
-         <div style="display:flex; gap:10px;">
-            <div style="flex:1;">
-               <label style="font-size:0.85rem; color:#7f8c8d;">วันที่ส่งมอบพัสดุ/งาน:</label>
-               <input type="date" id="gen-delivery-date" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit';">
-            </div>
-            <div style="flex:1;">
-               <label style="font-size:0.85rem; color:#7f8c8d;">วันที่คณะกรรมการตรวจรับ:</label>
-               <input type="date" id="gen-receipt-date" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit';">
-            </div>
-         </div>
-      </div>
-
-      <!-- 3. ข้อมูลเอกสารใบเสร็จ (ของร้านค้า) -->
-      <div style="background:white; padding:15px; border-radius:8px; border-left:4px solid #e67e22; margin-bottom:15px; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
-         <h4 style="margin:0 0 10px 0; color:#d35400;"><i class="fas fa-receipt"></i> 3. ข้อมูลเอกสารใบเสร็จ (จากร้านค้า)</h4>
-         <div style="display:flex; gap:10px;">
-            <select id="gen-receipt-type" style="flex:1; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit';">
-              <option value="ใบส่งสินค้า">ใบส่งสินค้า</option>
-              <option value="ใบเสร็จรับเงิน">ใบเสร็จรับเงิน</option>
-              <option value="บิลเงินสด">บิลเงินสด</option>
-              <option value="ใบส่งมอบงาน">ใบส่งมอบงาน</option>
-            </select>
-            <input type="text" id="gen-book-no" placeholder="เล่มที่ (ถ้ามี)" style="width:80px; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit';">
-            <input type="text" id="gen-bill-no" placeholder="เลขที่บิลร้านค้า" style="flex:1; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit';">
-         </div>
-      </div>
-
-      <!-- 4. รายการพัสดุและยอดเงิน -->
-      <div style="background:white; padding:15px; border-radius:8px; border-left:4px solid #16a085; margin-bottom:15px; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
-         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <h4 style="margin:0; color:#16a085;"><i class="fas fa-boxes"></i> 4. รายการพัสดุ (ปรับแก้ได้)</h4>
-            <button type="button" onclick="addGenItemRow()" style="background:#1abc9c; color:white; border:none; padding:5px 10px; border-radius:4px; font-family:'Kanit'; cursor:pointer; font-size:0.85rem;"><i class="fas fa-plus"></i> เพิ่มรายการ</button>
-         </div>
-         
-         <div style="overflow-x:auto; margin-bottom:10px;">
-             <table style="width:100%; border-collapse:collapse; font-size:0.85rem;">
-                 <thead>
-                     <tr style="background:#ecf0f1; color:#2c3e50;">
-                         <th style="padding:8px; border:1px solid #bdc3c7; text-align:left;">ชื่อรายการพัสดุ/งานจ้าง</th>
-                         <th style="padding:8px; border:1px solid #bdc3c7; width:60px;">จำนวน</th>
-                         <th style="padding:8px; border:1px solid #bdc3c7; width:70px;">หน่วย</th>
-                         <th style="padding:8px; border:1px solid #bdc3c7; width:100px;">ราคา/หน่วย</th>
-                         <th style="padding:8px; border:1px solid #bdc3c7; width:40px;">ลบ</th>
-                     </tr>
-                 </thead>
-                 <tbody id="gen-items-tbody"></tbody>
-             </table>
-         </div>
-
-               <div style="margin-bottom:8px; padding:8px 10px; background:#f8f9fa; border:1px solid #dfe6e9; border-radius:6px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.9rem; font-weight:bold; color:#2c3e50; margin:0;">
-               <input type="checkbox" id="gen-auto-calc" checked onchange="toggleGenAutoCalc()" style="width:16px; height:16px; cursor:pointer;">
-               คำนวณยอดเงินอัตโนมัติ (จากรายการพัสดุ + VAT)
-            </label>
-            <span id="gen-calc-mode-hint" style="font-size:0.78rem; color:#7f8c8d;">* เอาติ๊กออกหากต้องการกรอกยอดเอง (เช่น กรณีสินค้ารวม VAT แล้ว)</span>
-         </div>
-
-         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; align-items:end;">
-            <div>
-               <label style="font-size:0.85rem; color:#7f8c8d;">ยอดรวม (บาท):</label>
-               <input type="number" step="0.01" id="gen-sub-total" value="0" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; font-weight:bold; box-sizing:border-box;">
-            </div>
-            <div>
-               <label style="font-size:0.85rem; color:#7f8c8d;">ภาษีมูลค่าเพิ่ม VAT (บาท):</label>
-               <input type="number" step="0.01" id="gen-vat-amount" value="0" oninput="calcGenTotal()" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; box-sizing:border-box;">
-            </div>
-            <div>
-               <label style="font-size:0.85rem; color:#7f8c8d;">ยอดเงินรวมทั้งสิ้น (บาท):</label>
-               <input type="number" step="0.01" id="gen-grand-total" value="0" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; font-weight:bold; color:#c0392b; box-sizing:border-box;">
-            </div>
-         </div>
-      </div>
-
-      <!-- 5. ข้อมูลการจ่ายเงิน -->
-      <div style="background:white; padding:15px; border-radius:8px; border-left:4px solid #27ae60; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
-         <h4 style="margin:0 0 10px 0; color:#27ae60;"><i class="fas fa-money-bill-wave"></i> 5. ข้อมูลการจ่ายเงิน</h4>
-         <select id="gen-pay-method" onchange="toggleGenPayFields()" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; margin-bottom:10px;">
-            <option value="สำรองจ่าย">จ่ายเงินส่วนตัวไปก่อน (สำรองจ่าย)</option>
-            <option value="ยืมเงิน">ยืมเงินทดรองไปก่อน</option>
-            <option value="เครดิต">เครดิต (วางบิล / ไม่ติ๊กช่องจ่ายเงิน)</option>
-         </select>
-         <div style="display:flex; gap:10px;">
-            <input type="text" id="gen-payer" placeholder="ชื่อผู้จ่ายเงิน / ผู้ยืมเงิน / ผู้เบิกพัสดุ" style="flex:1; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit';">
-            <input type="date" id="gen-pay-date" style="flex:1; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; box-sizing:border-box;">
-         </div>
-         <div id="gen-credit-hint" style="display:none; font-size:0.8rem; color:#7f8c8d; margin-top:6px;">
-            * โหมดเครดิต: เอกสารจะเว้นว่างช่องติ๊กทั้ง 2 ช่อง (☐ ยืมเงินทดรอง / ☐ จ่ายเงินส่วนตัว) และเว้นวันที่จ่ายเงินไว้ (ชื่อด้านบนใช้สำหรับชื่อผู้เบิก/ผู้รับพัสดุ)
-         </div>
-      </div>
-    </div>
-    
-    <div style="background:#ecf0f1; padding:15px 20px; display:flex; justify-content:space-between; align-items:center;">
-      <span style="font-size:0.85rem; color:#7f8c8d;">* ข้อมูลทั้งหมดจะถูกบันทึกไว้แก้ไขภายหลัง และถูกแปลงเป็นเลขไทยอัตโนมัติ</span>
-      <div style="display:flex; gap:10px;">
-        <button onclick="document.getElementById('supplyDocModal').style.display='none'" style="background:#bdc3c7; color:#333; border:none; padding:10px 20px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:bold;">ยกเลิก</button>
-        <button id="btn-generate-word" onclick="executeGenerateWord()" style="background:#8e44ad; color:white; border:none; padding:10px 20px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:bold;"><i class="fas fa-magic"></i> สร้างเอกสาร Word</button>
-      </div>
+  <!-- พื้นที่แสดงผล -->
+  <div id="supply-docs-container">
+    <div style="text-align:center; padding:50px; color:#7f8c8d;">
+      <i class="fas fa-spinner fa-spin fa-2x"></i>
+      <p style="margin-top:10px;">กำลังโหลดข้อมูลตะกร้างานพัสดุ...</p>
     </div>
   </div>
 </div>
 
-<!-- ============================================== -->
-<!-- 3. โค้ด JavaScript สำหรับควบคุมการสลับแท็บ -->
-<!-- ============================================== -->
 <script>
-  function switchSupplyTab(tabName) {
-    const btnPending = document.getElementById('tab-btn-pending');
-    const btnCompleted = document.getElementById('tab-btn-completed');
-    const contentPending = document.getElementById('tab-content-pending');
-    const contentCompleted = document.getElementById('tab-content-completed');
+(function() {
+  window.supplyDocsDataCache = { actionNeeded: [], waitingMoreBills: [], completed: [] };
+  window.supplyDocsCurrentTab = 'active';
 
-    if (tabName === 'pending') {
-      contentPending.style.display = 'block';
-      contentCompleted.style.display = 'none';
-      
-      btnPending.style.background = '#e67e22';
-      btnPending.style.color = 'white';
-      
-      btnCompleted.style.background = 'transparent';
-      btnCompleted.style.color = '#7f8c8d';
-    } else {
-      contentPending.style.display = 'none';
-      contentCompleted.style.display = 'block';
-      
-      btnPending.style.background = 'transparent';
-      btnPending.style.color = '#7f8c8d';
-      
-      btnCompleted.style.background = '#2ecc71';
-      btnCompleted.style.color = 'white';
-    }
+  function escHtml(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
-  function filterSupplyDocsTable() {
-    const keyword = (document.getElementById('supply-search-input')?.value || '').trim().toLowerCase();
 
-    const filterTbody = (tbodyId, isPendingTab) => {
-      const tbody = document.getElementById(tbodyId);
-      if (!tbody) return 0;
-
-      const rows = Array.from(tbody.querySelectorAll('tr'));
-      let visibleCount = 0;
-
-      for (let i = 0; i < rows.length; i++) {
-        const mainRow = rows[i];
-        const detailRow = rows[i + 1];
-
-        // ตรวจสอบว่าเป็นคู่แถวข้อมูล (แถวหลัก + แถวรายละเอียด supply-detail-...)
-        if (detailRow && detailRow.id && detailRow.id.startsWith('supply-detail-')) {
-          const combinedText = (mainRow.innerText + ' ' + detailRow.innerText).toLowerCase();
-          const isMatch = !keyword || combinedText.includes(keyword);
-
-          if (isMatch) {
-            mainRow.style.display = 'table-row';
-            // ถ้ากำลังพิมพ์ค้นหา ให้กางรายละเอียดออกอัตโนมัติเพื่อดูรายการที่ตรงคำค้น
-            detailRow.style.display = keyword ? 'table-row' : 'none';
-            visibleCount++;
-          } else {
-            mainRow.style.display = 'none';
-            detailRow.style.display = 'none';
-          }
-          i++; // ข้าม detailRow เพราะจัดการคู่กันไปแล้ว
-        }
+  window.switchSupplyTab = function(tab) {
+    window.supplyDocsCurrentTab = tab;
+    const btnActive = document.getElementById('sup-tab-active');
+    const btnComp = document.getElementById('sup-tab-completed');
+    if (btnActive && btnComp) {
+      if (tab === 'active') {
+        btnActive.style.background = '#8e44ad'; btnActive.style.color = '#fff'; btnActive.style.border = 'none';
+        btnComp.style.background = '#f4f6f7'; btnComp.style.color = '#566573'; btnComp.style.border = '1px solid #d5dbdb';
+      } else {
+        btnComp.style.background = '#27ae60'; btnComp.style.color = '#fff'; btnComp.style.border = 'none';
+        btnActive.style.background = '#f4f6f7'; btnActive.style.color = '#566573'; btnActive.style.border = '1px solid #d5dbdb';
       }
-      return visibleCount;
+    }
+    window.renderSupplyDocsView();
+  };
+
+  window.loadSupplyDocsInbox = function() {
+    const container = document.getElementById('supply-docs-container');
+    const yearEl = document.getElementById('supply-year-filter');
+    const targetYear = yearEl ? yearEl.value : '';
+
+    if (container) {
+      container.innerHTML = `<div style="text-align:center; padding:45px; color:#7f8c8d;"><i class="fas fa-spinner fa-spin fa-2x"></i><p style="margin-top:10px;">กำลังอัปเดตตะกร้างานพัสดุ...</p></div>`;
+    }
+
+    google.script.run
+      .withSuccessHandler(res => {
+        window.supplyDocsDataCache = res || { actionNeeded: [], waitingMoreBills: [], completed: [] };
+        window.renderSupplyDocsView();
+
+        // อัปเดต Badge บนแถบเมนูซ้ายให้ตรงกับโซนบนทันที
+        const badge = document.getElementById('badge-supply');
+        const cnt = (window.supplyDocsDataCache.actionNeeded || []).length;
+        if (badge) {
+          badge.textContent = cnt;
+          badge.style.display = cnt > 0 ? 'inline-block' : 'none';
+        }
+      })
+      .withFailureHandler(err => {
+        if (container) {
+          container.innerHTML = `<div style="text-align:center; padding:30px; color:#c0392b; background:#fdedec; border-radius:10px;">เกิดข้อผิดพลาด: ${escHtml(err.message)}</div>`;
+        }
+      })
+      .getSupplyDocsInbox(targetYear);
+  };
+
+  function filterList(list, kw) {
+    if (!kw) return list;
+    return list.filter(it =>
+      String(it.reqId).toLowerCase().includes(kw) ||
+      String(it.projectId).toLowerCase().includes(kw) ||
+      String(it.projectName).toLowerCase().includes(kw) ||
+      String(it.requesterName).toLowerCase().includes(kw)
+    );
+  }
+
+  function buildCardHtml(item, zone) {
+    const isAction = zone === 'action';
+    const isWaiting = zone === 'waiting';
+    const isDone = zone === 'completed';
+
+    const borderStyle = isAction
+      ? 'border:1px solid #f5cba7; border-left:5px solid #e67e22; background:#fff;'
+      : (isWaiting ? 'border:1px dashed #bdc3c7; border-left:5px solid #95a5a6; background:#f8f9f9;' : 'border:1px solid #a9dfbf; border-left:5px solid #27ae60; background:#fff;');
+
+    // ป้ายสถานะรายการเชื่อมบิล
+    let itemProgressBadge = '';
+    if (item.activeItemCount > 0) {
+      if (item.missingItems.length === 0) {
+        itemProgressBadge = `<span style="background:#eafaf1; color:#1e8449; padding:3px 10px; border-radius:20px; font-size:0.78rem; font-weight:600;"><i class="fas fa-check-circle"></i> ผูกบิลครบ ${item.activeItemCount}/${item.activeItemCount} รายการ</span>`;
+      } else {
+        itemProgressBadge = `<span style="background:#fef5e7; color:#b9770e; padding:3px 10px; border-radius:20px; font-size:0.78rem; font-weight:600;"><i class="fas fa-exclamation-triangle"></i> มีบิลแล้ว ${item.matchedItemCount}/${item.activeItemCount} รายการ (ยังขาด ${item.missingItems.length})</span>`;
+      }
+    }
+
+    // แถบสถานะโซนล่าง
+    let statusTag = '';
+    if (isAction) {
+      statusTag = `<span style="background:#e67e22; color:#fff; padding:3px 10px; border-radius:20px; font-size:0.78rem; font-weight:600;">🔥 มีบิลใหม่ ${item.uncheckedBillCount} ใบ</span>`;
+    } else if (isWaiting) {
+      statusTag = item.totalBills > 0
+        ? `<span style="background:#ebedef; color:#566573; padding:3px 10px; border-radius:20px; font-size:0.78rem; font-weight:600;">⏳ ทำแล้ว ${item.checkedBillCount} บิล • รอบิลเพิ่ม</span>`
+        : `<span style="background:#ebedef; color:#7f8c8d; padding:3px 10px; border-radius:20px; font-size:0.78rem;">📄 ยังไม่มีบิลจากครู</span>`;
+    } else {
+      statusTag = `<span style="background:#27ae60; color:#fff; padding:3px 10px; border-radius:20px; font-size:0.78rem; font-weight:600;">✅ ปิดจ๊อบแล้ว</span>`;
+    }
+
+    // รายการบิลแต่ละใบพร้อมปุ่มติ๊ก
+    let billsHtml = '';
+    if (item.bills && item.bills.length > 0) {
+      billsHtml = `<div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">`;
+      item.bills.forEach((b, idx) => {
+        const rowBg = b.isChecked ? '#f4f6f7' : '#fffaf2';
+        const rowBorder = b.isChecked ? '#d5dbdb' : '#f5cba7';
+        const textStyle = b.isChecked ? 'color:#7f8c8d;' : 'color:#2c3e50;';
+        const newTag = b.isChecked
+          ? `<span style="background:#d5f5e3; color:#1e8449; padding:1px 7px; border-radius:10px; font-size:0.72rem; font-weight:600;">✓ ทำเอกสารแล้ว</span>`
+          : `<span style="background:#e67e22; color:#fff; padding:1px 7px; border-radius:10px; font-size:0.72rem; font-weight:600;">บิลใหม่</span>`;
+
+        billsHtml += `
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 12px; background:${rowBg}; border:1px solid ${rowBorder}; border-radius:8px; ${textStyle}">
+            <div style="display:flex; align-items:flex-start; gap:10px; flex:1; min-width:220px;">
+              ${!isDone ? `
+                <input type="checkbox" ${b.isChecked ? 'checked' : ''}
+                  onchange="handleToggleSupplyBill('${escHtml(item.reqId)}', '${escHtml(b.billId)}', this.checked)"
+                  style="width:20px; height:20px; margin-top:2px; accent-color:#27ae60; cursor:pointer; flex-shrink:0;"
+                  title="ติ๊กเมื่อจัดทำเอกสารของบิลใบนี้เสร็จแล้ว">
+              ` : `<i class="fas fa-check-square" style="color:#27ae60; font-size:1.1rem; margin-top:2px;"></i>`}
+              <div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <strong style="font-size:0.9rem;">บิลใบที่ ${idx + 1} (${Number(b.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })} บ.)</strong>
+                  ${newTag}
+                </div>
+                <div style="font-size:0.82rem; margin-top:2px;">
+                  รายการที่ผูก: <span style="color:${b.isChecked ? '#7f8c8d' : '#6c3483'}; font-weight:500;">${escHtml(b.matchedItems || '-')}</span>
+                </div>
+                ${b.isChecked && b.checkedBy ? `<div style="font-size:0.74rem; color:#95a5a6;">ตรวจโดย ${escHtml(b.checkedBy)} ${escHtml(b.checkedAt)}</div>` : ''}
+              </div>
+            </div>
+            <div>
+              <a href="${escHtml(b.url)}" target="_blank" style="display:inline-flex; align-items:center; gap:5px; background:#2980b9; color:#fff; text-decoration:none; padding:6px 12px; border-radius:6px; font-size:0.82rem; font-weight:500;">
+                <i class="fas fa-file-invoice"></i> ดูรูปบิล
+              </a>
+            </div>
+          </div>`;
+      });
+      billsHtml += `</div>`;
+    } else {
+      billsHtml = `<div style="margin-top:10px; padding:10px 12px; background:#fff; border:1px dashed #d5dbdb; border-radius:8px; font-size:0.84rem; color:#95a5a6;">ยังไม่มีการอัปโหลดบิลเข้าระบบ</div>`;
+    }
+
+    // กล่องแสดงรายการที่ยังขาดบิล (พับเปิดดูได้)
+    let missingHtml = '';
+    if (!isDone && item.missingItems && item.missingItems.length > 0) {
+      missingHtml = `
+        <details style="margin-top:10px; background:#fff; border:1px solid #f9e79f; border-radius:8px; padding:8px 12px; font-size:0.84rem;">
+          <summary style="cursor:pointer; color:#9a7d0a; font-weight:600;">
+            <i class="fas fa-list-ul"></i> ดูรายการที่ยังไม่มีบิล (${item.missingItems.length} รายการ)
+          </summary>
+          <ul style="margin:8px 0 2px 0; padding-left:20px; color:#566573;">
+            ${item.missingItems.map(mi => `<li>${escHtml(mi.name)} (${mi.qty} ${escHtml(mi.unit)} × ${Number(mi.price).toLocaleString()} บ.)</li>`).join('')}
+          </ul>
+        </details>`;
+    }
+
+    // ปุ่ม Action ท้ายการ์ด
+    let footerBtns = '';
+    const printBtn = (typeof printDisbursementDocument === 'function')
+      ? `<button onclick="printDisbursementDocument('${escHtml(item.reqId)}')" style="background:#34495e; color:#fff; border:none; padding:7px 13px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.83rem;"><i class="fas fa-print"></i> พิมพ์ ผง.2</button>`
+      : '';
+
+    if (isDone) {
+      footerBtns = `
+        ${printBtn}
+        <button onclick="handleSupplyJobAction('${escHtml(item.reqId)}', 'reopen')" style="background:#fff; color:#7f8c8d; border:1px solid #bdc3c7; padding:7px 13px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.83rem;">
+          <i class="fas fa-undo"></i> ดึงกลับมาทำใหม่
+        </button>`;
+    } else {
+      footerBtns = `
+        ${printBtn}
+        <button onclick="handleSupplyJobAction('${escHtml(item.reqId)}', 'complete')" style="background:#27ae60; color:#fff; border:none; padding:7px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.83rem; font-weight:600;">
+          <i class="fas fa-check-double"></i> ปิดจ๊อบเอกสาร
+        </button>`;
+    }
+
+    return `
+      <div style="${borderStyle} border-radius:10px; padding:16px 18px; margin-bottom:14px; box-shadow:0 2px 6px rgba(0,0,0,0.04);">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+              <span style="background:#4a235a; color:#fff; padding:2px 9px; border-radius:6px; font-size:0.8rem; font-weight:600;">${escHtml(item.reqId)}</span>
+              ${statusTag}
+              ${itemProgressBadge}
+            </div>
+            <div style="font-size:1.05rem; font-weight:600; color:#2c3e50;">[${escHtml(item.projectId)}] ${escHtml(item.projectName)}</div>
+            <div style="font-size:0.84rem; color:#7f8c8d; margin-top:2px;">
+              <i class="fas fa-user"></i> ผู้เบิก: ${escHtml(item.requesterName)} &bull; วันที่ขอ: ${escHtml(item.timestamp)}
+              ${item.objective ? `&bull; วัตถุประสงค์: ${escHtml(item.objective)}` : ''}
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:0.78rem; color:#7f8c8d;">ยอดขอเบิก / ยอดบิลรวม</div>
+            <div style="font-size:1rem; font-weight:bold; color:#2c3e50;">
+              ${Number(item.grandTotal).toLocaleString()} / <span style="color:#8e44ad;">${Number(item.totalBilledAmount).toLocaleString()} บ.</span>
+            </div>
+          </div>
+        </div>
+
+        ${billsHtml}
+        ${missingHtml}
+
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px; padding-top:10px; border-top:1px dashed #e5e8e8; flex-wrap:wrap;">
+          ${footerBtns}
+        </div>
+      </div>`;
+  }
+
+  window.renderSupplyDocsView = function() {
+    const data = window.supplyDocsDataCache || { actionNeeded: [], waitingMoreBills: [], completed: [] };
+    const kw = (document.getElementById('supply-search-input')?.value || '').trim().toLowerCase();
+
+    const actionList = filterList(data.actionNeeded || [], kw);
+    const waitingList = filterList(data.waitingMoreBills || [], kw);
+    const compList = filterList(data.completed || [], kw);
+
+    const elA = document.getElementById('sup-stat-action');
+    const elW = document.getElementById('sup-stat-waiting');
+    const elD = document.getElementById('sup-stat-done');
+    if (elA) elA.textContent = (data.actionNeeded || []).length;
+    if (elW) elW.textContent = (data.waitingMoreBills || []).length;
+    if (elD) elD.textContent = (data.completed || []).length;
+
+    const container = document.getElementById('supply-docs-container');
+    if (!container) return;
+
+    if (window.supplyDocsCurrentTab === 'completed') {
+      if (compList.length === 0) {
+        container.innerHTML = `<div style="text-align:center; padding:40px; background:#fff; border-radius:10px; color:#95a5a6;">ยังไม่มีรายการที่ปิดจ๊อบแล้ว</div>`;
+      } else {
+        container.innerHTML = compList.map(it => buildCardHtml(it, 'completed')).join('');
+      }
+      return;
+    }
+
+    // แท็บตะกร้างานปัจจุบัน: แยกโซนบน (งานค้างจริง) และโซนล่าง (พักรอบิลเพิ่ม)
+    let html = '';
+
+    // โซนบน
+    html += `
+      <div style="margin-bottom:24px;">
+        <h3 style="margin:0 0 12px 0; color:#d35400; font-size:1.05rem; display:flex; align-items:center; gap:8px;">
+          <i class="fas fa-fire"></i> งานค้างต้องจัดทำเอกสาร (${actionList.length} คำขอ)
+        </h3>`;
+    if (actionList.length === 0) {
+      html += `
+        <div style="text-align:center; padding:32px 20px; background:#eafaf1; border:1px dashed #a9dfbf; border-radius:10px; color:#1e8449;">
+          <i class="fas fa-check-circle fa-2x" style="margin-bottom:8px;"></i>
+          <div style="font-weight:600; font-size:1rem;">ไม่มีบิลใหม่ค้างจัดทำเอกสารแล้ว!</div>
+          <div style="font-size:0.84rem; color:#566573; margin-top:2px;">หากมีครูแนบบิลใหม่เข้ามา ระบบจะเด้งขึ้นมาที่โซนนี้โดยอัตโนมัติครับ</div>
+        </div>`;
+    } else {
+      html += actionList.map(it => buildCardHtml(it, 'action')).join('');
+    }
+    html += `</div>`;
+
+    // โซนล่าง (พักรอบิลเพิ่ม / รอครูแนบบิล)
+    html += `
+      <details ${waitingList.length > 0 && actionList.length === 0 ? 'open' : ''} style="background:#f2f4f4; border:1px solid #d5dbdb; border-radius:12px; padding:14px 16px;">
+        <summary style="cursor:pointer; font-weight:600; color:#566573; font-size:0.98rem; list-style:none; display:flex; justify-content:space-between; align-items:center;">
+          <span><i class="fas fa-hourglass-half" style="color:#7f8c8d;"></i> โซนพักรอบิลเพิ่มเติม / รอครูแนบบิล (${waitingList.length} คำขอ)</span>
+          <span style="font-size:0.8rem; color:#7f8c8d; font-weight:400;">คลิกเพื่อเปิด/พับรายการ</span>
+        </summary>
+        <div style="margin-top:14px;">
+          ${waitingList.length === 0
+            ? `<div style="text-align:center; padding:18px; color:#95a5a6; font-size:0.88rem;">ไม่มีรายการในโซนนี้</div>`
+            : waitingList.map(it => buildCardHtml(it, 'waiting')).join('')}
+        </div>
+      </details>`;
+
+    container.innerHTML = html;
+  };
+
+  window.handleToggleSupplyBill = function(reqId, billId, isChecked) {
+    Swal.fire({ title: 'กำลังบันทึก...', allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { container: 'kanit-font' } });
+
+    google.script.run
+      .withSuccessHandler(res => {
+        Swal.close();
+        if (isChecked && res.allBillsChecked && res.allItemsMatched) {
+          // กรณีติ๊กบิลครบทุกใบ + ผูกครบทุกรายการแล้ว -> ถามว่าจะปิดจ๊อบเลยไหม
+          Swal.fire({
+            icon: 'question',
+            title: 'ครบทุกบิลและทุกรายการแล้ว!',
+            html: `คำขอ <b>${escHtml(reqId)}</b> จัดทำเอกสารบิลครบทุกใบและผูกครบทุกรายการแล้ว<br>ต้องการ <b>ปิดจ๊อบเอกสาร</b> เลยหรือไม่?`,
+            showCancelButton: true,
+            confirmButtonText: '✅ ปิดจ๊อบเลย',
+            cancelButtonText: '⏳ ยังไม่ปิด (พักรอบิลเพิ่ม)',
+            confirmButtonColor: '#27ae60',
+            cancelButtonColor: '#7f8c8d',
+            customClass: { container: 'kanit-font' }
+          }).then(ans => {
+            if (ans.isConfirmed) {
+              window.handleSupplyJobAction(reqId, 'complete', true);
+            } else {
+              window.loadSupplyDocsInbox();
+            }
+          });
+        } else if (isChecked && res.allBillsChecked && res.missingItemsCount > 0) {
+          // ติ๊กบิลครบแล้วแต่ยังขาดบิลบางรายการ -> ย้ายลงโซนล่างอัตโนมัติพร้อมแจ้งเตือนสั้นๆ
+          Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'success',
+            title: `ย้าย ${reqId} ลงโซนรอบิลเพิ่มแล้ว (ยังขาด ${res.missingItemsCount} รายการ)`,
+            showConfirmButton: false,
+            timer: 3200,
+            customClass: { container: 'kanit-font' }
+          });
+          window.loadSupplyDocsInbox();
+        } else {
+          window.loadSupplyDocsInbox();
+        }
+      })
+      .withFailureHandler(err => {
+        Swal.fire({ icon: 'error', title: 'ผิดพลาด', text: err.message, customClass: { container: 'kanit-font' } });
+        window.loadSupplyDocsInbox();
+      })
+      .toggleSupplyBillCheck(reqId, billId, isChecked);
+  };
+
+  window.handleSupplyJobAction = function(reqId, action, skipConfirm) {
+    const runAction = () => {
+      Swal.fire({ title: 'กำลังบันทึก...', allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { container: 'kanit-font' } });
+      google.script.run
+        .withSuccessHandler(res => {
+          Swal.fire({ icon: 'success', title: 'สำเร็จ', text: res.message, timer: 1600, showConfirmButton: false, customClass: { container: 'kanit-font' } });
+          window.loadSupplyDocsInbox();
+        })
+        .withFailureHandler(err => {
+          Swal.fire({ icon: 'error', title: 'ผิดพลาด', text: err.message, customClass: { container: 'kanit-font' } });
+        })
+        .updateSupplyJobStatus(reqId, action);
     };
 
-    const pendingCount = filterTbody('supply-docs-pending-tbody', true);
-    const completedCount = filterTbody('supply-docs-completed-tbody', false);
+    if (skipConfirm) { runAction(); return; }
 
-    // อัปเดตตัวเลขจำนวนที่พบไว้บนปุ่ม Tab ให้เห็นทันที
-    const btnPending = document.getElementById('tab-btn-pending');
-    const btnCompleted = document.getElementById('tab-btn-completed');
-    if (btnPending) {
-      btnPending.innerHTML = `<i class="fas fa-hourglass-half"></i> คิวงาน: รอจัดทำเอกสาร${keyword ? ` (พบ ${pendingCount})` : ''}`;
-    }
-    if (btnCompleted) {
-      btnCompleted.innerHTML = `<i class="fas fa-check-circle"></i> จัดทำเอกสารเรียบร้อยแล้ว${keyword ? ` (พบ ${completedCount})` : ''}`;
-    }
-  }
+    const title = action === 'complete' ? `ปิดจ๊อบเอกสาร ${reqId}?` : `ดึง ${reqId} กลับมาทำใหม่?`;
+    const text = action === 'complete'
+      ? 'รายการนี้จะย้ายไปเก็บที่แท็บ "ประวัติปิดจ๊อบแล้ว" (หากครูไม่ซื้อรายการที่เหลือแล้วสามารถกดปิดจ๊อบตามบิลที่มีได้เลย)'
+      : 'รายการนี้จะถูกดึงกลับไปที่หน้าตะกร้างานปัจจุบัน';
 
-  function clearSupplySearch() {
-    const input = document.getElementById('supply-search-input');
-    if (input) {
-      input.value = '';
-      filterSupplyDocsTable();
-      input.focus();
-    }
+    Swal.fire({
+      icon: 'question',
+      title: title,
+      text: text,
+      showCancelButton: true,
+      confirmButtonText: action === 'complete' ? 'ยืนยันปิดจ๊อบ' : 'ยืนยันดึงกลับ',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: action === 'complete' ? '#27ae60' : '#8e44ad',
+      customClass: { container: 'kanit-font' }
+    }).then(r => { if (r.isConfirmed) runAction(); });
+  };
+
+  // Auto-load เมื่อกดเปิดหน้า page-supply-docs
+  const pageNode = document.getElementById('page-supply-docs');
+  if (pageNode) {
+    const obs = new MutationObserver(() => {
+      if (pageNode.style.display !== 'none') {
+        window.loadSupplyDocsInbox();
+      }
+    });
+    obs.observe(pageNode, { attributes: true, attributeFilter: ['style'] });
+    if (pageNode.style.display !== 'none') window.loadSupplyDocsInbox();
   }
+})();
 </script>
