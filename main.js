@@ -483,6 +483,7 @@ function loadMyProjects() {
       })
       .getMyProjectsData(selectedYear);
 }
+
 let globalAmendmentDocsData = [];
 let globalAmendmentSignatures = {};
 
@@ -504,6 +505,45 @@ function loadAmendmentDocs() {
         tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px; color:#95a5a6;">ไม่พบประวัติการยื่นคำร้องในปีงบประมาณนี้</td></tr>';
         return;
       }
+
+      let html = '';
+      data.forEach(item => {
+        let statusBadge = '';
+        if (item.reqStatus.includes('อนุมัติ')) statusBadge = `<span style="background:#27ae60; color:white; padding:4px 8px; border-radius:4px; font-size:0.8rem;"><i class="fas fa-check"></i> ${item.reqStatus}</span>`;
+        else if (item.reqStatus.includes('รอ')) statusBadge = `<span style="background:#f39c12; color:white; padding:4px 8px; border-radius:4px; font-size:0.8rem;"><i class="fas fa-clock"></i> ${item.reqStatus}</span>`;
+        else if (item.reqStatus.includes('แบบร่าง')) statusBadge = `<span style="background:#95a5a6; color:white; padding:4px 8px; border-radius:4px; font-size:0.8rem;"><i class="fas fa-edit"></i> ${item.reqStatus}</span>`;
+        else statusBadge = `<span style="background:#e74c3c; color:white; padding:4px 8px; border-radius:4px; font-size:0.8rem;"><i class="fas fa-times"></i> ${item.reqStatus}</span>`;
+
+        let actionBtn = '';
+        let isApproved = item.reqStatus.includes('อนุมัติ') && !item.reqStatus.includes('ไม่อนุมัติ') && !item.reqStatus.includes('รอ');
+        const isA3 = window.userRole && (window.userRole.includes('a3') || window.userRole.includes('approver3') || window.userRole.includes('ผอ'));
+
+        if (isApproved) {
+          actionBtn = `<button onclick="printAmendmentDoc('${item.id}')" style="background:#3498db; color:white; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold; box-shadow: 0 2px 4px rgba(41,128,185,0.2);"><i class="fas fa-print"></i> พิมพ์ ผง.3</button>`;
+        } else if (item.reqStatus.includes('รอ') && isA3) {
+          actionBtn = `<button onclick="openAmendReviewModal('${item.id}')" style="background:#8e44ad; color:white; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold;"><i class="fas fa-search"></i> ตรวจสอบ</button>`;
+        } else {
+          actionBtn = `<span style="color:#95a5a6; font-size:0.85rem;">รอผู้อำนวยการพิจารณา</span>`;
+        }
+
+        html += `
+          <tr style="border-bottom: 1px solid #ecf0f1;">
+            <td style="padding: 12px; font-weight: bold; color: #8e44ad;">${item.id}</td>
+            <td style="padding: 12px; font-weight: 500; color: #2c3e50;">${item.name}</td>
+            <td style="padding: 12px; color: #555;">${item.owner}</td>
+            <td style="padding: 12px; color: #e67e22; font-size: 0.9rem;">${item.reqReason}</td>
+            <td style="padding: 12px; text-align: center;">${statusBadge}</td>
+            <td style="padding: 12px; text-align: center;">${actionBtn}</td>
+          </tr>
+        `;
+      });
+      tbody.innerHTML = html;
+    })
+    .withFailureHandler(function(err) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: red; padding: 20px;">เกิดข้อผิดพลาด: ${err.message}</td></tr>`;
+    })
+    .getAmendmentHistoryList(year);
+}
 
 // ==========================================
 // 🌟 2. เปิดหน้าต่างตรวจสอบคำร้อง (สำหรับ 4 ด่าน)
