@@ -443,29 +443,40 @@
            if (p.execStatus && p.execStatus.includes('เสร็จสิ้น')) execColor = '#27ae60';
            else if (p.execStatus && p.execStatus.includes('ไม่ได้')) execColor = '#e74c3c';
            
-           let isApproved = (p.status && p.status.includes('อนุมัติ') && !p.status.includes('รอ') && !p.status.includes('ไม่'));
-           
-           // 🌟 เช็คว่าเป็นโครงการส่วนกลางที่ไปขอเบิกมาหรือไม่ 🌟
-           let isCentral = p.isCentral === true; // ตัวแปรอ้างอิงจาก Backend
-           
+           let isPendingAmend = p.isPendingAmend === true || (p.status && p.status.includes('ขอแก้ไข'));
+           let isApproved = !isPendingAmend && (p.status && p.status.includes('อนุมัติ') && !p.status.includes('รอ') && !p.status.includes('ไม่'));
+           let isCentral = p.isCentral === true;
+
            let disbBtnHtml = '';
            let docBtnHtml = '';
            let headerDecor = '';
 
-           if (isCentral) {
-               // 📌 ถ้าเป็นโครงการกลาง (ให้แสดงป้ายสีส้ม และไม่ต้องมีปุ่มเบิกเงิน)
+           if (isPendingAmend) {
+               headerDecor = `
+                 <div style="background:#eaeded; color:#566573; border:1px solid #bdc3c7; font-size:0.78rem; padding:7px 10px; border-radius:8px; margin-bottom:8px; line-height:1.4;">
+                   <i class="fas fa-hourglass-half"></i> <b>อยู่ระหว่างการอนุมัติเปลี่ยนแปลงรายละเอียด (ผง.3)</b><br>ยังไม่สามารถเบิกจ่ายได้ชั่วคราว
+                 </div>`;
+           } else if (isCentral) {
                headerDecor = '<div style="background:#e67e22; color:white; font-size:0.7rem; padding:2px 8px; border-radius:10px; margin-bottom:5px; display:inline-block;"><i class="fas fa-star"></i> โครงการส่วนกลาง (เบิกแทน)</div>';
-           } else {
-               // 📌 ถ้าเป็นโครงการของตัวเอง (ให้โชว์ปุ่มตามปกติ)
-               disbBtnHtml = isApproved 
-                ? `<button onclick="openMobileDisbForm('${p.id}', '${p.name.replace(/'/g, "\\'")}')" class="btn-action" style="flex:1; background:#e67e22; color:white; border:none; font-size:0.85rem; margin-top:0; padding:8px;"><i class="fas fa-money-bill-wave"></i> เบิกเงิน</button>`
-                : `<button disabled class="btn-action" style="flex:1; background:#ecf0f1; color:#95a5a6; border:none; font-size:0.85rem; margin-top:0; padding:8px;"><i class="fas fa-lock"></i> รออนุมัติ</button>`;
-               
+           }
+
+           if (!isCentral) {
+               if (isPendingAmend) {
+                   disbBtnHtml = `<button disabled class="btn-action" style="flex:1; background:#d5dbdb; color:#566573; border:none; font-size:0.82rem; margin-top:0; padding:8px; cursor:not-allowed;"><i class="fas fa-lock"></i> รออนุมัติเปลี่ยนแปลง</button>`;
+               } else {
+                   disbBtnHtml = isApproved
+                     ? `<button onclick="openMobileDisbForm('${p.id}', '${p.name.replace(/'/g, "\\'")}')" class="btn-action" style="flex:1; background:#e67e22; color:white; border:none; font-size:0.85rem; margin-top:0; padding:8px;"><i class="fas fa-money-bill-wave"></i> เบิกเงิน</button>`
+                     : `<button disabled class="btn-action" style="flex:1; background:#ecf0f1; color:#95a5a6; border:none; font-size:0.85rem; margin-top:0; padding:8px;"><i class="fas fa-lock"></i> รออนุมัติ</button>`;
+               }
                docBtnHtml = `<button onclick="window.open('${p.url}', '_blank')" class="btn-action" style="flex:1; background:#f4f6f8; color:#2980b9; border: 1px solid #d9e2ec; font-size:0.85rem; margin-top:0; padding:8px;"><i class="fas fa-file-word"></i> เปิด ผง.1</button>`;
            }
 
+           let cardStyle = isPendingAmend
+             ? 'background: #f2f4f4; border: 2px dashed #95a5a6; opacity: 0.92;'
+             : (isCentral ? 'border: 2px solid #e67e22; box-shadow: 0 4px 10px rgba(230,126,34,0.15);' : '');
+
            pHtml += `
-             <div class="card project" style="${isCentral ? 'border: 2px solid #e67e22; box-shadow: 0 4px 10px rgba(230,126,34,0.15);' : ''}">
+             <div class="card project" style="${cardStyle}">
                ${headerDecor}
                <div style="display:flex; justify-content:space-between; margin-bottom: 8px;">
                  <span style="font-size: 0.75rem; color: #7f8c8d; font-weight:bold;">${p.id}</span>
