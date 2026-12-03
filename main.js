@@ -9077,7 +9077,7 @@ function deleteProject(projectId, projectName) {
   function logout() {
   Swal.fire({
     title: 'ออกจากระบบ?',
-    text: "คุณต้องการออกจากระบบเพื่อสลับบัญชีใช่หรือไม่?",
+    text: "คุณต้องการออกจากระบบใช่หรือไม่?",
     icon: 'question',
     showCancelButton: true,
     confirmButtonColor: '#e74c3c',
