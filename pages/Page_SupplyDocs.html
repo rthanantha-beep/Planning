@@ -315,6 +315,22 @@
     window.renderSupplyDocsView();
   };
 
+  window.applyPreloadedSupplyDocs = function(data, yrKey) {
+    if (!data) return;
+    if (!window._SupplyDocsCache) window._SupplyDocsCache = {};
+    const yearEl = document.getElementById('supply-year-filter');
+    const key = yrKey || (yearEl && yearEl.value) || '70';
+    if (yearEl && yearEl.querySelector(`option[value="${key}"]`)) {
+      yearEl.value = key;
+    }
+    window._SupplyDocsCache[key] = data;
+    window.supplyDocsDataCache = data;
+    try { sessionStorage.setItem('SOPON_SUPPLY_INBOX_' + key, JSON.stringify(data)); } catch (e) {}
+    syncGlobalSupplyData(data);
+    window.renderSupplyDocsView();
+    updateSupplySidebarBadge();
+  };
+
   window.loadSupplyDocsInbox = function(forceRefresh) {
     if (isSupplyFetching && !forceRefresh) return;
     if (!window._SupplyDocsCache) window._SupplyDocsCache = {};
@@ -324,13 +340,32 @@
     const targetYear = (yearEl && yearEl.value) ? yearEl.value : '70';
     const refreshIcon = document.getElementById('ico-supply-refresh');
 
-    const cached = window._SupplyDocsCache[targetYear];
-    if (cached) {
+    // 1. เช็กแคชในหน่วยความจำ (จาก getInitialAppBundle ตอนล็อกอิน) -> แสดงทันที 0ms ไม่ต้องยิง Server
+    let cached = window._SupplyDocsCache[targetYear];
+    if (cached && !forceRefresh) {
       window.supplyDocsDataCache = cached;
       syncGlobalSupplyData(cached);
       window.renderSupplyDocsView();
       updateSupplySidebarBadge();
-    } else if (container) {
+      return;
+    }
+
+    // 2. เช็กแคชสำรองใน sessionStorage -> วาดการ์ดขึ้นจอทันที 0ms ก่อน แล้วค่อยอัปเดตเงียบๆ เบื้องหลัง
+    if (!cached) {
+      try {
+        const savedJson = sessionStorage.getItem('SOPON_SUPPLY_INBOX_' + targetYear);
+        if (savedJson) {
+          cached = JSON.parse(savedJson);
+          window._SupplyDocsCache[targetYear] = cached;
+          window.supplyDocsDataCache = cached;
+          syncGlobalSupplyData(cached);
+          window.renderSupplyDocsView();
+          updateSupplySidebarBadge();
+        }
+      } catch (e) {}
+    }
+
+    if (!cached && container) {
       container.innerHTML = `<div style="text-align:center; padding:45px; color:#566573;"><i class="fas fa-spinner fa-spin fa-2x"></i><p style="margin-top:10px;">กำลังโหลดตะกร้างานพัสดุ...</p></div>`;
     }
 
@@ -344,6 +379,7 @@
         const safeRes = res || { actionNeeded: [], waitingMoreBills: [], completed: [] };
         window._SupplyDocsCache[targetYear] = safeRes;
         window.supplyDocsDataCache = safeRes;
+        try { sessionStorage.setItem('SOPON_SUPPLY_INBOX_' + targetYear, JSON.stringify(safeRes)); } catch (e) {}
         syncGlobalSupplyData(safeRes);
         window.renderSupplyDocsView();
         updateSupplySidebarBadge();
