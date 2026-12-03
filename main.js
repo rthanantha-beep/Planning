@@ -4504,6 +4504,8 @@ function submitDisbReview(action) {
             window.AppCache.disbApproveInbox = null;
             window.AppCache.supplyDocs = null;
           }
+          window._SupplyDocsCache = {};
+          try { sessionStorage.removeItem('SOPON_SUPPLY_INBOX_70'); sessionStorage.removeItem('SOPON_SUPPLY_INBOX_69'); } catch (e) {}
           Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, confirmButtonColor: '#27ae60', customClass: { container: 'kanit-font' } }).then(() => { loadDisbApproveInbox(true); });
         })
         .withFailureHandler(function(err) {
@@ -4515,31 +4517,12 @@ function submitDisbReview(action) {
 }
 
 // ==========================================
-// 🌟 2. อัปเดตฟังก์ชันโหลดตะกร้าพัสดุ (ใส่ปุ่มใหม่)
+// 🌟 2. เชื่อมโหลดตะกร้าพัสดุเข้ากับระบบแคชใหม่ (0 วินาที)
 // ==========================================
 function loadSupplyDocsDashboard(forceRefresh = false) {
-  const tbodyPending = document.getElementById('supply-docs-pending-tbody');
-  const tbodyCompleted = document.getElementById('supply-docs-completed-tbody');
-  if (!tbodyPending || !tbodyCompleted) return;
-
-  // ⚡ ถ้าโหลดล่วงหน้าไว้แล้ว และไม่ได้กดรีเฟรชใหม่ -> แสดงผลทันทีไม่ต้องรอโหลดซ้ำ
-  if (!forceRefresh && window.AppCache && Array.isArray(window.AppCache.supplyDocs)) {
-    renderSupplyDocsDashboard(window.AppCache.supplyDocs);
-    return;
+  if (typeof window.loadSupplyDocsInbox === 'function') {
+    window.loadSupplyDocsInbox(!!forceRefresh);
   }
-
-  tbodyPending.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 40px; color:#8e44ad;"><i class="fas fa-spinner fa-spin fa-2x"></i><br>กำลังดึงคิวงาน...</td></tr>';
-  tbodyCompleted.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 40px; color:#27ae60;"><i class="fas fa-spinner fa-spin fa-2x"></i><br>กำลังดึงคิวงาน...</td></tr>';
-
-  google.script.run
-    .withSuccessHandler(function(res) {
-      const dataList = (res && res.data) ? res.data : [];
-      window.AppCache = window.AppCache || {};
-      window.AppCache.supplyDocs = dataList;
-      renderSupplyDocsDashboard(dataList);
-    })
-    .withFailureHandler(function(err) { alert("โหลดพัสดุผิดพลาด: " + err.message); })
-    .getSupplyDocsList();
 }
 function renderSupplyDocsDashboard(dataList) {
   const tbodyPending = document.getElementById('supply-docs-pending-tbody');
@@ -8292,10 +8275,21 @@ window.onload = async function() {
     window.AppCache = window.AppCache || {};
     window._lastBadgeFetchTime = Date.now();
 
-    if (preloadedSupplyRes && Array.isArray(preloadedSupplyRes.data)) {
-       window.AppCache.supplyDocs = preloadedSupplyRes.data;
-       if (typeof renderSupplyDocsDashboard === 'function') {
-         renderSupplyDocsDashboard(preloadedSupplyRes.data);
+    if (preloadedSupplyRes) {
+       if (Array.isArray(preloadedSupplyRes.actionNeeded)) {
+         window._SupplyDocsCache = window._SupplyDocsCache || {};
+         const yrKey = defaultReconYear || (document.getElementById('supply-year-filter')?.value) || '70';
+         window._SupplyDocsCache[yrKey] = preloadedSupplyRes;
+         window.supplyDocsDataCache = preloadedSupplyRes;
+         try { sessionStorage.setItem('SOPON_SUPPLY_INBOX_' + yrKey, JSON.stringify(preloadedSupplyRes)); } catch (e) {}
+         if (typeof window.applyPreloadedSupplyDocs === 'function') {
+           window.applyPreloadedSupplyDocs(preloadedSupplyRes, yrKey);
+         }
+       } else if (Array.isArray(preloadedSupplyRes.data)) {
+         window.AppCache.supplyDocs = preloadedSupplyRes.data;
+         if (typeof renderSupplyDocsDashboard === 'function') {
+           renderSupplyDocsDashboard(preloadedSupplyRes.data);
+         }
        }
     }
 
