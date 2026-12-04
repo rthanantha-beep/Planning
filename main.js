@@ -671,6 +671,7 @@ function printAmendmentDoc(projectId) {
   try { payload = JSON.parse(data.payload || "{}"); } catch (e) { payload = {}; }
 
   const sigs = globalAmendmentSignatures || {};
+  const ownerSig = data.ownerSig || '';
   const adminSig = sigs.adminSig || '';
   const adminName = sigs.adminName || 'นายรัตนปกรณ์ ธนันทา';
   const a3Sig = sigs.a3Sig || '';
@@ -735,8 +736,10 @@ function printAmendmentDoc(projectId) {
         table.data-tbl th, table.data-tbl td { border: 1px solid #000; padding: 6px; vertical-align: top; }
         table.sig-grid { width: 100%; border-collapse: collapse; margin-top: 18px; page-break-inside: avoid; }
         table.sig-grid td { width: 50%; border: 1px solid #000; padding: 12px 14px; vertical-align: top; }
+        .owner-sig-box { display: flex; justify-content: flex-end; margin-bottom: 18px; padding-right: 10px; }
+        .owner-sig-inner { text-align: center; min-width: 250px; }
         .sig-wrap { text-align: center; margin-top: 12px; }
-        .sig-img { max-height: 52px; max-width: 180px; display: block; margin: 0 auto 4px auto; }
+        .sig-img { max-height: 52px; max-width: 180px; display: block; margin: 0 auto 2px auto; }
         .sig-spacer { height: 52px; }
       </style>
     </head>
@@ -759,11 +762,17 @@ function printAmendmentDoc(projectId) {
       <div class="indent" style="text-align:justify; margin-bottom:14px;">
         ในการนี้ เพื่อให้การดำเนินการโครงการ/กิจกรรมเป็นไปด้วยความเรียบร้อยตามวัตถุประสงค์ของสถานศึกษา ข้าพเจ้าจึงขออนุมัติเปลี่ยนแปลงรายละเอียดโครงการ/กิจกรรมข้างต้น ตามตารางรายละเอียดที่แนบมาพร้อมนี้
       </div>
-      <div style="margin-bottom:24px;">จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ</div>
+      <div style="margin-bottom:14px;">จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ</div>
 
-      <div style="text-align:right; margin-bottom:20px; padding-right:10px;">
-        (ลงชื่อ) ............................................................ ผู้รับผิดชอบโครงการ<br>
-        ( ${data.owner} )
+      <!-- ลายเซ็นเจ้าของเรื่อง (ผู้รับผิดชอบโครงการ) -->
+      <div class="owner-sig-box">
+        <div class="owner-sig-inner">
+          ${ownerSig
+            ? `<img src="${ownerSig}" class="sig-img">`
+            : `<div style="margin-top:24px;">(ลงชื่อ) ............................................................</div>`}
+          <div>( ${data.owner} )</div>
+          <div>ผู้รับผิดชอบโครงการ</div>
+        </div>
       </div>
 
       <!-- กล่องความเห็น 2 ฝั่ง: งานแผนงาน และ ผู้อำนวยการโรงเรียน -->
