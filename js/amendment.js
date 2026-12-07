@@ -289,7 +289,7 @@ function submitAmendReview(action) {
 }
 
 // ==========================================
-// 🌟 3. สร้างเอกสาร ผง.3 (Print PDF) และแนบลายเซ็นอัตโนมัติ (รองรับทั้ง 4 ด่าน และรายการเดิม 2 ด่าน)
+// 🌟 3. สร้างเอกสาร ผง.3 (Print PDF) แนบลายเซ็นครบทั้ง 4 ด่าน + ผู้รับผิดชอบโครงการเสมอ
 // ==========================================
 function printAmendmentDoc(projectId) {
   const data = globalAmendmentDocsData.find(d => d.id === projectId);
@@ -329,9 +329,6 @@ function printAmendmentDoc(projectId) {
   const a3Comment = cleanCommentText(data.a3Com);
   const addAmt = Number(payload.addAmount) || 0;
 
-  // ถ้ามีการผ่านด่านการเงินหรือรองฯ ให้แสดงครบทั้ง 4 ด่าน (2x2); ถ้ารายการเก่า 2 ด่านให้แสดง 2 ฝั่งคลีนๆ
-  const isFourStageDoc = Boolean(data.finCom || data.a2Com);
-
   let tableHtml = '';
   if (Array.isArray(payload.items) && payload.items.length > 0) {
     payload.items.forEach((it, idx) => {
@@ -355,8 +352,8 @@ function printAmendmentDoc(projectId) {
     tableHtml = '<tr><td colspan="10" class="center">ไม่มีรายการเปรียบเทียบ</td></tr>';
   }
 
-  const approvalGridHtml = isFourStageDoc ? `
-      <!-- กล่องความเห็นครบ 4 ด่าน (2x2) -->
+  const approvalGridHtml = `
+      <!-- กล่องความเห็นและลายเซ็นครบทั้ง 4 ด่าน (2x2) -->
       <table class="sig-grid">
         <tr>
           <td>
@@ -375,8 +372,8 @@ function printAmendmentDoc(projectId) {
           <td>
             <div class="bold" style="margin-bottom:4px;">2. ความเห็นหัวหน้ากลุ่มบริหารงานงบประมาณ</div>
             <div>[ / ] เห็นควรให้ดำเนินการ</div>
-            ${finComment ? `<div style="margin-top:6px;"><b>ความเห็นเพิ่มเติม:</b> ${finComment}</div>` : '<div style="height:20px;"></div>'}
-            <div class="sig-wrap" style="margin-top:18px;">
+            ${finComment ? `<div style="margin-top:6px;"><b>ความเห็นเพิ่มเติม:</b> ${finComment}</div>` : '<div style="height:26px;"></div>'}
+            <div class="sig-wrap" style="margin-top:22px;">
               ${finSig ? `<img src="${finSig}" class="sig-img-sm">` : `<div class="sig-spacer-sm"></div>`}
               <div>( ${finName} )</div>
               <div>หัวหน้ากลุ่มบริหารงานงบประมาณ</div>
@@ -405,35 +402,6 @@ function printAmendmentDoc(projectId) {
             </div>
           </td>
         </tr>
-      </table>` : `
-      <!-- กล่องความเห็น 2 ฝั่ง: งานแผนงาน และ ผู้อำนวยการโรงเรียน -->
-      <table class="sig-grid">
-        <tr>
-          <td>
-            <div class="bold" style="margin-bottom:6px;">ความเห็นหัวหน้างานแผนงาน</div>
-            <div>[ / ] เห็นควรอนุมัติ</div>
-            <div style="padding-left:18px;">[ ${payload.isAddBudget === 'no_change' ? '/' : '&nbsp;'} ] โดยใช้งบประมาณเดิม</div>
-            <div style="padding-left:18px;">[ ${payload.isAddBudget === 'increase' ? '/' : '&nbsp;'} ] ขอสมทบงบประมาณเพิ่มเติม${addAmt > 0 ? ' ' + addAmt.toLocaleString() + ' บาท' : ''}</div>
-            <div style="margin-top:6px;"><b>แหล่งงบประมาณ:</b> ${data.addSource || data.source || '-'}</div>
-            ${adminComment ? `<div style="margin-top:4px;"><b>หมายเหตุ:</b> ${adminComment}</div>` : ''}
-            <div class="sig-wrap">
-              ${adminSig ? `<img src="${adminSig}" class="sig-img">` : `<div class="sig-spacer"></div>`}
-              <div>( ${adminName} )</div>
-              <div>หัวหน้างานแผนงาน</div>
-            </div>
-          </td>
-          <td>
-            <div class="bold" style="margin-bottom:6px;">คำสั่งผู้อำนวยการโรงเรียน</div>
-            <div>[ / ] อนุมัติ</div>
-            <div>[ &nbsp; ] ไม่อนุมัติ</div>
-            ${a3Comment ? `<div style="margin-top:8px;"><b>ความเห็นเพิ่มเติม:</b> ${a3Comment}</div>` : '<div style="height:26px;"></div>'}
-            <div class="sig-wrap" style="margin-top:26px;">
-              ${a3Sig ? `<img src="${a3Sig}" class="sig-img">` : `<div class="sig-spacer"></div>`}
-              <div>( ${a3Name} )</div>
-              <div>ผู้อำนวยการโรงเรียนโสภณศิริราษฎร์</div>
-            </div>
-          </td>
-        </tr>
       </table>`;
 
   const docHtml = `
@@ -445,7 +413,7 @@ function printAmendmentDoc(projectId) {
       <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
       <style>
         @page { size: A4; margin: 15mm 18mm; }
-        body { font-family: 'Sarabun', sans-serif; font-size: ${isFourStageDoc ? '13pt' : '14pt'}; line-height: 1.4; color: #000; margin: 0; padding: 6px 16px; }
+        body { font-family: 'Sarabun', sans-serif; font-size: 13pt; line-height: 1.4; color: #000; margin: 0; padding: 6px 16px; }
         .center { text-align: center; }
         .right { text-align: right; }
         .bold { font-weight: 700; }
@@ -457,10 +425,8 @@ function printAmendmentDoc(projectId) {
         .owner-sig-box { display: flex; justify-content: flex-end; margin-bottom: 10px; padding-right: 10px; }
         .owner-sig-inner { text-align: center; min-width: 240px; }
         .sig-wrap { text-align: center; margin-top: 10px; }
-        .sig-img { max-height: 50px; max-width: 180px; display: block; margin: 0 auto 2px auto; }
-        .sig-spacer { height: 50px; }
-        .sig-img-sm { max-height: 42px; max-width: 160px; display: block; margin: 0 auto 2px auto; }
-        .sig-spacer-sm { height: 42px; }
+        .sig-img-sm { max-height: 44px; max-width: 165px; display: block; margin: 0 auto 2px auto; }
+        .sig-spacer-sm { height: 44px; }
       </style>
     </head>
     <body>
