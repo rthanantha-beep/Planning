@@ -315,13 +315,56 @@ function printAmendmentDoc(projectId) {
   };
 
   const extractDateFromCom = (txt) => {
-    const m = String(txt || '').match(/-\s*(\d{2}\/\d{2}\/\d{4})/);
+    const m = String(txt || '').match(/-\s*(\d{1,2}\/\d{1,2}\/\d{4})/);
     return m ? m[1] : '';
   };
 
-  const displayDate = (data.reqTime && data.reqTime !== '-')
+  const formatThaiBuddhistDate = (rawStr) => {
+    const s = String(rawStr || '').trim();
+    if (!s || s === '-') return '';
+    const thaiMonths = [
+      'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+      'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+    ];
+
+    // กรณีรูปแบบ dd/MM/yyyy (เช่น 07/12/2026 หรือ 07/12/2569)
+    const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (dmy) {
+      const day = parseInt(dmy[1], 10);
+      const monthIdx = parseInt(dmy[2], 10) - 1;
+      let year = parseInt(dmy[3], 10);
+      if (year < 2400) year += 543;
+      if (monthIdx >= 0 && monthIdx < 12) {
+        return `${day} ${thaiMonths[monthIdx]} ${year}`;
+      }
+    }
+
+    // กรณีรูปแบบ yyyy-MM-dd หรือ Date String มาตรฐาน
+    const ymd = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (ymd) {
+      let year = parseInt(ymd[1], 10);
+      const monthIdx = parseInt(ymd[2], 10) - 1;
+      const day = parseInt(ymd[3], 10);
+      if (year < 2400) year += 543;
+      if (monthIdx >= 0 && monthIdx < 12) {
+        return `${day} ${thaiMonths[monthIdx]} ${year}`;
+      }
+    }
+
+    const dt = new Date(s);
+    if (!isNaN(dt.getTime())) {
+      let year = dt.getFullYear();
+      if (year < 2400) year += 543;
+      return `${dt.getDate()} ${thaiMonths[dt.getMonth()]} ${year}`;
+    }
+
+    return s;
+  };
+
+  const rawDisplayDate = (data.reqTime && data.reqTime !== '-')
     ? data.reqTime
-    : (extractDateFromCom(data.a3Com) || extractDateFromCom(data.adminCom) || '.......................................');
+    : (extractDateFromCom(data.a3Com) || extractDateFromCom(data.adminCom) || '');
+  const displayDate = formatThaiBuddhistDate(rawDisplayDate) || '.......................................';
 
   const adminComment = cleanCommentText(data.adminCom);
   const finComment = cleanCommentText(data.finCom);
