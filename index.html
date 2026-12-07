@@ -799,17 +799,39 @@ function logoutAndSwitchAccount() {
     // ถ้ายังไม่เคยโหลด -> โหลด HTML ทุกหน้าย่อยพร้อมกัน
     await Promise.all(PAGE_INCLUDES.map(([id, path]) => loadPageHTML(id, path)));
 
-    // โหลด main.js หลังจาก HTML ทุกหน้าพร้อมในหน้าจอแล้ว
-    const mainScript = document.createElement('script');
-    mainScript.src = './main.js';
-    mainScript.onload = () => {
+    // โหลดโมดูล JS ทั้ง 9 ไฟล์แบบดาวน์โหลดพร้อมกัน แต่รันเรียงลำดับเป๊ะ (async = false)
+    const APP_MODULES = [
+      './js/core.js',
+      './js/projects.js',
+      './js/amendment.js',
+      './js/disbursement.js',
+      './js/supply.js',
+      './js/reconciliation.js',
+      './js/dashboard-calendar.js',
+      './js/strategy-qa.js',
+      './js/profile-admin.js'
+    ];
+
+    const loadModuleScript = (src) => new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = false;
+      s.onload = () => resolve(src);
+      s.onerror = () => reject(new Error(`โหลดไฟล์ ${src} ไม่สำเร็จ`));
+      document.body.appendChild(s);
+    });
+
+    try {
+      await Promise.all(APP_MODULES.map(loadModuleScript));
       window.__APP_ASSETS_LOADED__ = true;
       document.dispatchEvent(new Event('DOMContentLoaded'));
       if (typeof window.onload === 'function') {
         window.onload();
       }
-    };
-    document.body.appendChild(mainScript);
+    } catch (modErr) {
+      console.error("❌ โหลดโมดูล JS ล้มเหลว:", modErr);
+      alert("ไม่สามารถโหลดระบบได้ครบถ้วน: " + modErr.message);
+    }
   }
   // สั่งเริ่มระบบแค่ครั้งเดียว
   if (document.readyState === 'loading') {
@@ -858,7 +880,7 @@ function logoutAndSwitchAccount() {
   
   <div style="padding:10px; border-top:1px solid #ecf0f1; display:flex; gap:10px; background:white;">
     <input type="text" id="phaendee-input" placeholder="พิมพ์ถามน้องแผนดี..." style="flex:1; padding:10px 15px; border:1px solid #bdc3c7; border-radius:20px; font-family:'Kanit'; outline:none; font-size:0.95rem;" onkeypress="if(event.key === 'Enter') sendToPhaenDee()">
-    <button onclick="sendToPhaendee()" style="background:#8e44ad; color:white; border:none; width:45px; height:45px; border-radius:50%; cursor:pointer; font-size:1.1rem; box-shadow:0 2px 5px rgba(142,68,173,0.3);"><i class="fas fa-paper-plane"></i></button>
+    <button onclick="sendToPhaenDee()" style="background:#8e44ad; color:white; border:none; width:45px; height:45px; border-radius:50%; cursor:pointer; font-size:1.1rem; box-shadow:0 2px 5px rgba(142,68,173,0.3);"><i class="fas fa-paper-plane"></i></button>
   </div>
 </div>
 </html>

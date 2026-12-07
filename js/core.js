@@ -1,0 +1,755 @@
+// ==========================================================================
+// 📦 Module: js/core.js
+// 📝 ระบบแกนกลาง (Core Utilities, Shared Globals, API Bridge, Navigation, App Boot & น้องแผนดี)
+// ==========================================================================
+
+  // ==========================================
+  // 🌟 แฮ็กระบบ: แปลง alert() ธรรมดาให้เป็น SweetAlert2 อัตโนมัติ
+  // ==========================================
+  window.oldAlert = window.alert; // เก็บของเดิมไว้เผื่อฉุกเฉิน
+
+  window.alert = function(message) {
+      let iconType = 'info';
+      let titleTxt = 'แจ้งเตือนจากระบบ';
+
+      // เช็คคีย์เวิร์ดเพื่อเปลี่ยนสี Icon อัตโนมัติ
+      if (message.includes('สำเร็จ') || message.includes('เรียบร้อย')) {
+          iconType = 'success';
+          titleTxt = 'สำเร็จ!';
+      } else if (message.includes('ผิดพลาด') || message.includes('ล้มเหลว') || message.includes('Error')) {
+          iconType = 'error';
+          titleTxt = 'เกิดข้อผิดพลาด!';
+      } else if (message.includes('กรุณา') || message.includes('ต้องระบุ')) {
+          iconType = 'warning';
+          titleTxt = 'แจ้งเตือน';
+      }
+
+      Swal.fire({
+          title: titleTxt,
+          text: message,
+          icon: iconType,
+          confirmButtonText: 'ตกลง',
+          confirmButtonColor: '#3498db',
+          customClass: {
+              container: 'kanit-font' // ถ้าใช้ฟอนต์ Kanit
+          }
+      });
+  };
+
+  window.onerror = function(message, source, lineno, colno, error) {
+    console.error("🔴 GLOBAL ERROR DETECTED:", { message, source, lineno, colno, error });
+    alert("เกิดข้อผิดพลาดบนหน้าเว็บ!\nข้อความ: " + message + "\nบรรทัดที่: " + lineno);
+    return false;
+  };
+
+
+  // 2. ดักจับ Promise หรือ Async/Await ที่พังแบบเงียบๆ
+  window.addEventListener('unhandledrejection', function(event) {
+    console.error("🔴 UNHANDLED PROMISE ERROR:", event.reason);
+    alert("เกิดข้อผิดพลาด Async: " + (event.reason.message || event.reason));
+  });
+
+  // ==========================================
+  // ตัวแปร Global ของระบบ
+  // ==========================================
+  let globalConfigData = { departments: [], sections: [] };
+
+  let globalAllProjectsData = []; 
+
+  let globalReconData = [];
+
+  let isReconSortAsc = true;
+
+  let budgetChartInstance = null;
+
+  let globalActiveProjectsForTransfer = [];
+
+  let globalSupplyDocsData = []; // เก็บข้อมูลไว้ปริ้นท์จะได้ไม่ต้องโหลดใหม่
+
+
+ 
+  function getDefaultYear() {
+    if (window.globalSettings && window.globalSettings.ActiveProjectYear) {
+      let y = String(window.globalSettings.ActiveProjectYear).trim();
+      return y.length === 4 ? y.substring(2) : y; // แปลง 2569 ให้เป็น 69
+    }
+    // ถ้าหาการตั้งค่าไม่เจอจริงๆ ค่อยสำรองด้วยปฏิทินปัจจุบัน
+    const d = new Date();
+    let currentBuddhistYear = d.getFullYear() + 543;
+    if (d.getMonth() >= 9) currentBuddhistYear += 1;
+    return String(currentBuddhistYear).substring(2);
+  }
+
+
+  function initYearDropdowns() {
+    const defaultYearStr = getDefaultYear();
+    const baseYearForList = parseInt("25" + defaultYearStr);
+
+    const dropdowns = [
+      'dashboard-year-filter', 
+      'myprojects-year-filter', 
+      'all-year-filter', 
+      'budget-admin-year',
+      'mydisb-year-filter',
+      'amendment-year-filter',
+      'alldisb-year-filter'
+    ];
+    
+    let optionsHtml = '';
+    // สร้างตัวเลือกปี ถอยหลัง 3 ปี เดินหน้า 1 ปี โดยยึดปีจากระบบเป็นหลัก
+    for(let y = baseYearForList + 1; y >= baseYearForList - 3; y--) {
+      let shortYear = String(y).substring(2);
+      optionsHtml += `<option value="${shortYear}">ปีงบประมาณ 25${shortYear}</option>`;
+    }
+    
+    dropdowns.forEach(id => {
+      let dd = document.getElementById(id);
+      if(dd) { 
+        dd.innerHTML = optionsHtml; 
+        dd.value = defaultYearStr; // 🌟 บังคับให้เลือกปีที่แอดมินตั้งไว้
+      }
+    });
+  }
+
+// 🌟 ฟังก์ชันแปลงตัวเลขเป็นภาษาไทย (Thai Baht Text)
+function ThaiBahtText(amount) {
+  if (isNaN(amount) || amount === 0) return "ศูนย์บาทถ้วน";
+  const t = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"];
+  const u = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน"];
+  let numStr = Number(amount).toFixed(2);
+  let baht = numStr.split('.')[0];
+  let satang = numStr.split('.')[1];
+  
+  function convert(str) {
+    if (str === "00" || str === "0") return "";
+    let res = "";
+    for (let i = 0; i < str.length; i++) {
+      let digit = parseInt(str.charAt(i));
+      let pos = str.length - i - 1;
+      if (digit === 0) continue;
+      if (digit === 1 && pos === 0 && str.length > 1 && parseInt(str.charAt(i-1)) !== 0) {
+        res += "เอ็ด";
+      } else if (digit === 2 && pos === 1) {
+        res += "ยี่สิบ";
+      } else if (digit === 1 && pos === 1) {
+        res += "สิบ";
+      } else {
+        res += t[digit] + u[pos % 6];
+      }
+      if (pos > 0 && pos % 6 === 0) res += "ล้าน";
+    }
+    return res;
+  }
+  
+  let result = convert(baht) + "บาท";
+  if (satang === "00") result += "ถ้วน";
+  else result += convert(satang) + "สตางค์";
+  return result;
+}
+
+
+  function loadConfigData() {
+    google.script.run.withSuccessHandler(function(data) {
+        globalConfigData = data;
+        const deptSelect = document.getElementById('departmentSelect');
+        if (deptSelect) {
+          let html = '<option value="">-- เลือกกลุ่มงาน --</option>';
+          data.departments.forEach(d => { html += `<option value="${d.code}">${d.name}</option>`; });
+          deptSelect.innerHTML = html;
+        }
+      }).getDepartmentAndSectionData();
+  }
+
+
+  function updateSectionDropdown() {
+    const deptSelect = document.getElementById('departmentSelect');
+    const secSelect = document.getElementById('sectionSelect');
+    const selectedDept = deptSelect.value;
+    if (!selectedDept) { secSelect.innerHTML = '<option value="">-- กรุณาเลือกกลุ่มงานก่อน --</option>'; return; }
+    let html = '<option value="">-- เลือกงาน/กลุ่มสาระ --</option>';
+    const filteredSections = globalConfigData.sections.filter(s => s.parentCode === selectedDept);
+    filteredSections.forEach(s => { html += `<option value="${s.code}">${s.name}</option>`; });
+    secSelect.innerHTML = html;
+  }
+
+
+
+// ==========================================
+// 🌟 ฟังก์ชันอัปเดตตัวเลขแจ้งเตือน (Badges)
+// ==========================================
+function updateNavBadges(force = false) {
+  const now = Date.now();
+  if (!force && window._lastBadgeFetchTime && (now - window._lastBadgeFetchTime) < 30000) return;
+  window._lastBadgeFetchTime = now;
+
+  google.script.run
+    .withSuccessHandler(function(counts) {
+      const setBadge = (id, count) => {
+        const badge = document.getElementById(id);
+        if (badge) {
+          badge.innerText = count;
+          badge.style.display = count > 0 ? 'inline-block' : 'none'; 
+        }
+      };
+      
+      setBadge('badge-approve', counts.approve);
+      setBadge('badge-disb', counts.disbApprove);
+      setBadge('badge-supply', counts.supplyDocs);
+      setBadge('badge-owner-disb', counts.ownerApprove); // 🌟 แจ้งเตือนเจ้าของโครงการ
+      
+      let totalReconInbox = (counts.recon || 0) + (counts.planningExpense || 0);
+      setBadge('badge-recon', totalReconInbox);
+    })
+    .getPendingTaskCounts();
+}
+
+// ===============================================
+// 🌟 ฟังก์ชันซ่อน/โชว์ หัวข้อหมวดหมู่เมนู (Categories) 
+// ===============================================
+function updateCategoryVisibility() {
+    
+    // 💡 เช็คจาก style.display ตรงๆ เลย จะได้ไม่โดนหลอกตอนโหลดหน้าเว็บ
+    const hasVisibleMenu = (menuIds) => {
+        return menuIds.some(id => {
+            const el = document.getElementById(id);
+            // ถ้าระบบเจอ element และตัวมันไม่ได้ถูกเซ็ตว่า display: none ถือว่าโชว์อยู่
+            return el && el.style.display !== 'none';
+        });
+    };
+
+    // 1. หมวดอนุมัติ & ติดตาม (id="cat-approval")
+    const catApproval = document.getElementById('cat-approval');
+    if (catApproval) {
+        catApproval.style.display = hasVisibleMenu([
+            'menu-approve', 
+            'menu-disb-approve', 
+            'menu-allprojects', 
+            'menu-amendment-docs', 
+            'menu-all-disbursements'
+        ]) ? 'block' : 'none';
+    }
+
+    // 2. หมวดการเงิน & พัสดุ (id="cat-finance")
+    const catFinance = document.getElementById('cat-finance');
+    if (catFinance) {
+        catFinance.style.display = hasVisibleMenu([
+            'menu-supply-docs', 
+            'menu-reconciliation', 
+            'menu-budget-admin'
+        ]) ? 'block' : 'none';
+    }
+
+    // 3. หมวดแผนงาน & QA (id="cat-strategy")
+    const catStrategy = document.getElementById('cat-strategy');
+    if (catStrategy) {
+        catStrategy.style.display = hasVisibleMenu([
+            'menu-strategy', 
+            'menu-qa', 
+            'menu-planning-docs'
+        ]) ? 'block' : 'none';
+    }
+
+    // 4. หมวดจัดการระบบ (id="cat-admin")
+    const catAdmin = document.getElementById('cat-admin');
+    if (catAdmin) {
+        catAdmin.style.display = hasVisibleMenu([
+            'menu-admin'
+        ]) ? 'block' : 'none';
+    }
+}
+
+
+// 🌟 สร้าง Observer ดักจับตอนเปิดเมนูกระทบยอด ให้ทำงานอัตโนมัติ
+
+// ==========================================
+// 🌟 1. ระบบช่วยดึงข้อมูลอัจฉริยะ (Promisify)
+// ==========================================
+function fetchAPI(funcName, ...args) {
+  return new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler(resolve)
+      .withFailureHandler(reject)
+      [funcName](...args);
+  });
+}
+
+
+// 🌟 2. กล่องเก็บข้อมูลล่วงหน้า (Global Cache)
+window.AppCache = {
+   allProjects: null,
+   // ในอนาคตสามารถเพิ่ม myProjects: null ไว้เก็บหน้าอื่นๆ ได้
+};
+
+
+
+// ==========================================
+// 1. ระบบจัดการหน้าต่างและเมนู (Navigation)
+// ==========================================
+function showPage(pageId) {
+    const pages = document.querySelectorAll('.page-section');
+    pages.forEach(page => page.style.display = 'none');
+
+    const targetPage = document.getElementById(pageId);
+    if(targetPage) {
+        targetPage.style.display = 'block';
+    }
+
+    const menuItems = document.querySelectorAll('.menu-item');
+    menuItems.forEach(item => item.classList.remove('active'));
+    
+    const activeMenu = document.querySelector(`.menu-item[onclick*="showPage('${pageId}')"]`);
+    if(activeMenu) activeMenu.classList.add('active');
+
+    if (typeof updateNavBadges === 'function') updateNavBadges();
+    
+    if (pageId === 'page-myprojects') loadMyProjects();
+    else if (pageId === 'page-dashboard') loadDashboardData();
+        else if (pageId === 'page-profile') loadProfilePage();
+    else if (pageId === 'page-admin') { 
+        loadSettings(); 
+        if (typeof loadMenuPermissionsTable === 'function') loadMenuPermissionsTable(); 
+    }
+    else if (pageId === 'page-allprojects') loadAllProjects();
+    else if (pageId === 'page-disbursement') loadDisbursementDashboardData(); 
+    else if (pageId === 'page-budget-admin') loadBudgetAdminDashboard();
+    else if (pageId === 'page-disb-approve') loadDisbApproveInbox(); 
+    else if (pageId === 'page-supply-docs') loadSupplyDocsDashboard(); 
+    else if (pageId === 'page-reconciliation') loadReconInbox();
+    else if (pageId === 'page-amendment-docs') loadAmendmentDocs(); 
+    else if (pageId === 'page-all-disbursements') loadAllDisbursementsAdmin(); 
+    else if (pageId === 'page-approve') {
+      document.getElementById('section-admin-screening') ? document.getElementById('section-admin-screening').style.display = 'none' : null;
+      document.getElementById('section-a1-approval') ? document.getElementById('section-a1-approval').style.display = 'none' : null;
+      document.getElementById('section-a2-approval') ? document.getElementById('section-a2-approval').style.display = 'none' : null;
+      document.getElementById('section-a3-approval') ? document.getElementById('section-a3-approval').style.display = 'none' : null;
+      
+      if (window.userRole.includes('admin') || window.userRole.includes('แผน')) {
+        const secAdmin = document.getElementById('section-admin-screening');
+        if(secAdmin) secAdmin.style.display = 'block';
+        loadPendingApprovals();
+        loadPendingAmendments();
+      }
+      if (window.userRole.includes('approver1') || window.userRole.includes('a1') || window.userRole.includes('approver 1')) {
+        const secA1 = document.getElementById('section-a1-approval');
+        if(secA1) secA1.style.display = 'block';
+        loadA1Approvals();
+      }
+      if (window.userRole.includes('approver2') || window.userRole.includes('a2') || window.userRole.includes('approver 2')) {
+        const secA2 = document.getElementById('section-a2-approval');
+        if(secA2) secA2.style.display = 'block';
+        loadA2Approvals();
+      }
+      if (window.userRole.includes('approver3') || window.userRole.includes('a3') || window.userRole.includes('approver 3')) {
+        const secA3 = document.getElementById('section-a3-approval');
+        if(secA3) secA3.style.display = 'block';
+        loadA3Approvals();
+        if(typeof loadA3Amendments === 'function') loadA3Amendments();
+      }
+    }
+}
+
+
+// ==========================================
+// 🌟 3. โหลดข้อมูลเริ่มต้นระบบ (อัปเกรดใหม่)
+// ==========================================
+window.onload = async function() {
+  try {
+    window.AppCache = window.AppCache || {};
+    const setLoaderStep = (title, sub) => {
+      const t = document.getElementById('loader-title');
+      const s = document.getElementById('loader-sub');
+      if (t) t.innerText = title;
+      if (s) s.innerText = sub;
+      };
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('uid')) {
+       localStorage.setItem('nongPhaenDee_lineUid', urlParams.get('uid'));
+    }
+
+    let savedAuthKey = urlParams.get('uid')
+                    || localStorage.getItem('sopon_session_token')
+                    || localStorage.getItem('nongPhaenDee_lineUid')
+                    || "";
+
+    // ⚡ ยิงดึงการตั้งค่าและข้อมูลผู้ใช้พร้อมกันในรอบเดียว
+    const [settingsRes, userInfo] = await Promise.all([
+      fetchAPI('getSystemSettings').catch(e => {
+        console.error("❌ โหลดตั้งค่าล้มเหลว (getSystemSettings):", e);
+        return null;
+      }),
+      fetchAPI('getCurrentUserInfo', savedAuthKey).catch(e => {
+        console.error("❌ โหลดข้อมูลผู้ใช้ล้มเหลว (getCurrentUserInfo):", e);
+        throw new Error("ระบบฐานข้อมูลผู้ใช้มีปัญหา");
+      })
+    ]);
+
+    if (settingsRes) {
+      window.globalSettings = settingsRes;
+      console.log("✅ โหลดการตั้งค่าสำเร็จ", window.globalSettings);
+    }
+    console.log("✅ โหลดข้อมูลผู้ใช้สำเร็จ:", userInfo);
+
+    initYearDropdowns();
+    loadConfigData();
+    
+    if(!userInfo.isValid) {
+      if (savedAuthKey.startsWith('sess_')) {
+        localStorage.removeItem('sopon_session_token');
+        if (typeof showGoogleLoginScreen === 'function') {
+          showGoogleLoginScreen();
+          return;
+        }
+      }
+      const loader = document.getElementById('loader-overlay');
+      if (loader) loader.style.display = 'none';
+          
+      const unauthBox = document.getElementById('unauthorized-overlay');
+      if (unauthBox) unauthBox.style.display = 'flex';
+      
+      const emailText = document.getElementById('unauthorized-email');
+      if (emailText) emailText.innerText = `อีเมลของคุณ: ${userInfo.email}`;
+      
+      const sidebar = document.querySelector('.sidebar');
+      if (sidebar) sidebar.style.display = 'none';
+      
+      const mainContent = document.querySelector('.main-content');
+      if (mainContent) mainContent.style.display = 'none';
+      
+      return;
+    }
+    setLoaderStep('กำลังโหลดสิทธิ์การใช้งาน...', 'จัดเตรียมเมนูตามบทบาทของคุณครู');
+    document.getElementById('user-fullname-display').innerText = userInfo.fullName;
+    window.userRole = String(userInfo.role).toLowerCase();
+    
+    // 🌟 1. ดักจับสิทธิ์ทั้งหมดรวมถึง QA
+    const isAdmin = window.userRole.includes('admin') || window.userRole.includes('แผน');
+    const isA1 = window.userRole.includes('approver1') || window.userRole.includes('a1');
+    const isA2 = window.userRole.includes('approver2') || window.userRole.includes('a2');
+    const isA3 = window.userRole.includes('approver3') || window.userRole.includes('a3');
+    const isSupply = window.userRole.includes('supply') || window.userRole.includes('พัสดุ');
+    const isFinance = window.userRole.includes('finance') || window.userRole.includes('การเงิน') || window.userRole.includes('งบประมาณ');
+    const isAccount = window.userRole.includes('account') || window.userRole.includes('บัญชี');
+    const isQa = window.userRole.includes('qa') || window.userRole.includes('ประกัน') || window.userRole.includes('qa_officer'); // 👈 เพิ่มการดักจับ QA
+
+    // 🌟 2. อัปเดตข้อความแสดงสิทธิ์ด้านบนให้รองรับ QA
+    let roleDisplay = window.userRole;
+    if(isAdmin) roleDisplay = 'ผู้ดูแลระบบ (Admin/แผนงาน)';
+    else if(isA1) roleDisplay = 'หัวหน้างาน/กลุ่มสาระ (A1)';
+    else if(isA2) roleDisplay = 'รองผู้อำนวยการ (A2)';
+    else if(isA3) roleDisplay = 'ผู้อำนวยการ (A3)';
+    else if(isSupply) roleDisplay = 'เจ้าหน้าที่พัสดุ';
+    else if(isFinance) roleDisplay = 'เจ้าหน้าที่การเงิน';
+    else if(isAccount) roleDisplay = 'เจ้าหน้าที่บัญชี'; 
+    else if(isQa) roleDisplay = 'งานประกันคุณภาพ (QA)'; // 👈 แสดงชื่อให้ตรงสิทธิ์
+    else roleDisplay = 'ผู้ใช้งานทั่วไป';
+    document.getElementById('user-role-display').innerText = "สิทธิ์: " + roleDisplay;
+
+    // 🌟 ตั้งค่าข้อความสถานะหน้าพิจารณาเบิกจ่ายทันที (ไม่ต้องรอ "กำลังตรวจสอบสิทธิ์...")
+    const isDisbApprover = isAdmin || isSupply || isFinance || isA2 || isA3;
+    const disbRoleEl = document.getElementById('disb-approver-role-display');
+    if (disbRoleEl) {
+      let quickDisbRole = "ผู้ตรวจสอบ";
+      if (isAdmin) quickDisbRole = "หัวหน้างานแผน (ด่าน 1)";
+      else if (isSupply) quickDisbRole = "หัวหน้างานพัสดุ (ด่าน 2)";
+      else if (isFinance) quickDisbRole = "หัวหน้ากลุ่มบริหารงานงบประมาณ (ด่าน 3)";
+      else if (isA2) quickDisbRole = "รองผู้อำนวยการ (ด่าน 4)";
+      else if (isA3) quickDisbRole = "ผู้อำนวยการ (ด่าน 5)";
+      disbRoleEl.innerText = quickDisbRole;
+    }
+
+    // 🌟 โหลดข้อมูลล่วงหน้าทั้งหมดในคำขอเดียว (ตัดปัญหาคิวชนกัน)
+    const defaultReconYear = (typeof getDefaultYear === 'function') ? getDefaultYear() : '';
+    if ((isAdmin || isFinance || isAccount) && typeof initReconYearDropdown === 'function') {
+      initReconYearDropdown();
+    }
+
+    const bundle = await fetchAPI('getInitialAppBundle', defaultReconYear);
+    const sigBannerEl = document.getElementById('missing-signature-banner');
+    if (sigBannerEl) sigBannerEl.style.display = (bundle.hasSignature === false) ? 'flex' : 'none';
+    const perms = bundle.perms || {};
+    const counts = bundle.counts || {};
+    const preloadedSupplyRes = bundle.supplyRes || null;
+    const preloadedDisbApproveRes = bundle.disbApproveRes || null;
+    const preloadedReconRes = bundle.reconRes || null;
+    const preloadedStrategyRes = bundle.strategyRes || null;
+    const preloadedStrategyKpiRes = bundle.strategyKpiRes || null;
+
+    window.AppCache = window.AppCache || {};
+    window._lastBadgeFetchTime = Date.now();
+
+    if (preloadedSupplyRes) {
+       if (Array.isArray(preloadedSupplyRes.actionNeeded)) {
+         window._SupplyDocsCache = window._SupplyDocsCache || {};
+         const yrKey = defaultReconYear || (document.getElementById('supply-year-filter')?.value) || '70';
+         window._SupplyDocsCache[yrKey] = preloadedSupplyRes;
+         window.supplyDocsDataCache = preloadedSupplyRes;
+         try { sessionStorage.setItem('SOPON_SUPPLY_INBOX_' + yrKey, JSON.stringify(preloadedSupplyRes)); } catch (e) {}
+         if (typeof window.applyPreloadedSupplyDocs === 'function') {
+           window.applyPreloadedSupplyDocs(preloadedSupplyRes, yrKey);
+         }
+       } else if (Array.isArray(preloadedSupplyRes.data)) {
+         window.AppCache.supplyDocs = preloadedSupplyRes.data;
+         if (typeof renderSupplyDocsDashboard === 'function') {
+           renderSupplyDocsDashboard(preloadedSupplyRes.data);
+         }
+       }
+    }
+
+    if (preloadedDisbApproveRes) {
+       window.AppCache.disbApproveInbox = preloadedDisbApproveRes;
+       if (typeof renderDisbApproveInbox === 'function') {
+         renderDisbApproveInbox(preloadedDisbApproveRes);
+       }
+    }
+
+    if (preloadedReconRes) {
+       if (Array.isArray(preloadedReconRes.activeProjects)) {
+         globalAssignProjects = preloadedReconRes.activeProjects;
+       }
+       window.AppCache.reconInboxByYear = window.AppCache.reconInboxByYear || {};
+       window.AppCache.reconInboxByYear[defaultReconYear] = preloadedReconRes;
+       if (typeof renderReconInbox === 'function') {
+         renderReconInbox(preloadedReconRes);
+       }
+    }
+    if (preloadedStrategyRes) {
+       window.AppCache.strategyStructure = preloadedStrategyRes;
+       globalStrategyData = preloadedStrategyRes;
+       if (typeof renderSfTable === 'function') renderSfTable(preloadedStrategyRes);
+       if (typeof renderMpTable === 'function') renderMpTable(preloadedStrategyRes);
+       if (typeof renderMappingTable === 'function') renderMappingTable(preloadedStrategyRes);
+       if (typeof renderTreeView === 'function') renderTreeView(preloadedStrategyRes);
+    }
+
+    if (preloadedStrategyKpiRes) {
+       window.AppCache.strategyKpi = preloadedStrategyKpiRes;
+       window._STRAT_KPI_DATA_ = preloadedStrategyKpiRes;
+       if (typeof applyStrategicKpiDashboardData_ === 'function') {
+         applyStrategicKpiDashboardData_(preloadedStrategyKpiRes);
+       }
+    }
+    if (Array.isArray(bundle.myProjects)) {
+       window.AppCache.myProjectsByYear = window.AppCache.myProjectsByYear || {};
+       window.AppCache.myProjectsByYear[defaultReconYear] = bundle.myProjects;
+    }
+    if (Array.isArray(bundle.disbProjects) && Array.isArray(bundle.disbHistory)) {
+       window.AppCache.disbProjects = bundle.disbProjects;
+       window.AppCache.disbHistory = bundle.disbHistory;
+       window.globalDisbursementsData = bundle.disbHistory;
+       if (typeof renderDisbursementDashboard === 'function') {
+         renderDisbursementDashboard(bundle.disbProjects, bundle.disbHistory);
+       }
+    }
+
+    // 🌟 3. ผสมสิทธิ์แบบควบตำแหน่ง
+    let activeRoles = [];
+    let rawRoles = window.userRole.split(',').map(r => r.trim());
+
+    rawRoles.forEach(r => {
+        if (r.includes('admin') || r.includes('แผน')) activeRoles.push('admin');
+        else if (r.includes('approver1') || r.includes('a1')) activeRoles.push('a1');
+        else if (r.includes('approver2') || r.includes('a2')) activeRoles.push('a2');
+        else if (r.includes('approver3') || r.includes('a3')) activeRoles.push('a3');
+        else if (r.includes('supply') || r.includes('พัสดุ')) activeRoles.push('supply');
+        else if (r.includes('finance') || r.includes('การเงิน')) activeRoles.push('finance');
+        else if (r.includes('account') || r.includes('บัญชี')) activeRoles.push('account');
+        else if (r.includes('qa') || r.includes('ประกัน') || r.includes('qa_officer')) activeRoles.push('qa');
+    });
+    
+    if (activeRoles.length === 0) activeRoles.push('user');
+    else activeRoles.push('user');
+
+    // 🌟 4. เพิ่ม menu-planning-docs เข้าไปในระบบตรวจจับด้วย จะได้โดนซ่อนอย่างถูกต้อง
+    const menuIds = ['menu-myprojects', 'menu-disbursement', 'menu-allprojects', 'menu-admin', 'menu-budget-admin', 'menu-approve', 'menu-disb-approve', 'menu-supply-docs', 'menu-reconciliation', 'menu-strategy', 'menu-qa', 'menu-planning-docs', 'menu-financial-progress', 'menu-amendment-docs', 'menu-all-disbursements'];
+    
+    menuIds.forEach(mId => {
+       let shouldShow = false;
+       activeRoles.forEach(role => { if (perms[role] && perms[role][mId] === true) shouldShow = true; });
+       
+       if (mId === 'menu-myprojects'|| mId === 'menu-disbursement' || mId === 'menu-amendment-docs') {
+           shouldShow = true;
+       }
+       
+       const el = document.getElementById(mId);
+       if (el) el.style.display = shouldShow ? 'flex' : 'none';
+    });
+
+    // 🌟 5. ฝังระบบซ่อนหัวข้อแบบเป๊ะ 100% ป้องกันการดีเลย์ (ไม่ต้องเรียกฟังก์ชันแยกแล้ว)
+    const hasVisibleMenu = (ids) => ids.some(id => document.getElementById(id) && document.getElementById(id).style.display !== 'none');
+    
+    const catApproval = document.getElementById('cat-approval');
+    if (catApproval) catApproval.style.display = hasVisibleMenu(['menu-approve', 'menu-disb-approve', 'menu-allprojects', 'menu-amendment-docs', 'menu-all-disbursements']) ? 'block' : 'none';
+
+    const catFinance = document.getElementById('cat-finance');
+    if (catFinance) catFinance.style.display = hasVisibleMenu(['menu-supply-docs', 'menu-reconciliation', 'menu-budget-admin']) ? 'block' : 'none';
+
+    const catStrategy = document.getElementById('cat-strategy');
+    if (catStrategy) catStrategy.style.display = hasVisibleMenu(['menu-strategy', 'menu-qa', 'menu-planning-docs']) ? 'block' : 'none';
+
+    const catAdmin = document.getElementById('cat-admin');
+    if (catAdmin) catAdmin.style.display = hasVisibleMenu(['menu-admin']) ? 'block' : 'none';
+
+    // ใส่ตัวเลข Badge แจ้งเตือน
+    const setBadge = (id, count) => {
+      const badge = document.getElementById(id);
+      if (badge) {
+        badge.innerText = count;
+        badge.style.display = count > 0 ? 'inline-block' : 'none'; 
+      }
+    };
+    setBadge('badge-approve', counts.approve);
+    setBadge('badge-disb', counts.disbApprove);
+    setBadge('badge-supply', counts.supplyDocs);
+    setBadge('badge-owner-disb', counts.ownerApprove);
+    setBadge('badge-recon', (counts.recon || 0) + (counts.planningExpense || 0));
+    setLoaderStep('กำลังเตรียมข้อมูลแดชบอร์ด...', 'เกือบเสร็จเรียบร้อยแล้วครับ');
+    // ด่านที่ 3: ปลดล็อกหน้าจอ
+    if (document.getElementById('loader-overlay')) document.getElementById('loader-overlay').style.display = 'none';
+    if (typeof loader !== 'undefined' && loader) loader.classList.add('hidden');
+    if (typeof showPage === 'function') showPage('page-dashboard');
+
+  } catch (error) {
+      console.error("🚨 หน้าจอโหลดล้มเหลวอย่างหนัก:", error);
+      Swal.fire({
+          icon: 'error',
+          title: 'หน้าจอโหลดล้มเหลว',
+          text: 'เกิดข้อผิดพลาด: ' + (error?.message || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณารีเฟรชหน้าเว็บอีกครั้ง'),
+          customClass: { container: 'kanit-font' }
+      });
+  }
+};
+
+// ==========================================
+    // 🌟 ฟังก์ชันออกจากระบบ (Logout)
+    // ==========================================
+  function logout() {
+  Swal.fire({
+    title: 'ออกจากระบบ?',
+    text: "คุณต้องการออกจากระบบใช่หรือไม่?",
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: '#e74c3c',
+    cancelButtonColor: '#bdc3c7',
+    confirmButtonText: 'ใช่, ออกจากระบบ',
+    cancelButtonText: 'ยกเลิก',
+    customClass: { container: 'Prompt-font' }
+  }).then((result) => {
+    if (result.isConfirmed) {
+      // 1. ล้าง Token และข้อมูลผู้ใช้ทั้งหมด (เพิ่ม sopon_session_token ตัวสำคัญ)
+      localStorage.removeItem('sopon_session_token');
+      localStorage.removeItem('appToken');
+      localStorage.removeItem('sopon_preferred_email');
+      localStorage.removeItem('sopon_mobile_auth');
+      localStorage.removeItem('nongPhaenDee_lineUid');
+      sessionStorage.clear();
+
+      // 2. ปักธงว่าเพิ่งกดออกจากระบบ (ป้องกัน Google One Tap เด้งล็อกอินซ้ำทันที)
+      sessionStorage.setItem('sopon_just_logged_out', '1');
+
+      // 3. ปิดการล็อกอินอัตโนมัติของ Google Sign-In
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        google.accounts.id.disableAutoSelect();
+        if (typeof google.accounts.id.cancel === 'function') {
+          google.accounts.id.cancel();
+        }
+      }
+
+      // 4. รีโหลดกลับหน้าแรกแบบล้างพารามิเตอร์บน URL และไม่ให้กด Back กลับมาได้
+      window.location.replace(window.location.origin + window.location.pathname);
+    }
+  });
+}
+
+
+
+// ==========================================
+// 🌟 สคริปต์ควบคุมแชท น้องแผนดี
+// ==========================================
+function togglePhaenDeeChat() {
+  const box = document.getElementById('phaendee-chat-box');
+  const btn = document.getElementById('phaendee-btn');
+  if (box.style.display === 'none') {
+    box.style.display = 'flex';
+    btn.style.transform = 'scale(0.9)';
+  } else {
+    box.style.display = 'none';
+    btn.style.transform = 'scale(1)';
+  }
+}
+
+
+function sendToPhaenDee() {
+  const input = document.getElementById('phaendee-input');
+  const message = input.value.trim();
+  if (!message) return;
+
+  const msgContainer = document.getElementById('phaendee-messages');
+  const phaenDeeImgUrl = "https://raw.githubusercontent.com/rthanantha-beep/school-assets/refs/heads/main/chathead.png";
+  
+  // 1. วาดข้อความฝั่งผู้ใช้ (คุณครู)
+  msgContainer.innerHTML += `
+    <div style="align-self:flex-end; background:#8e44ad; color:white; padding:10px 15px; border-radius:15px 15px 0 15px; max-width:80%; box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+      ${message}
+    </div>
+  `;
+  input.value = '';
+  msgContainer.scrollTop = msgContainer.scrollHeight;
+  
+  // 2. วาดไอคอน Loading
+  const typingId = "typing-" + Date.now();
+  msgContainer.innerHTML += `
+    <div id="${typingId}" style="display:flex; gap:10px; align-items:flex-end; align-self:flex-start;">
+      <img src="${phaenDeeImgUrl}" style="width:40px; height:40px; object-fit:contain; filter:drop-shadow(0 2px 3px rgba(0,0,0,0.2));">
+      <div style="background:white; border:1px solid #e0e6ed; color:#7f8c8d; padding:10px 15px; border-radius:15px 15px 15px 0; font-size:0.85rem; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
+        <i class="fas fa-spinner fa-spin"></i> น้องแผนดีกำลังคิด...
+      </div>
+    </div>
+  `;
+  msgContainer.scrollTop = msgContainer.scrollHeight;
+
+  // 3. ส่งข้อมูลไปหา AI หลังบ้าน
+  google.script.run
+    .withSuccessHandler(res => {
+      const typingEl = document.getElementById(typingId);
+      if(typingEl) typingEl.remove();
+      
+      let formattedReply = res.reply.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+      
+      msgContainer.innerHTML += `
+        <div style="display:flex; gap:10px; align-items:flex-end; align-self:flex-start;">
+          <img src="${phaenDeeImgUrl}" style="width:40px; height:40px; object-fit:contain; filter:drop-shadow(0 2px 3px rgba(0,0,0,0.2));">
+          <div style="background:white; border:1px solid #e0e6ed; color:#2c3e50; padding:12px 15px; border-radius:15px 15px 15px 0; max-width:85%; line-height:1.5; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
+            ${formattedReply}
+          </div>
+        </div>
+      `;
+      msgContainer.scrollTop = msgContainer.scrollHeight;
+    })
+    .withFailureHandler(err => {
+      const typingEl = document.getElementById(typingId);
+      if(typingEl) typingEl.remove();
+      msgContainer.innerHTML += `<div style="align-self:flex-start; background:#fadbd8; color:#c0392b; padding:10px; border-radius:15px; font-size:0.85rem;">ระบบขัดข้อง: ${err.message}</div>`;
+      msgContainer.scrollTop = msgContainer.scrollHeight;
+    })
+    .chatWithNongPhaenDee(message);
+}
+
+// ==========================================
+// 🌟 ฟังก์ชันแปลงไฟล์หลายไฟล์ให้อยู่ในรูปแบบที่ส่งไป Google Drive ได้
+// ==========================================
+function getMultipleFilesBase64(files) {
+    return Promise.all(Array.from(files).map(file => {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = e => {
+                resolve({
+                    name: file.name,
+                    mimeType: file.type,
+                    base64: e.target.result.split(',')[1]
+                });
+            };
+            reader.onerror = err => reject(err);
+            reader.readAsDataURL(file);
+        });
+    }));
+}
