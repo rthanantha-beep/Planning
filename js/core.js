@@ -327,7 +327,7 @@ function showPage(pageId) {
         const secAdmin = document.getElementById('section-admin-screening');
         if(secAdmin) secAdmin.style.display = 'block';
         loadPendingApprovals();
-        loadPendingAmendments();
+        if (typeof loadPendingAmendments === 'function') loadPendingAmendments();
       }
       if (window.userRole.includes('approver1') || window.userRole.includes('a1') || window.userRole.includes('approver 1')) {
         const secA1 = document.getElementById('section-a1-approval');
