@@ -725,18 +725,27 @@
 
     const runAction = () => {
       const found = findRecordInCache(reqId);
+      let movedToTabLabel = 'ตะกร้างาน';
       if (found) {
         window.supplyDocsDataCache[found.listKey].splice(found.idx, 1);
+        const billsArr = found.item.bills || [];
         if (action === 'complete') {
           found.item.supplyDocStatus = 'จัดทำเอกสารเสร็จสิ้น';
-          (found.item.bills || []).forEach(b => { b.isChecked = true; });
+          billsArr.forEach(b => { b.isChecked = true; });
           found.item.uncheckedBillCount = 0;
-          found.item.checkedBillCount = (found.item.bills || []).length;
+          found.item.checkedBillCount = billsArr.length;
           window.supplyDocsDataCache.completed.unshift(found.item);
+          movedToTabLabel = 'แท็บ "เบิกจ่ายแล้ว"';
         } else {
-          found.item.supplyDocStatus = found.item.uncheckedBillCount > 0 ? 'รอจัดทำเอกสาร' : 'รอบิลเพิ่มเติม';
-          const destKey = found.item.uncheckedBillCount > 0 ? 'actionNeeded' : 'waitingMoreBills';
+          // 🌟 ดึงกลับมาทำใหม่: ล้างติ๊กบิลทั้งหมดออก ถ้ามีบิลให้เด้งเข้าแท็บ "รอเบิกจ่าย" ทันที
+          billsArr.forEach(b => { b.isChecked = false; b.checkedBy = ''; b.checkedAt = ''; });
+          found.item.checkedBillCount = 0;
+          found.item.uncheckedBillCount = billsArr.length;
+          const hasBills = billsArr.length > 0;
+          found.item.supplyDocStatus = hasBills ? 'รอจัดทำเอกสาร' : 'รอบิลเพิ่มเติม';
+          const destKey = hasBills ? 'actionNeeded' : 'waitingMoreBills';
           window.supplyDocsDataCache[destKey].unshift(found.item);
+          movedToTabLabel = hasBills ? 'แท็บ "รอเบิกจ่าย"' : 'แท็บ "รอแนบบิล"';
         }
         const yrKey = (document.getElementById('supply-year-filter')?.value) || '70';
         try { sessionStorage.setItem('SOPON_SUPPLY_INBOX_' + yrKey, JSON.stringify(window.supplyDocsDataCache)); } catch (e) {}
@@ -749,7 +758,7 @@
         toast: true,
         position: 'top-end',
         icon: 'success',
-        title: action === 'complete' ? 'ย้ายไปแท็บ "เบิกจ่ายแล้ว" เรียบร้อย' : 'ดึงกลับมาที่ตะกร้างานเรียบร้อย',
+        title: action === 'complete' ? 'ย้ายไปแท็บ "เบิกจ่ายแล้ว" เรียบร้อย' : `ดึงกลับมาที่${movedToTabLabel}เรียบร้อย`,
         html: `<div style="font-size:0.85rem;">คำขอเบิกโครงการ <b>${escHtml(projName)}</b><br>ของ <b>${escHtml(reqName)}</b></div>`,
         timer: 2600,
         showConfirmButton: false,
@@ -769,7 +778,7 @@
     const title = action === 'complete' ? 'ย้ายไปแท็บ "เบิกจ่ายแล้ว"?' : 'ดึงคำขอเบิกกลับมาทำใหม่?';
     const htmlMsg = action === 'complete'
       ? `คำขอเบิกโครงการ <b>${escHtml(projName)}</b><br>ของ <b>${escHtml(reqName)}</b><br><span style="font-size:0.88rem; color:#566573;">ยืนยันปิดจ๊อบการจัดทำเอกสารของคำขอเบิกนี้</span>`
-      : `คำขอเบิกโครงการ <b>${escHtml(projName)}</b><br>ของ <b>${escHtml(reqName)}</b><br><span style="font-size:0.88rem; color:#566573;">รายการนี้จะถูกดึงกลับไปที่ตะกร้างาน</span>`;
+      : `คำขอเบิกโครงการ <b>${escHtml(projName)}</b><br>ของ <b>${escHtml(reqName)}</b><br><span style="font-size:0.88rem; color:#566573;">รายการนี้จะถูกดึงกลับไปที่แท็บ "รอเบิกจ่าย" เพื่อตรวจสอบใหม่</span>`;
 
     Swal.fire({
       icon: 'question',
