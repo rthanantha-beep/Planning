@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js?v=20261207-5"></script>
+  <script src="./gas-bridge.js?v=20261208-1"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
@@ -196,38 +196,21 @@
       
       <!-- 🌟 พื้นที่วาดคิวงานรออนุมัติ -->
       <div id="tab-approvals" class="tab-content"><div id="approval-list"></div></div>
-    </div>
 
-    <nav class="bottom-nav">
-      <div class="nav-item active" onclick="switchTab('tab-projects', this)">
-        <i class="fas fa-folder"></i>
-        <span>โครงการ</span>
-      </div>
-      <div class="nav-item" onclick="switchTab('tab-myrequests', this)">
-        <i class="fas fa-receipt"></i>
-        <span>ประวัติเบิกจ่าย&แนบบิล</span>
-        <span id="bill-badge" class="nav-badge" style="display: none;">0</span>
-      </div>
-      <div class="nav-item" onclick="switchTab('tab-approvals', this)">
-        <i class="fas fa-clipboard-check"></i>
-        <span>รออนุมัติ</span>
-        <span id="approval-badge" class="nav-badge" style="display: none;">0</span>
-      </div>
-    </nav>
-  </div>
-  <!-- 🌟 แท็บฟอร์มเบิกจ่ายผ่านมือถือ (ซ่อนไว้ก่อน) -->
+      <!-- 🌟 แท็บฟอร์มเบิกจ่าย/แก้ไขคำขอผ่านมือถือ (อยู่ใน container เพื่อซ่อน/แสดงและมีระยะขอบถูกต้อง) -->
       <div id="tab-new-disb" class="tab-content">
          <div style="background: white; border-radius: 12px; padding: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; border-bottom:2px solid #ecf0f1; padding-bottom:10px;">
-               <h3 style="margin:0; color:#e67e22;"><i class="fas fa-file-invoice-dollar"></i> สร้างคำขอเบิกจ่าย</h3>
-               <button onclick="switchTab('tab-projects', document.querySelectorAll('.nav-item')[0])" style="background:none; border:none; color:#7f8c8d; font-size:1.2rem; cursor:pointer;"><i class="fas fa-times"></i></button>
+               <h3 id="mob-disb-form-title" style="margin:0; color:#e67e22;"><i class="fas fa-file-invoice-dollar"></i> สร้างคำขอเบิกจ่าย</h3>
+               <button type="button" onclick="closeMobileDisbForm()" style="background:none; border:none; color:#7f8c8d; font-size:1.25rem; cursor:pointer;"><i class="fas fa-times"></i></button>
             </div>
             
             <form id="mobile-disb-form">
-               <!-- 🌟 ซ่อน ID สำหรับโหมดแก้ไข -->
+               <!-- 🌟 ซ่อน ID และหน่วยงานสำหรับโหมดแก้ไข -->
                <input type="hidden" id="mob-edit-req-id">
                <input type="hidden" id="mob-edit-old-url">
                <input type="hidden" id="mob-project-id">
+               <input type="hidden" id="mob-project-section">
                
                <!-- 🌟 กล่องแจ้งเตือนเหตุผลที่ถูกตีกลับ (ซ่อนไว้ก่อน) -->
                <div id="mob-return-reason-container" style="display:none; margin-bottom:15px; background: #fdedec; padding: 15px; border-radius: 6px; border: 1px dashed #e74c3c;">
@@ -307,7 +290,8 @@
 
                <div style="margin-bottom: 20px;">
                   <label style="font-size:0.85rem; font-weight:bold; color:#2c3e50;">5. แนบเอกสาร/ใบเสนอราคา (ถ้ามี)</label>
-                  <input type="file" id="mob-file-upload" accept="image/*,.pdf" style="width:100%; padding:10px; background:#f4f6f8; border:1px dashed #bdc3c7; border-radius:8px; font-family:'Kanit'; font-size:0.85rem; margin-top:5px; box-sizing: border-box;">
+                  <div id="mob-old-quotation-box" style="display:none; background:#eaf2f8; border:1px solid #aed6f1; border-radius:8px; padding:8px 10px; margin-top:6px; font-size:0.8rem; color:#2471a3;"></div>
+                  <input type="file" id="mob-file-upload" accept="image/*,.pdf" style="width:100%; padding:10px; background:#f4f6f8; border:1px dashed #bdc3c7; border-radius:8px; font-family:'Kanit'; font-size:0.85rem; margin-top:6px; box-sizing: border-box;">
                </div>
 
                <button type="button" id="btn-mobile-submit-disb" onclick="submitMobileDisbursement()" class="btn-action" style="background: linear-gradient(135deg, #e67e22, #d35400); margin-top:0; padding:12px; font-size:1.1rem;">
@@ -316,6 +300,25 @@
             </form>
          </div>
       </div>
+    </div>
+
+    <nav class="bottom-nav">
+      <div class="nav-item active" onclick="switchTab('tab-projects', this)">
+        <i class="fas fa-folder"></i>
+        <span>โครงการ</span>
+      </div>
+      <div class="nav-item" onclick="switchTab('tab-myrequests', this)">
+        <i class="fas fa-receipt"></i>
+        <span>ประวัติเบิกจ่าย&แนบบิล</span>
+        <span id="bill-badge" class="nav-badge" style="display: none;">0</span>
+      </div>
+      <div class="nav-item" onclick="switchTab('tab-approvals', this)">
+        <i class="fas fa-clipboard-check"></i>
+        <span>รออนุมัติ</span>
+        <span id="approval-badge" class="nav-badge" style="display: none;">0</span>
+      </div>
+    </nav>
+  </div>
 
   <script>
     const serverUid = "";
@@ -518,7 +521,7 @@
           window.mobileMyRequestsData = res.myRequests; 
 
           let reqHtml = '';
-          res.myRequests.slice().reverse().forEach(r => {
+          res.myRequests.forEach(r => {
              let statusColor = '#f39c12';
              if (r.status && (r.status.includes('เสร็จสิ้น') || r.status.includes('กระทบยอดแล้ว') || r.status.includes('อนุมัติ'))) statusColor = '#27ae60';
              if (r.status && (r.status.includes('ตีกลับ') || r.status.includes('แก้ไข') || r.status.includes('ไม่อนุมัติ'))) statusColor = '#e74c3c';
@@ -539,9 +542,9 @@
                  r.status.includes('เสร็จสิ้น')
              );
 
-             // 🌟 1. ปุ่มแก้ไขคำขอ (แบบร่าง หรือ โดนตีกลับ)
-             if (r.status && (r.status.includes('ส่งกลับแก้ไข') || r.status === 'แบบร่าง')) {
-                 actionButtonsHtml += `<button onclick="openEditMobileDisbForm('${r.reqId}', '${r.projectId}', '${safeProjName}')" class="btn-action" style="background:#e74c3c; color:white; border:none; margin-top:10px; flex:1;"><i class="fas fa-edit"></i> แก้ไข</button>`;
+             // 🌟 1. ปุ่มแก้ไขคำขอ (แบบร่าง หรือ โดนตีกลับแก้ไข)
+             if (!isCancelled && !isApprovedOrDone && r.status && (r.status.includes('ส่งกลับแก้ไข') || r.status.includes('ตีกลับ') || r.status === 'แบบร่าง')) {
+                 actionButtonsHtml += `<button onclick="openEditMobileDisbForm('${r.reqId}', '${r.projectId || ''}', '${safeProjName}')" class="btn-action" style="background:#e74c3c; color:white; border:none; margin-top:10px; flex:1;"><i class="fas fa-edit"></i> แก้ไขคำขอ</button>`;
              }
 
              // 🌟 2. ปุ่มแนบบิล
@@ -1716,43 +1719,80 @@ function toggleSelectAll(selectAllCheckbox) {
     // ==========================================
 // 🌟 ฟังก์ชันส่งคำขอเบิกจ่ายผ่านมือถือ (Mobile / LIFF)
 // ==========================================
-function submitMobileDisbursement() {
+function setMobileSelectSafe_(selectId, val, fallback) {
+        const sel = document.getElementById(selectId);
+        if (!sel) return;
+        const targetVal = String(val || '').trim() || fallback;
+        const hasOpt = Array.from(sel.options).some(o => o.value === targetVal);
+        if (!hasOpt) {
+            const opt = document.createElement('option');
+            opt.value = targetVal;
+            opt.textContent = targetVal;
+            sel.appendChild(opt);
+        }
+        sel.value = targetVal;
+    }
+
+    function closeMobileDisbForm() {
+        const isEdit = !!(document.getElementById('mob-edit-req-id')?.value || "").trim();
+        const navItems = document.querySelectorAll('.nav-item');
+        if (isEdit) {
+            switchTab('tab-myrequests', navItems[1]);
+        } else {
+            switchTab('tab-projects', navItems[0]);
+        }
+    }
+
+    function submitMobileDisbursement() {
         const lineUid = getActiveAuthKey();
         if (!lineUid) { Swal.fire('ข้อผิดพลาด', 'ไม่พบข้อมูลการเชื่อมต่อ กรุณาเข้าสู่ระบบใหม่ครับ', 'error'); return; }
+
+        const projectIdVal = (document.getElementById('mob-project-id')?.value || "").trim();
+        if (!projectIdVal) {
+            Swal.fire('แจ้งเตือน', 'ไม่พบรหัสโครงการ กรุณากลับไปเลือกโครงการหรือรายการที่ต้องการแก้ไขใหม่ครับ', 'warning');
+            return;
+        }
+
+        const objectiveVal = (document.getElementById('mob-objective')?.value || "").trim();
+        if (!objectiveVal) {
+            Swal.fire('แจ้งเตือน', 'กรุณาระบุวัตถุประสงค์ (เพื่อนำไปใช้สำหรับงานใด) ด้วยครับ', 'warning');
+            return;
+        }
 
         const btnSubmit = document.getElementById('btn-mobile-submit-disb');
         const originalBtnHtml = btnSubmit.innerHTML;
         btnSubmit.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังส่งคำขอ...';
         btnSubmit.disabled = true;
 
-        const itemsData = getMobileItems(); 
+        const itemsData = getMobileItems();
         if (itemsData.length === 0) {
-            Swal.fire('แจ้งเตือน', 'กรุณาระบุรายการพัสดุ/ค่าใช้จ่ายอย่างน้อย 1 รายการครับ', 'warning');
-            btnSubmit.innerHTML = originalBtnHtml; 
+            Swal.fire('แจ้งเตือน', 'กรุณาระบุรายการพัสดุ/ค่าใช้จ่ายอย่างน้อย 1 รายการ (ชื่อรายการและราคาต้องมากกว่า 0) ครับ', 'warning');
+            btnSubmit.innerHTML = originalBtnHtml;
             btnSubmit.disabled = false; return;
         }
 
         const editReqIdInput = document.getElementById('mob-edit-req-id');
-        const editReqId = editReqIdInput ? editReqIdInput.value : "";
+        const editReqId = editReqIdInput ? editReqIdInput.value.trim() : "";
 
         const formData = {
-            authKey: lineUid, 
-            projectId: document.getElementById('mob-project-id').value,
+            authKey: lineUid,
+            projectId: projectIdVal,
+            projectSection: (document.getElementById('mob-project-section')?.value || "").trim(),
             grandTotal: document.getElementById('mob-grand-total').value,
             actionType: document.getElementById('mob-action-type').value,
             itemCategory: document.getElementById('mob-item-category').value,
-            objective: document.getElementById('mob-objective').value,
-            comm1: document.getElementById('mob-comm1').value,
-            comm2: document.getElementById('mob-comm2').value,
-            comm3: document.getElementById('mob-comm3').value,
+            objective: objectiveVal,
+            comm1: document.getElementById('mob-comm1').value.trim(),
+            comm2: document.getElementById('mob-comm2').value.trim(),
+            comm3: document.getElementById('mob-comm3').value.trim(),
             items: itemsData,
-            status: "รอตรวจสอบ (งานแผนงาน)" 
+            status: "รอตรวจสอบ (งานแผนงาน)"
         };
 
-        // 🌟 ถ้ากำลังแก้ไข ให้ส่ง ID คำขอเดิมไปให้หลังบ้านอัปเดตทับ
+        // 🌟 ถ้ากำลังแก้ไข ให้ส่ง ID คำขอเดิมและลิงก์ไฟล์เดิมไปให้หลังบ้านอัปเดตทับ
         if (editReqId !== "") {
             formData.reqId = editReqId;
-            formData.oldDocUrl = document.getElementById('mob-edit-old-url').value;
+            formData.oldDocUrl = (document.getElementById('mob-edit-old-url')?.value || "").trim();
         }
 
         const fileInput = document.getElementById('mob-file-upload');
@@ -1771,7 +1811,7 @@ function submitMobileDisbursement() {
         }
     }
 
-function sendToBackend(formData, fileData, btnSubmit, editReqId, originalBtnHtml) {
+    function sendToBackend(formData, fileData, btnSubmit, editReqId, originalBtnHtml) {
         // 🌟 เลือกว่าจะเรียกฟังก์ชันสร้างใหม่ หรือฟังก์ชันบันทึกทับ 🌟
         const serverFunction = editReqId !== "" ? 'resubmitDisbursementRequest' : 'saveDisbursementRequest';
 
@@ -1779,10 +1819,16 @@ function sendToBackend(formData, fileData, btnSubmit, editReqId, originalBtnHtml
             .withSuccessHandler(res => {
                 Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, confirmButtonColor: '#27ae60' }).then(() => {
                     document.getElementById('mobile-disb-form').reset();
+                    if (document.getElementById('mob-edit-req-id')) document.getElementById('mob-edit-req-id').value = "";
+                    if (document.getElementById('mob-edit-old-url')) document.getElementById('mob-edit-old-url').value = "";
+                    if (document.getElementById('mob-project-section')) document.getElementById('mob-project-section').value = "";
                     btnSubmit.innerHTML = '<i class="fas fa-paper-plane"></i> ยื่นคำขอเบิกจ่าย (ผง.2)';
                     btnSubmit.style.background = 'linear-gradient(135deg, #e67e22, #d35400)';
                     btnSubmit.disabled = false;
-                    loadMobileDashboard(); // โหลดหน้าใหม่
+                    // สลับกลับไปแท็บประวัติเบิกจ่ายให้เห็นสถานะล่าสุดทันที (ป้องกันฟอร์มค้างอยู่ด้านล่าง)
+                    const navItems = document.querySelectorAll('.nav-item');
+                    switchTab('tab-myrequests', navItems[1]);
+                    loadMobileDashboard();
                 });
             })
             .withFailureHandler(err => {
@@ -1790,20 +1836,30 @@ function sendToBackend(formData, fileData, btnSubmit, editReqId, originalBtnHtml
                 btnSubmit.innerHTML = originalBtnHtml;
                 btnSubmit.disabled = false;
             })
-            [serverFunction](formData, fileData); 
+            [serverFunction](formData, fileData);
     }
+
     // ==========================================
     // 🌟 ฟังก์ชันจัดการฟอร์มเบิกจ่ายบนมือถือ (UI & Logic)
     // ==========================================
     function openMobileDisbForm(projectId, projectName) {
         document.getElementById('mobile-disb-form').reset();
         document.getElementById('mob-project-id').value = projectId;
-        
+
         // 🌟 เคลียร์ค่าโหมดแก้ไข (กลับสู่การสร้างใหม่ปกติ)
-        if(document.getElementById('mob-edit-req-id')) document.getElementById('mob-edit-req-id').value = "";
-        if(document.getElementById('mob-edit-old-url')) document.getElementById('mob-edit-old-url').value = "";
+        if (document.getElementById('mob-edit-req-id')) document.getElementById('mob-edit-req-id').value = "";
+        if (document.getElementById('mob-edit-old-url')) document.getElementById('mob-edit-old-url').value = "";
+        if (document.getElementById('mob-project-section')) document.getElementById('mob-project-section').value = "";
         const reasonBox = document.getElementById('mob-return-reason-container');
         if (reasonBox) reasonBox.style.display = 'none';
+        const oldQBox = document.getElementById('mob-old-quotation-box');
+        if (oldQBox) oldQBox.style.display = 'none';
+
+        const titleEl = document.getElementById('mob-disb-form-title');
+        if (titleEl) {
+            titleEl.style.color = '#e67e22';
+            titleEl.innerHTML = '<i class="fas fa-file-invoice-dollar"></i> สร้างคำขอเบิกจ่าย';
+        }
 
         const btnSubmit = document.getElementById('btn-mobile-submit-disb');
         btnSubmit.innerHTML = '<i class="fas fa-paper-plane"></i> ยื่นคำขอเบิกจ่าย (ผง.2)';
@@ -1811,33 +1867,51 @@ function sendToBackend(formData, fileData, btnSubmit, editReqId, originalBtnHtml
 
         document.getElementById('mob-project-name-display').innerText = `[${projectId}] ${projectName}`;
         document.getElementById('mob-items-container').innerHTML = '';
-        
+
         const vatInput = document.getElementById('mob-vat-amount');
         const shipInput = document.getElementById('mob-ship-amount');
-        if(vatInput) vatInput.value = 0;
-        if(shipInput) shipInput.value = 0;
+        if (vatInput) vatInput.value = 0;
+        if (shipInput) shipInput.value = 0;
 
-        addMobileItemRow(); 
-        
+        addMobileItemRow();
+        calcMobileTotal();
+
         switchTab('tab-new-disb', null);
-        window.scrollTo(0, 0); 
+        window.scrollTo(0, 0);
     }
+
     function openEditMobileDisbForm(reqId, projectId, projectName) {
-        const data = window.mobileMyRequestsData.find(d => d.reqId === reqId);
+        const data = (window.mobileMyRequestsData || []).find(d => d.reqId === reqId);
         if (!data) { Swal.fire('ข้อผิดพลาด', 'ไม่พบข้อมูลคำขอนี้ในระบบ', 'error'); return; }
 
+        const resolvedProjectId = String(data.projectId || projectId || '').trim();
         document.getElementById('mobile-disb-form').reset();
-        document.getElementById('mob-project-id').value = projectId;
+        document.getElementById('mob-project-id').value = resolvedProjectId;
         document.getElementById('mob-edit-req-id').value = data.reqId || "";
         document.getElementById('mob-edit-old-url').value = data.quotationUrl || data.oldDocUrl || "";
-        document.getElementById('mob-project-name-display').innerText = `[${projectId}] ${projectName} (แก้รหัส: ${data.reqId})`;
+        if (document.getElementById('mob-project-section')) {
+            document.getElementById('mob-project-section').value = data.projectSection || "";
+        }
+        document.getElementById('mob-project-name-display').innerText = `[${resolvedProjectId || '-'}] ${projectName} (แก้ไขรหัส: ${data.reqId})`;
 
-        // 🌟 ดึงข้อเสนอแนะแอดมินมาแจ้งเตือนสีแดง
+        const titleEl = document.getElementById('mob-disb-form-title');
+        if (titleEl) {
+            titleEl.style.color = '#c0392b';
+            titleEl.innerHTML = '<i class="fas fa-edit"></i> แก้ไขคำขอเบิกจ่าย (ผง.2)';
+        }
+
+        // 🌟 รวมข้อเสนอแนะที่ถูกตีกลับจากทุกด่านแบบมีชื่อด่านชัดเจน
         const reasonBox = document.getElementById('mob-return-reason-container');
-        let allComments = [data.ownerComm, data.adminComm, data.supplyComm, data.finComm, data.a2Comm, data.a3Comm]
-                          .filter(c => c && String(c).trim() !== "").join('\n\n');
-        if (!allComments && data.comments) allComments = data.comments;
-        
+        const labeledComments = [
+            data.ownerComm ? `• เจ้าของโครงการ: ${data.ownerComm}` : '',
+            data.adminComm ? `• งานแผนงาน: ${data.adminComm}` : '',
+            data.supplyComm ? `• งานพัสดุ: ${data.supplyComm}` : '',
+            data.finComm ? `• งานการเงิน: ${data.finComm}` : '',
+            data.a2Comm ? `• รองผู้อำนวยการ: ${data.a2Comm}` : '',
+            data.a3Comm ? `• ผู้อำนวยการ: ${data.a3Comm}` : ''
+        ].filter(Boolean).join('\n\n');
+
+        const allComments = labeledComments || data.comments || '';
         if (allComments) {
             document.getElementById('mob-return-reason-display').innerText = allComments;
             reasonBox.style.display = 'block';
@@ -1845,9 +1919,22 @@ function sendToBackend(formData, fileData, btnSubmit, editReqId, originalBtnHtml
             reasonBox.style.display = 'none';
         }
 
-        // 🌟 หยอดข้อมูลเก่าลงฟอร์ม
-        document.getElementById('mob-action-type').value = data.actionType || "จัดซื้อ";
-        document.getElementById('mob-item-category').value = data.itemCategory || "วัสดุ";
+        // 🌟 แสดงลิงก์ใบเสนอราคาเดิมที่เคยแนบไว้ (ถ้ามี)
+        const oldQBox = document.getElementById('mob-old-quotation-box');
+        const oldUrls = String(data.quotationUrl || data.oldDocUrl || '').split(/\r?\n/).map(u => u.trim()).filter(Boolean);
+        if (oldQBox) {
+            if (oldUrls.length > 0) {
+                const links = oldUrls.map((u, idx) => `<a href="${u}" target="_blank" style="color:#1f618d; font-weight:bold; text-decoration:underline; margin-right:8px;"><i class="fas fa-paperclip"></i> ไฟล์เดิม ${idx + 1}</a>`).join('');
+                oldQBox.innerHTML = `<div style="margin-bottom:3px;"><i class="fas fa-check-circle"></i> มีเอกสารแนบเดิมอยู่แล้ว (หากไม่ต้องการเปลี่ยน ไม่ต้องอัปโหลดใหม่):</div>${links}`;
+                oldQBox.style.display = 'block';
+            } else {
+                oldQBox.style.display = 'none';
+            }
+        }
+
+        // 🌟 หยอดข้อมูลเก่าลงฟอร์ม (รองรับค่าผสมจากหน้าคอมฯ ไม่ให้ Dropdown ว่าง)
+        setMobileSelectSafe_('mob-action-type', data.actionType, 'จัดซื้อ');
+        setMobileSelectSafe_('mob-item-category', data.itemCategory, 'วัสดุ');
         document.getElementById('mob-objective').value = data.objective || "";
         document.getElementById('mob-comm1').value = data.comm1 || "";
         document.getElementById('mob-comm2').value = data.comm2 || "";
@@ -1859,13 +1946,13 @@ function sendToBackend(formData, fileData, btnSubmit, editReqId, originalBtnHtml
         if (shipInput) shipInput.value = 0;
 
         const tbody = document.getElementById('mob-items-container');
-        tbody.innerHTML = ''; 
-        
+        tbody.innerHTML = '';
+
         if (data.items && data.items.length > 0) {
             let realItems = [];
             data.items.forEach(it => {
-                if (it.name === '#SYS_VAT#') { if (vatInput) vatInput.value = it.price; } 
-                else if (it.name === '#SYS_SHIPPING#') { if (shipInput) shipInput.value = it.price; } 
+                if (it.name === '#SYS_VAT#') { if (vatInput) vatInput.value = it.price; }
+                else if (it.name === '#SYS_SHIPPING#') { if (shipInput) shipInput.value = it.price; }
                 else { realItems.push(it); }
             });
 
@@ -1880,7 +1967,7 @@ function sendToBackend(formData, fileData, btnSubmit, editReqId, originalBtnHtml
                 });
             } else { addMobileItemRow(); }
         } else { addMobileItemRow(); }
-        
+
         calcMobileTotal();
 
         // เปลี่ยนสีและชื่อปุ่มส่ง
@@ -1889,21 +1976,22 @@ function sendToBackend(formData, fileData, btnSubmit, editReqId, originalBtnHtml
         btnSubmit.style.background = 'linear-gradient(135deg, #e74c3c, #c0392b)';
 
         switchTab('tab-new-disb', null);
-        window.scrollTo(0, 0); 
+        window.scrollTo(0, 0);
     }
 
     function addMobileItemRow() {
         const container = document.getElementById('mob-items-container');
-        const rowId = 'mob-item-' + Date.now();
+        window._mobItemSeq = (window._mobItemSeq || 0) + 1;
+        const rowId = 'mob-item-' + Date.now() + '-' + window._mobItemSeq;
         const row = document.createElement('div');
         row.id = rowId;
         row.className = 'mob-item-row';
         row.style.cssText = 'background:#fdfefe; border:1px solid #e0e6ed; padding:10px; border-radius:8px; margin-bottom:10px; position:relative;';
-        
+
         row.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
                <input type="text" class="m-item-name" placeholder="ชื่อรายการ..." style="flex:1; border:none; border-bottom:1px solid #bdc3c7; outline:none; font-family:'Kanit'; font-size:0.9rem; padding:4px 0; background:transparent;">
-               <button type="button" onclick="document.getElementById('${rowId}').remove(); calcMobileTotal();" style="background:none; border:none; color:#e74c3c; font-size:1.1rem; padding:0 0 0 10px;"><i class="fas fa-times-circle"></i></button>
+               <button type="button" onclick="this.closest('.mob-item-row').remove(); calcMobileTotal();" style="background:none; border:none; color:#e74c3c; font-size:1.1rem; padding:0 0 0 10px;"><i class="fas fa-times-circle"></i></button>
             </div>
             <div style="display:flex; gap:10px;">
                <div style="flex:1;">
