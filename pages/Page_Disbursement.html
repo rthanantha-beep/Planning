@@ -989,7 +989,7 @@ function submitDisbursement(actionType) {
 // ฟังก์ชันตัวช่วย: ประมวลผลและส่งเข้า Google Apps Script
 // ==========================================
 async function executeSubmitDisbursement(actionType, projectId, editReqId, items, grandTotal, comm1, comm2, comm3, isCentral) {
-  let targetStatus = 'รอตรวจสอบ (งานแผน)';
+  let targetStatus = 'รอตรวจสอบ (งานแผนงาน)';
   if (actionType === 'draft') {
       targetStatus = 'แบบร่าง';
   } else if (isCentral && actionType === 'submit') {

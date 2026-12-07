@@ -12,8 +12,36 @@
     </a>
   </div>
 
-  <!-- แสดงรายการไฟล์จาก Google Drive ในหน้าเว็บทันที -->
+  <!-- โหลด Google Drive เฉพาะตอนเปิดหน้านี้ (Lazy Load กัน Error 401 ตอนเข้าเว็บ) -->
   <div style="background: #fff; border-radius: 8px; border: 1px solid #e0e6ed; overflow: hidden; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
-    <iframe id="iframe-planning-drive" src="https://drive.google.com/embeddedfolderview?id=1Vx5WVROQs601bHDd-xNzzPy1m5OOYTZk#list" style="width: 100%; height: 72vh; border: none;"></iframe>
+    <div id="planning-drive-placeholder" style="text-align:center; padding:50px; color:#7f8c8d;">
+      <i class="fas fa-spinner fa-spin fa-2x" style="color:#f39c12;"></i>
+      <p style="margin-top:10px;">กำลังเชื่อมต่อคลังเอกสาร Google Drive...</p>
+    </div>
+    <iframe id="iframe-planning-drive" data-src="https://drive.google.com/embeddedfolderview?id=1Vx5WVROQs601bHDd-xNzzPy1m5OOYTZk#list" style="display:none; width: 100%; height: 72vh; border: none;"></iframe>
   </div>
 </div>
+
+<script>
+(function() {
+  const pageNode = document.getElementById('page-planning-docs');
+  const iframe = document.getElementById('iframe-planning-drive');
+  const placeholder = document.getElementById('planning-drive-placeholder');
+  if (!pageNode || !iframe) return;
+
+  function loadDriveIfVisible() {
+    if (pageNode.style.display !== 'none' && !iframe.getAttribute('src')) {
+      const targetUrl = iframe.getAttribute('data-src');
+      if (targetUrl) {
+        iframe.setAttribute('src', targetUrl);
+        if (placeholder) placeholder.style.display = 'none';
+        iframe.style.display = 'block';
+      }
+    }
+  }
+
+  const obs = new MutationObserver(loadDriveIfVisible);
+  obs.observe(pageNode, { attributes: true, attributeFilter: ['style'] });
+  loadDriveIfVisible();
+})();
+</script>
