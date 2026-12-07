@@ -465,11 +465,26 @@
     // รายการบิลแต่ละใบพร้อมช่องติ๊กทำเอกสาร
     let billsHtml = '';
     if (item.bills && item.bills.length > 0) {
-      billsHtml = `<div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">`;
+      const checkAllBar = (!isDone && item.uncheckedBillCount > 1)
+        ? `<div style="display:flex; justify-content:flex-end; margin-bottom:2px;">
+             <button type="button" onclick="handleCheckAllSupplyBills('${escHtml(item.reqId)}')" style="background:#eafaf1; color:#1e8449; border:1px solid #82e0aa; padding:4px 12px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.8rem; font-weight:600;">
+               <i class="fas fa-check-double"></i> ติ๊กทำเอกสารครบทุกบิล (${item.uncheckedBillCount} ใบ)
+             </button>
+           </div>`
+        : '';
+
+      billsHtml = `<div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">${checkAllBar}`;
       item.bills.forEach((b, idx) => {
         const rowBg = b.isChecked ? '#f8f9fa' : '#fffaf2';
         const rowBorder = b.isChecked ? '#ccd1d1' : '#f5cba7';
         const textStyle = b.isChecked ? 'color:#2c3e50;' : 'color:#1c2833;';
+        const amtNum = Number(b.amount) || 0;
+        const billTitle = amtNum > 0
+          ? `บิลใบที่ ${idx + 1} (${amtNum.toLocaleString('en-US', { minimumFractionDigits: 2 })} บ.)`
+          : `รูปประกอบเพิ่มเติม (ใบที่ ${idx + 1})`;
+        const extraTag = amtNum === 0
+          ? `<span style="background:#ebf5fb; color:#1b4f72; border:1px solid #aed6f1; padding:1px 7px; border-radius:10px; font-size:0.72rem; font-weight:600;">รูปแนบ/หน้าต่อ</span>`
+          : '';
         const newTag = b.isChecked
           ? `<span style="background:#d5f5e3; color:#1e8449; padding:1px 7px; border-radius:10px; font-size:0.72rem; font-weight:600;">✓ ทำเอกสารแล้ว</span>`
           : `<span style="background:#e67e22; color:#fff; padding:1px 7px; border-radius:10px; font-size:0.72rem; font-weight:600;">บิลใหม่</span>`;
@@ -485,7 +500,8 @@
               ` : `<i class="fas fa-check-square" style="color:#27ae60; font-size:1.1rem; margin-top:2px;"></i>`}
               <div>
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <strong style="font-size:0.92rem; color:#1c2833;">บิลใบที่ ${idx + 1} (${Number(b.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })} บ.)</strong>
+                  <strong style="font-size:0.92rem; color:#1c2833;">${billTitle}</strong>
+                  ${extraTag}
                   ${newTag}
                 </div>
                 <div style="font-size:0.84rem; margin-top:2px; color:#34495e;">
@@ -645,7 +661,66 @@
       Swal.fire('ข้อผิดพลาด', 'ไม่พบฟังก์ชัน exportExcelSupply ใน main.js', 'error');
     }
   };
+  window.handleCheckAllSupplyBills = function(reqId) {
+    const found = findRecordInCache(reqId);
+    if (!found) return;
+    const item = found.item;
+    const projName = item.projectName || 'ไม่ระบุชื่อโครงการ';
+    const reqName = item.requesterName || '-';
+    const bills = item.bills || [];
+    if (bills.length === 0) return;
 
+    bills.forEach(b => { b.isChecked = true; });
+    item.checkedBillCount = bills.length;
+    item.uncheckedBillCount = 0;
+
+    const missingCount = Array.isArray(item.missingItems) ? item.missingItems.length : 0;
+    const allItemsMatched = (Number(item.activeItemCount) || 0) > 0 && missingCount === 0;
+
+    if (found.listKey !== 'waitingMoreBills' && found.listKey !== 'completed') {
+      window.supplyDocsDataCache[found.listKey].splice(found.idx, 1);
+      window.supplyDocsDataCache.waitingMoreBills.unshift(item);
+    }
+    const yrKey = (document.getElementById('supply-year-filter')?.value) || '70';
+    try { sessionStorage.setItem('SOPON_SUPPLY_INBOX_' + yrKey, JSON.stringify(window.supplyDocsDataCache)); } catch (e) {}
+    syncGlobalSupplyData(window.supplyDocsDataCache);
+    window.renderSupplyDocsView();
+    updateSupplySidebarBadge();
+
+    if (allItemsMatched) {
+      Swal.fire({
+        icon: 'question',
+        title: 'ติ๊กครบทุกบิลและทุกรายการแล้ว!',
+        html: `คำขอเบิกโครงการ <b>${escHtml(projName)}</b><br>ของ <b>${escHtml(reqName)}</b> จัดทำเอกสารครบทุกใบแล้ว<br>ต้องการย้ายไปแท็บ <b>"เบิกจ่ายแล้ว"</b> เลยหรือไม่?`,
+        showCancelButton: true,
+        confirmButtonText: '✅ ย้ายไปเบิกจ่ายแล้ว',
+        cancelButtonText: '⏳ พักไว้ที่ "รอแนบบิล"',
+        confirmButtonColor: '#27ae60',
+        cancelButtonColor: '#7f8c8d',
+        customClass: { container: 'kanit-font' }
+      }).then(ans => {
+        if (ans.isConfirmed) window.handleSupplyJobAction(reqId, 'complete', true);
+      });
+    } else if (missingCount > 0) {
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: `ติ๊กครบทุกบิลแล้ว ย้ายไปแท็บ "รอแนบบิล" (ยังขาด ${missingCount} รายการ)`,
+        html: `<div style="font-size:0.85rem;">คำขอเบิกโครงการ <b>${escHtml(projName)}</b><br>ของ <b>${escHtml(reqName)}</b></div>`,
+        showConfirmButton: false,
+        timer: 3200,
+        customClass: { container: 'kanit-font' }
+      });
+    }
+
+    google.script.run
+      .withFailureHandler(err => {
+        Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: err.message, customClass: { container: 'kanit-font' } });
+        window.loadSupplyDocsInbox(true);
+      })
+      .toggleSupplyBillCheck(reqId, '__ALL__', true);
+  };
   window.handleToggleSupplyBill = function(reqId, billId, isChecked) {
     const found = findRecordInCache(reqId);
     let projName = 'ไม่ระบุชื่อโครงการ';
