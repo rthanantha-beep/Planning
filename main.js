@@ -5766,22 +5766,53 @@ function updateNavBadges(force = false) {
   }
 
   // 🌟 ฟังก์ชันจัดการไฟล์อัปโหลด
+  // 🌟 ฟังก์ชันจัดการไฟล์อัปโหลด (ย่อขนาดอัตโนมัติให้ไม่เกินขีดจำกัด Google Sheets)
   function handleSignatureUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
 
-    if (file.size > 2 * 1024 * 1024) {
-      alert("ไฟล์รูปภาพมีขนาดใหญ่เกินไป กรุณาใช้ไฟล์ขนาดไม่เกิน 2MB ครับ");
+    if (file.size > 10 * 1024 * 1024) {
+      alert("ไฟล์รูปภาพมีขนาดใหญ่เกิน 10MB กรุณาเลือกไฟล์ที่เล็กลงครับ");
       event.target.value = '';
       return;
     }
 
     const reader = new FileReader();
     reader.onload = function(e) {
-      uploadedSignatureBase64 = e.target.result;
-      const preview = document.getElementById('upload-preview');
-      preview.src = uploadedSignatureBase64;
-      preview.style.display = 'block';
+      const img = new Image();
+      img.onload = function() {
+        const maxW = 360;
+        const maxH = 150;
+        let w = img.width;
+        let h = img.height;
+        const ratio = Math.min(maxW / w, maxH / h, 1);
+        w = Math.max(1, Math.round(w * ratio));
+        h = Math.max(1, Math.round(h * ratio));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+
+        // บันทึกเป็น PNG ก่อนเพื่อรักษาพื้นหลังโปร่งใส ถ้าใหญ่เกิน 48,000 ตัวอักษรค่อยบีบเป็น JPEG
+        let dataUrl = canvas.toDataURL('image/png');
+        if (dataUrl.length > 48000) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        }
+
+        uploadedSignatureBase64 = dataUrl;
+        const preview = document.getElementById('upload-preview');
+        if (preview) {
+          preview.src = uploadedSignatureBase64;
+          preview.style.display = 'block';
+        }
+      };
+      img.src = e.target.result;
     };
     reader.readAsDataURL(file);
   }
@@ -5985,7 +6016,9 @@ function updateNavBadges(force = false) {
          alert(res.message);
          btn.innerHTML = '<i class="fas fa-save"></i> บันทึกลายเซ็น';
          btn.disabled = false;
-         loadProfilePage(); 
+         const sigBanner = document.getElementById('missing-signature-banner');
+         if (sigBanner) sigBanner.style.display = 'none';
+         loadProfilePage();
          if(currentSigMode === 'draw') clearSignature();
       })
       .withFailureHandler(function(err) {
@@ -8327,6 +8360,8 @@ window.onload = async function() {
     }
 
     const bundle = await fetchAPI('getInitialAppBundle', defaultReconYear);
+    const sigBannerEl = document.getElementById('missing-signature-banner');
+    if (sigBannerEl) sigBannerEl.style.display = (bundle.hasSignature === false) ? 'flex' : 'none';
     const perms = bundle.perms || {};
     const counts = bundle.counts || {};
     const preloadedSupplyRes = bundle.supplyRes || null;

@@ -123,6 +123,19 @@
 <!-- พื้นที่เนื้อหาหลักตรงกลาง (Main Content) -->
 <!-- ============================================== -->
 <div class="main-content">
+  <!-- แถบแจ้งเตือนสำหรับครูที่ยังไม่ได้บันทึกลายเซ็นดิจิทัล -->
+  <div id="missing-signature-banner" style="display:none; background:linear-gradient(90deg, #fff3cd, #fdebd0); border:1px solid #f5b041; border-left:5px solid #e67e22; border-radius:10px; padding:12px 18px; margin-bottom:16px; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; font-family:'Kanit', sans-serif; box-shadow:0 2px 6px rgba(230,126,34,0.12);">
+    <div style="display:flex; align-items:center; gap:10px; color:#7e5109; font-size:0.95rem;">
+      <i class="fas fa-exclamation-triangle" style="color:#d35400; font-size:1.25rem;"></i>
+      <div>
+        <strong>คุณครูยังไม่ได้บันทึกลายเซ็นดิจิทัลในระบบ</strong>
+        <span style="font-size:0.88rem; color:#9c640c;"> — กรุณาวาดหรืออัปโหลดลายเซ็น เพื่อให้ระบบประทับลงใบเบิกจ่าย (ผง.2) และใบ ผง.3 อัตโนมัติ</span>
+      </div>
+    </div>
+    <button type="button" onclick="showPage('page-profile')" style="background:#e67e22; color:#fff; border:none; padding:8px 16px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.9rem; white-space:nowrap; box-shadow:0 2px 4px rgba(0,0,0,0.12);">
+      <i class="fas fa-signature"></i> ไปตั้งค่าลายเซ็นเลย
+    </button>
+  </div>
   <div id="page-allprojects" class="page-section" style="display: none;"></div>
   <div id="page-supply-docs" class="page-section" style="display: none;"></div>
   <div id="page-admin" class="page-section" style="display: none;"></div>
