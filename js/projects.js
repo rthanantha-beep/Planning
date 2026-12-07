@@ -49,7 +49,7 @@
 
       })
       .withFailureHandler(function(err) {
-        alert("ผิดพลาด: " + err.message);
+        showAppSwal("ผิดพลาด: " + err.message);
         btnSubmit.disabled = false; btnSubmit.innerHTML = '<i class="fas fa-save"></i> <span>สร้างโครงการ</span>';
       })
       .createProjectV2(formData);
@@ -735,13 +735,13 @@ function exportAllProjectsExcel() {
         google.script.run
           .withSuccessHandler(function(response) {
             document.body.removeChild(loader); 
-            alert("สำเร็จ! " + response.message);
+            showAppSwal("สำเร็จ! " + response.message);
             loadMyProjects(); 
             if(typeof loadDashboardStats === 'function') loadDashboardStats();
           })
           .withFailureHandler(function(error) { 
             document.body.removeChild(loader); 
-            alert("เกิดข้อผิดพลาด: " + error.message); 
+            showAppSwal("เกิดข้อผิดพลาด: " + error.message); 
           })
           .sendProjectForScreening(projectId);
       }
@@ -1569,7 +1569,7 @@ function buildAndDownloadScreeningWorkbook(data, centralRes, activeYear) {
 // ==========================================
 function processBulkPastedData() {
     const rawData = document.getElementById('bulk-paste-area').value.trim();
-    if (!rawData) { alert("กรุณาวางข้อมูลก่อนครับ"); return; }
+    if (!rawData) { showAppSwal("กรุณาวางข้อมูลก่อนครับ"); return; }
 
     const rows = rawData.split('\n');
     let parsedData = [];
@@ -1608,7 +1608,7 @@ function processBulkPastedData() {
     });
 
     if (parsedData.length === 0) {
-        alert("ไม่พบแถวข้อมูลโครงการที่ถูกต้อง กรุณาก๊อปปี้ตั้งแต่คอลัมน์ A (ลำดับ) ถึงคอลัมน์ M (ข้อเสนอแนะแอดมิน) มาวางครับ");
+        showAppSwal("ไม่พบแถวข้อมูลโครงการที่ถูกต้อง กรุณาก๊อปปี้ตั้งแต่คอลัมน์ A (ลำดับ) ถึงคอลัมน์ M (ข้อเสนอแนะแอดมิน) มาวางครับ");
         return;
     }
 
@@ -1846,7 +1846,7 @@ document.addEventListener("DOMContentLoaded", function() {
       .withFailureHandler(function(err) {
          if(titleDisplay) titleDisplay.innerText = "รหัสโครงการ: " + projectId; 
          if (typeof addFundingRow === 'function') addFundingRow();
-         alert("ดึงข้อมูลร่างล้มเหลว: " + err.message);
+         showAppSwal("ดึงข้อมูลร่างล้มเหลว: " + err.message);
       })
       .getProjectDraftScreeningData(projectId);
 
@@ -1868,7 +1868,7 @@ document.addEventListener("DOMContentLoaded", function() {
     const comments = form.adminComments.value.trim();
 
     if ((action === 'reject' || action === 'return') && !comments) { 
-        alert('กรุณาระบุข้อเสนอแนะหรือเหตุผล ในช่องข้อเสนอแนะ'); 
+        showAppSwal('กรุณาระบุข้อเสนอแนะหรือเหตุผล ในช่องข้อเสนอแนะ'); 
         return; 
     }
 
@@ -1888,7 +1888,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
       // 🟢 เปลี่ยนจาก <= 0 เป็น < 0 เพื่อยอมรับยอดเงิน 0 บาทได้
       if (numericBudget < 0 || !finalSource || !form.quarter.value || !form.startDate.value || !form.endDate.value || !form.projectType.value) {
-        alert('กรุณาระบุยอดเงินจัดสรรแต่ละแหล่ง ประเภทโครงการ และระยะเวลาให้ครบถ้วนก่อนกด "อนุมัติ"'); 
+        showAppSwal('กรุณาระบุยอดเงินจัดสรรแต่ละแหล่ง ประเภทโครงการ และระยะเวลาให้ครบถ้วนก่อนกด "อนุมัติ"'); 
         return;
       }
     }
@@ -1933,8 +1933,8 @@ document.addEventListener("DOMContentLoaded", function() {
       document.body.appendChild(loader);
 
       google.script.run
-        .withSuccessHandler(function(res) { document.body.removeChild(loader); alert("สำเร็จ! " + res.message); closeScreeningModal(); loadPendingApprovals(); })
-        .withFailureHandler(function(err) { document.body.removeChild(loader); alert("ผิดพลาด: " + err.message); })
+        .withSuccessHandler(function(res) { document.body.removeChild(loader); showAppSwal("สำเร็จ! " + res.message); closeScreeningModal(); loadPendingApprovals(); })
+        .withFailureHandler(function(err) { document.body.removeChild(loader); showAppSwal("ผิดพลาด: " + err.message); })
         .submitPrincipalScreening(formData);
     });
 }
@@ -1993,7 +1993,7 @@ document.addEventListener("DOMContentLoaded", function() {
     const comment = document.getElementById('a1-comment').value;
     
     if(action === 'reject' && !comment.trim()) { 
-        alert('กรุณาระบุข้อเสนอแนะหรือเหตุผล หากต้องการส่งกลับแก้ไข'); 
+        showAppSwal('กรุณาระบุข้อเสนอแนะหรือเหตุผล หากต้องการส่งกลับแก้ไข'); 
         return; 
     }
     
@@ -2023,8 +2023,8 @@ document.addEventListener("DOMContentLoaded", function() {
         document.body.appendChild(loader);
 
         google.script.run
-          .withSuccessHandler(function(res) { document.body.removeChild(loader); alert(res.message); closeA1Modal(); loadA1Approvals(); })
-          .withFailureHandler(function(err) { document.body.removeChild(loader); alert("ผิดพลาด: " + err.message); })
+          .withSuccessHandler(function(res) { document.body.removeChild(loader); showAppSwal(res.message); closeA1Modal(); loadA1Approvals(); })
+          .withFailureHandler(function(err) { document.body.removeChild(loader); showAppSwal("ผิดพลาด: " + err.message); })
           .submitA1Approval({ projectId: projectId, action: action, comment: comment });
       }
     });
@@ -2097,7 +2097,7 @@ document.addEventListener("DOMContentLoaded", function() {
     const comment = document.getElementById('a2-comment').value;
 
     if(action === 'reject' && !comment.trim()) { 
-        alert('กรุณาระบุข้อเสนอแนะหรือเหตุผล หากต้องการส่งกลับแก้ไข'); 
+        showAppSwal('กรุณาระบุข้อเสนอแนะหรือเหตุผล หากต้องการส่งกลับแก้ไข'); 
         return; 
     }
     
@@ -2128,8 +2128,8 @@ document.addEventListener("DOMContentLoaded", function() {
         document.body.appendChild(loader);
 
         google.script.run
-          .withSuccessHandler(function(res) { document.body.removeChild(loader); alert(res.message); closeA2Modal(); loadA2Approvals(); })
-          .withFailureHandler(function(err) { document.body.removeChild(loader); alert("ผิดพลาด: " + err.message); })
+          .withSuccessHandler(function(res) { document.body.removeChild(loader); showAppSwal(res.message); closeA2Modal(); loadA2Approvals(); })
+          .withFailureHandler(function(err) { document.body.removeChild(loader); showAppSwal("ผิดพลาด: " + err.message); })
           .submitA2Approval({ projectId: projectId, action: action, comment: comment });
       }
     });
@@ -2202,7 +2202,7 @@ document.addEventListener("DOMContentLoaded", function() {
     const comment = document.getElementById('a3-comment').value;
 
     if(action === 'reject' && !comment.trim()) { 
-        alert('กรุณาระบุข้อเสนอแนะหรือเหตุผล หากต้องการส่งกลับแก้ไข'); 
+        showAppSwal('กรุณาระบุข้อเสนอแนะหรือเหตุผล หากต้องการส่งกลับแก้ไข'); 
         return; 
     }
     
@@ -2233,8 +2233,8 @@ document.addEventListener("DOMContentLoaded", function() {
         document.body.appendChild(loader);
 
         google.script.run
-          .withSuccessHandler(function(res) { document.body.removeChild(loader); alert(res.message); closeA3Modal(); loadA3Approvals(); })
-          .withFailureHandler(function(err) { document.body.removeChild(loader); alert("ผิดพลาด: " + err.message); })
+          .withSuccessHandler(function(res) { document.body.removeChild(loader); showAppSwal(res.message); closeA3Modal(); loadA3Approvals(); })
+          .withFailureHandler(function(err) { document.body.removeChild(loader); showAppSwal("ผิดพลาด: " + err.message); })
           .submitA3Approval({ projectId: projectId, action: action, comment: comment });
       }
     });
@@ -2256,7 +2256,7 @@ document.addEventListener("DOMContentLoaded", function() {
         modal.style.display = 'flex';
       }
     } catch (error) {
-      alert("เกิดข้อผิดพลาดในการเปิดประวัติ: " + error.message);
+      showAppSwal("เกิดข้อผิดพลาดในการเปิดประวัติ: " + error.message);
     }
   }
 
@@ -2374,7 +2374,7 @@ function calcReportKpiPreview() {
     })
     .withFailureHandler(function(err) {
       document.body.removeChild(loader);
-      alert("ไม่สามารถดึงข้อมูลรายงานได้: " + err.message);
+      showAppSwal("ไม่สามารถดึงข้อมูลรายงานได้: " + err.message);
     })
     .getProjectReport(projectId);
 }
@@ -2388,7 +2388,7 @@ function submitProjectReport(actionType) {
   
   // 🌟 ถ้ากดปุ่ม "สร้างเอกสารรายงาน"
   if (actionType === 'create_doc') {
-    if (!form.summaryOfOutcomes.value.trim()) { alert("กรุณากรอก 'สรุปผลสัมฤทธิ์' ให้ครบถ้วนก่อนสร้างเอกสารครับ"); return; }
+    if (!form.summaryOfOutcomes.value.trim()) { showAppSwal("กรุณากรอก 'สรุปผลสัมฤทธิ์' ให้ครบถ้วนก่อนสร้างเอกสารครับ"); return; }
     
     Swal.fire({
       title: 'ยืนยันการสร้างเอกสารรายงาน?',
@@ -2408,7 +2408,7 @@ function submitProjectReport(actionType) {
   
   // 🌟 ถ้ากดปุ่ม "ส่งรายงานให้แอดมิน"
   if (actionType === 'submit') {
-    if (!form.summaryOfOutcomes.value.trim()) { alert("กรุณากรอก 'สรุปผลสัมฤทธิ์' ให้ครบถ้วนก่อนส่งครับ"); return; }
+    if (!form.summaryOfOutcomes.value.trim()) { showAppSwal("กรุณากรอก 'สรุปผลสัมฤทธิ์' ให้ครบถ้วนก่อนส่งครับ"); return; }
     
     Swal.fire({
       title: 'ยืนยันการส่งรายงาน?',
@@ -3742,7 +3742,7 @@ function copySixMonthReportToClipboard() {
       timer: 3000
     });
   } catch (e) {
-    alert('คัดลอกไม่สำเร็จ กรุณากดปุ่มดาวน์โหลดไฟล์ Word แทนครับ');
+    showAppSwal('คัดลอกไม่สำเร็จ กรุณากดปุ่มดาวน์โหลดไฟล์ Word แทนครับ');
   }
 }
 

@@ -167,8 +167,8 @@
 
   function submitBudgetTransfer() {
     const form = document.getElementById('transferBudgetForm');
-    if (!form.source.value || !form.fromId.value || !form.toId.value || !form.amount.value || !form.reason.value) { alert("กรุณากรอกข้อมูลให้ครบทุกช่อง"); return; }
-    if (form.fromId.value === form.toId.value) { alert("ต้นทางและปลายทางไม่สามารถเป็นโครงการเดียวกันได้"); return; }
+    if (!form.source.value || !form.fromId.value || !form.toId.value || !form.amount.value || !form.reason.value) { showAppSwal("กรุณากรอกข้อมูลให้ครบทุกช่อง"); return; }
+    if (form.fromId.value === form.toId.value) { showAppSwal("ต้นทางและปลายทางไม่สามารถเป็นโครงการเดียวกันได้"); return; }
     
     const amountStr = Number(form.amount.value).toLocaleString();
     Swal.fire({
@@ -723,19 +723,19 @@ function submitProjectAssignments() {
     }
   });
 
-  if(assignments.length === 0) { alert("กรุณาเลือกโครงการที่ต้องการผูกอย่างน้อย 1 รายการครับ"); return; }
+  if(assignments.length === 0) { showAppSwal("กรุณาเลือกโครงการที่ต้องการผูกอย่างน้อย 1 รายการครับ"); return; }
 
   const btn = document.getElementById('btn-save-assign');
   btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึก...'; btn.disabled = true;
 
   google.script.run
     .withSuccessHandler(res => {
-      alert(res.message);
+      showAppSwal(res.message);
       btn.innerHTML = '<i class="fas fa-save"></i> ยืนยันผูกโครงการตัดยอด'; btn.disabled = false;
       loadReconInbox(true); // รีโหลดตะกร้า
     })
     .withFailureHandler(err => {
-      alert("ผิดพลาด: " + err.message);
+      showAppSwal("ผิดพลาด: " + err.message);
       btn.innerHTML = '<i class="fas fa-save"></i> ยืนยันผูกโครงการตัดยอด'; btn.disabled = false;
     })
     .assignProjectToExpenses(assignments);
@@ -1034,7 +1034,7 @@ function submitPendingExpense() {
   const amount = document.getElementById('exp-amount').value;
 
   if (!date || !desc || !amount) {
-    alert("กรุณากรอกข้อมูลให้ครบถ้วนครับ");
+    showAppSwal("กรุณากรอกข้อมูลให้ครบถ้วนครับ");
     return;
   }
 
@@ -1051,7 +1051,7 @@ function submitPendingExpense() {
 
   google.script.run
     .withSuccessHandler(res => {
-      alert(res.message);
+      showAppSwal(res.message);
       document.getElementById('expenseModal').style.display = 'none';
       btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูลส่งแผนงาน'; 
       btn.disabled = false;
@@ -1059,7 +1059,7 @@ function submitPendingExpense() {
       updateNavBadges(); // อัปเดตตัวเลขกระดิ่งแจ้งเตือน
     })
     .withFailureHandler(err => {
-      alert("เกิดข้อผิดพลาด: " + err.message);
+      showAppSwal("เกิดข้อผิดพลาด: " + err.message);
       btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูลส่งแผนงาน'; 
       btn.disabled = false;
     })

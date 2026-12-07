@@ -4,41 +4,49 @@
 // ==========================================================================
 
   // ==========================================
-  // 🌟 แฮ็กระบบ: แปลง alert() ธรรมดาให้เป็น SweetAlert2 อัตโนมัติ
+  // 🌟 ตัวช่วยแจ้งเตือน SweetAlert2 กลางของระบบ (มาตรฐานเดียวกันทุกหน้า)
   // ==========================================
-  window.oldAlert = window.alert; // เก็บของเดิมไว้เผื่อฉุกเฉิน
+  function showAppSwal(message, iconOverride, titleOverride) {
+      const msg = String(message == null ? '' : message);
+      let iconType = iconOverride || 'info';
+      let titleTxt = titleOverride || 'แจ้งเตือนจากระบบ';
 
-  window.alert = function(message) {
-      let iconType = 'info';
-      let titleTxt = 'แจ้งเตือนจากระบบ';
-
-      // เช็คคีย์เวิร์ดเพื่อเปลี่ยนสี Icon อัตโนมัติ
-      if (message.includes('สำเร็จ') || message.includes('เรียบร้อย')) {
-          iconType = 'success';
-          titleTxt = 'สำเร็จ!';
-      } else if (message.includes('ผิดพลาด') || message.includes('ล้มเหลว') || message.includes('Error')) {
-          iconType = 'error';
-          titleTxt = 'เกิดข้อผิดพลาด!';
-      } else if (message.includes('กรุณา') || message.includes('ต้องระบุ')) {
-          iconType = 'warning';
-          titleTxt = 'แจ้งเตือน';
+      if (!iconOverride) {
+          if (msg.includes('สำเร็จ') || msg.includes('เรียบร้อย')) {
+              iconType = 'success';
+              titleTxt = titleOverride || 'สำเร็จ!';
+          } else if (msg.includes('ผิดพลาด') || msg.includes('ล้มเหลว') || msg.includes('ไม่สำเร็จ') || msg.includes('ไม่สามารถ') || msg.includes('Error')) {
+              iconType = 'error';
+              titleTxt = titleOverride || 'เกิดข้อผิดพลาด!';
+          } else if (msg.includes('กรุณา') || msg.includes('ต้องระบุ') || msg.includes('กรอกข้อมูล') || msg.includes('ไม่พบ')) {
+              iconType = 'warning';
+              titleTxt = titleOverride || 'แจ้งเตือน';
+          }
+      } else if (!titleOverride) {
+          if (iconType === 'success') titleTxt = 'สำเร็จ!';
+          else if (iconType === 'error') titleTxt = 'เกิดข้อผิดพลาด!';
+          else if (iconType === 'warning') titleTxt = 'แจ้งเตือน';
       }
 
-      Swal.fire({
-          title: titleTxt,
-          text: message,
-          icon: iconType,
-          confirmButtonText: 'ตกลง',
-          confirmButtonColor: '#3498db',
-          customClass: {
-              container: 'kanit-font' // ถ้าใช้ฟอนต์ Kanit
-          }
-      });
-  };
+      if (typeof Swal !== 'undefined') {
+          return Swal.fire({
+              title: titleTxt,
+              text: msg,
+              icon: iconType,
+              confirmButtonText: 'ตกลง',
+              confirmButtonColor: iconType === 'error' ? '#e74c3c' : (iconType === 'success' ? '#27ae60' : '#3498db'),
+              customClass: { container: 'kanit-font' }
+          });
+      }
+      if (typeof window.oldAlert === 'function') window.oldAlert(msg);
+  }
+
+  window.oldAlert = window.alert;
+  window.alert = function(message) { showAppSwal(message); };
 
   window.onerror = function(message, source, lineno, colno, error) {
     console.error("🔴 GLOBAL ERROR DETECTED:", { message, source, lineno, colno, error });
-    alert("เกิดข้อผิดพลาดบนหน้าเว็บ!\nข้อความ: " + message + "\nบรรทัดที่: " + lineno);
+    showAppSwal("เกิดข้อผิดพลาดบนหน้าเว็บ!\nข้อความ: " + message + "\nบรรทัดที่: " + lineno, 'error');
     return false;
   };
 
@@ -46,7 +54,8 @@
   // 2. ดักจับ Promise หรือ Async/Await ที่พังแบบเงียบๆ
   window.addEventListener('unhandledrejection', function(event) {
     console.error("🔴 UNHANDLED PROMISE ERROR:", event.reason);
-    alert("เกิดข้อผิดพลาด Async: " + (event.reason.message || event.reason));
+    const reasonText = (event.reason && event.reason.message) ? event.reason.message : event.reason;
+    showAppSwal("เกิดข้อผิดพลาด Async: " + reasonText, 'error');
   });
 
   // ==========================================

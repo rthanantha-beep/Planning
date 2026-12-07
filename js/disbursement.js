@@ -1927,7 +1927,7 @@ function printDisbursementDocument(reqId) {
              </div>
              <div class="step-right">
                ${(data.admin && data.admin.sig) ? `<img src="${data.admin.sig}" class="sig-img">` : `<div style="height:45px;"></div>`}
-               ( นายรัตนปกรณ์ ธนันทา )<br>หัวหน้างานแผนงาน
+               ( ${(data.admin && data.admin.name) || 'นายรัตนปกรณ์ ธนันทา'} )<br>หัวหน้างานแผนงาน
              </div>
            </div>
 
@@ -1939,7 +1939,7 @@ function printDisbursementDocument(reqId) {
              </div>
              <div class="step-right">
                ${(data.supply && data.supply.sig) ? `<img src="${data.supply.sig}" class="sig-img">` : `<div style="height:45px;"></div>`}
-               ( น.ส.พนาวรรณ อุดมโภชน์ )<br>เจ้าหน้าที่พัสดุ
+               ( ${(data.supply && data.supply.name) || 'น.ส.พนาวรรณ อุดมโภชน์'} )<br>เจ้าหน้าที่พัสดุ
              </div>
            </div>
 
@@ -1951,7 +1951,7 @@ function printDisbursementDocument(reqId) {
              </div>
              <div class="step-right">
                ${(data.finance && data.finance.sig) ? `<img src="${data.finance.sig}" class="sig-img">` : `<div style="height:45px;"></div>`}
-               ( น.ส.วรัญชลี นรินทร์ )<br>หัวหน้ากลุ่มบริหารงานงบประมาณ
+               ( ${(data.finance && data.finance.name) || 'น.ส.วรัญชลี นรินทร์'} )<br>หัวหน้ากลุ่มบริหารงานงบประมาณ
              </div>
            </div>
 
@@ -1963,7 +1963,7 @@ function printDisbursementDocument(reqId) {
              </div>
              <div class="step-right">
                ${(data.a2 && data.a2.sig) ? `<img src="${data.a2.sig}" class="sig-img">` : `<div style="height:45px;"></div>`}
-               ( นายธนวันต์ เข็มทอง )<br>รองผู้อำนวยการโรงเรียน
+               ( ${(data.a2 && data.a2.name) || 'นายธนวันต์ เข็มทอง'} )<br>รองผู้อำนวยการโรงเรียน
              </div>
            </div>
 
@@ -1975,7 +1975,7 @@ function printDisbursementDocument(reqId) {
              </div>
              <div class="step-right">
                ${(data.a3 && data.a3.sig) ? `<img src="${data.a3.sig}" class="sig-img">` : `<div style="height:45px;"></div>`}
-               ( นางปิยนุช โรจนกุล )<br>ผู้อำนวยการโรงเรียนโสภณศิริราษฎร์
+               ( ${(data.a3 && data.a3.name) || 'นางปิยนุช โรจนกุล'} )<br>ผู้อำนวยการโรงเรียนโสภณศิริราษฎร์
              </div>
            </div>
 

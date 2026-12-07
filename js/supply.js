@@ -21,7 +21,7 @@ function loadSupplyDocsDashboard(forceRefresh = false) {
     // ค้นหาข้อมูลคำขอจากตัวแปร Global
     const item = globalSupplyDocsData.find(d => d.reqId === reqId);
     if (!item) {
-        alert("ไม่พบข้อมูลสำหรับ Export");
+        showAppSwal("ไม่พบข้อมูลสำหรับ Export");
         return;
     }
 

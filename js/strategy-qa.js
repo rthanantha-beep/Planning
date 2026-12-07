@@ -436,12 +436,12 @@ function submitMapping() {
 
   google.script.run
     .withSuccessHandler(function(res) {
-      alert(res.message);
+      showAppSwal(res.message);
       btn.innerHTML = '<i class="fas fa-save"></i> บันทึกการเชื่อมโยง'; btn.disabled = false;
       loadStrategyStructure(true);
     })
     .withFailureHandler(function(err) {
-      alert("ผิดพลาด: " + err.message);
+      showAppSwal("ผิดพลาด: " + err.message);
       btn.innerHTML = '<i class="fas fa-save"></i> บันทึกการเชื่อมโยง'; btn.disabled = false;
     })
     .saveProjectMapping(mappingData);
@@ -684,7 +684,7 @@ function openMpModal(id='', encodedName='', encodedDesc='', sfIdRef='') {
 
 function submitSfForm() {
   const form = document.getElementById('sfForm');
-  if(!form.sfName.value || !form.startYear.value || !form.endYear.value) { alert("กรอกข้อมูลบังคับ (*) ให้ครบถ้วนครับ"); return; }
+  if(!form.sfName.value || !form.startYear.value || !form.endYear.value) { showAppSwal("กรอกข้อมูลบังคับ (*) ให้ครบถ้วนครับ"); return; }
   
   const btn = document.getElementById('btn-submit-sf');
   btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> บันทึก...'; btn.disabled = true;
@@ -692,12 +692,12 @@ function submitSfForm() {
   const data = { sfId: form.sfId.value, sfName: form.sfName.value, sfDesc: form.sfDesc.value, startYear: form.startYear.value, endYear: form.endYear.value };
   
   google.script.run.withSuccessHandler(res => {
-    alert(res.message); document.getElementById('sfModal').style.display = 'none';
+    showAppSwal(res.message); document.getElementById('sfModal').style.display = 'none';
     btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูล'; btn.disabled = false;
     if (window.AppCache) window.AppCache.strategyKpi = null;
     loadStrategyStructure(true); // โหลดข้อมูลใหม่ทั้งหน้า
   }).withFailureHandler(err => {
-    alert("ผิดพลาด: " + err.message);
+    showAppSwal("ผิดพลาด: " + err.message);
     btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูล'; btn.disabled = false;
   }).saveStrategicFramework(data);
 }
@@ -707,7 +707,7 @@ function submitSfForm() {
 
 function submitMpForm() {
   const form = document.getElementById('mpForm');
-  if(!form.sfIdRef.value || !form.mpName.value) { alert("กรอกข้อมูลบังคับ (*) ให้ครบถ้วนครับ"); return; }
+  if(!form.sfIdRef.value || !form.mpName.value) { showAppSwal("กรอกข้อมูลบังคับ (*) ให้ครบถ้วนครับ"); return; }
   
   const btn = document.getElementById('btn-submit-mp');
   btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> บันทึก...'; btn.disabled = true;
@@ -715,11 +715,11 @@ function submitMpForm() {
   const data = { mpId: form.mpId.value, mpName: form.mpName.value, mpDesc: form.mpDesc.value, sfIdRef: form.sfIdRef.value };
   
   google.script.run.withSuccessHandler(res => {
-    alert(res.message); document.getElementById('mpModal').style.display = 'none';
+    showAppSwal(res.message); document.getElementById('mpModal').style.display = 'none';
     btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูล'; btn.disabled = false;
     loadStrategyStructure(true); // โหลดข้อมูลใหม่ทั้งหน้า
   }).withFailureHandler(err => {
-    alert("ผิดพลาด: " + err.message);
+    showAppSwal("ผิดพลาด: " + err.message);
     btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูล'; btn.disabled = false;
   }).saveMasterPlan(data);
 }
@@ -1248,12 +1248,12 @@ function submitQAMapping() {
 
   google.script.run
     .withSuccessHandler(function(res) {
-      alert(res.message);
+      showAppSwal(res.message);
       btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูล QA'; btn.disabled = false;
       loadQAStructure(); // รีโหลดข้อมูลใหม่เพื่อให้แท็บอื่นอัปเดตตาม
     })
     .withFailureHandler(function(err) {
-      alert("ผิดพลาด: " + err.message);
+      showAppSwal("ผิดพลาด: " + err.message);
       btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูล QA'; btn.disabled = false;
     })
     .saveQAProjectMapping(mappingData);
@@ -1345,12 +1345,12 @@ function submitQAMappingByStd() {
   // ส่งไปเซฟด้วยฟังก์ชันหลังบ้านเดิมได้เลย!
   google.script.run
     .withSuccessHandler(function(res) {
-      alert(res.message);
+      showAppSwal(res.message);
       btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูล QA'; btn.disabled = false;
       loadQAStructure(); // รีโหลดข้อมูล
     })
     .withFailureHandler(function(err) {
-      alert("ผิดพลาด: " + err.message);
+      showAppSwal("ผิดพลาด: " + err.message);
       btn.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูล QA'; btn.disabled = false;
     })
     .saveQAProjectMapping(finalMapping);
@@ -1758,7 +1758,7 @@ function saveQAMapping() {
 // ==========================================
 function exportQASummaryReport(mode = 'excel') {
   if (!qaGlobalProjects || qaGlobalProjects.length === 0) {
-    alert("ไม่พบข้อมูลโครงการ กรุณารอให้หน้าเว็บโหลดข้อมูลสักครู่ครับ");
+    showAppSwal("ไม่พบข้อมูลโครงการ กรุณารอให้หน้าเว็บโหลดข้อมูลสักครู่ครับ");
     return;
   }
 

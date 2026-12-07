@@ -6,8 +6,8 @@
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
-  <link rel="stylesheet" href="./style.css?v=20261207-5">
-  <script src="./gas-bridge.js?v=20261207-5"></script>
+  <link rel="stylesheet" href="./style.css?v=20261208-2">
+  <script src="./gas-bridge.js?v=20261208-2"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -637,7 +637,7 @@
 
 <script>
   // 🌟 เปลี่ยนเลขเวอร์ชันตรงนี้ทุกครั้งที่อัปเดตโค้ด ระบบจะล้างแคชเบราว์เซอร์ให้อัตโนมัติ
-  const APP_VERSION = '20261207-5';
+  const APP_VERSION = '20261208-2';
 
   const PAGE_INCLUDES = [
     ['page-allprojects',        './pages/Page_AllProjects.html'],
@@ -715,13 +715,13 @@ function logoutAndSwitchAccount() {
           window.__DESKTOP_BOOTED__ = false;
           bootDesktopApp();
         } else {
-          alert("ยืนยันตัวตนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+          Swal.fire({ icon: 'error', title: 'เข้าสู่ระบบไม่สำเร็จ', text: 'ยืนยันตัวตนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', confirmButtonText: 'ตกลง', customClass: { container: 'kanit-font' } });
           showGoogleLoginScreen();
         }
       })
       .withFailureHandler(function(err) {
         console.error("❌ ยืนยันตัวตนไม่สำเร็จ:", err);
-        alert("เข้าสู่ระบบไม่สำเร็จ: " + err.message);
+        Swal.fire({ icon: 'error', title: 'เข้าสู่ระบบไม่สำเร็จ', text: err.message, confirmButtonText: 'ตกลง', customClass: { container: 'kanit-font' } });
         showGoogleLoginScreen();
       })
       .verifyGoogleLoginAndCreateSession(response.credential);
@@ -836,7 +836,7 @@ function logoutAndSwitchAccount() {
       }
     } catch (modErr) {
       console.error("❌ โหลดโมดูล JS ล้มเหลว:", modErr);
-      alert("ไม่สามารถโหลดระบบได้ครบถ้วน: " + modErr.message);
+      Swal.fire({ icon: 'error', title: 'โหลดระบบไม่ครบถ้วน', text: modErr.message, confirmButtonText: 'ตกลง', customClass: { container: 'kanit-font' } });
     }
   }
   // สั่งเริ่มระบบแค่ครั้งเดียว

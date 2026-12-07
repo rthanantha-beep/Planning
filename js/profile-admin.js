@@ -21,12 +21,12 @@
 
     google.script.run
       .withSuccessHandler(function(res) { 
-        alert(res.message); 
+        showAppSwal(res.message); 
         btn.innerHTML = '<i class="fas fa-save"></i> <span>บันทึกการตั้งค่า</span>'; 
         btn.disabled = false; 
       })
       .withFailureHandler(function(err) { 
-        alert(err.message); 
+        showAppSwal(err.message); 
         btn.innerHTML = '<i class="fas fa-save"></i> <span>บันทึกการตั้งค่า</span>'; 
         btn.disabled = false; 
       })
@@ -76,7 +76,7 @@
     if (!file) return;
 
     if (file.size > 10 * 1024 * 1024) {
-      alert("ไฟล์รูปภาพมีขนาดใหญ่เกิน 10MB กรุณาเลือกไฟล์ที่เล็กลงครับ");
+      showAppSwal("ไฟล์รูปภาพมีขนาดใหญ่เกิน 10MB กรุณาเลือกไฟล์ที่เล็กลงครับ");
       event.target.value = '';
       return;
     }
@@ -255,7 +255,7 @@
          display.innerHTML = '<button onclick="generateLineCode()" style="background:#00b900; color:white; border:none; padding:8px 20px; border-radius:20px; font-family:\'Kanit\'; cursor:pointer; font-weight:bold;"><i class="fas fa-key"></i> สร้างรหัสเชื่อมต่อ 5 หลักอีกครั้ง</button>';
          showLineAuthModal(res.code, res.lineOaId, res.lineOaQrUrl);
       })
-      .withFailureHandler(function(err) { alert("ผิดพลาด: " + err.message); loadProfilePage(); })
+      .withFailureHandler(function(err) { showAppSwal("ผิดพลาด: " + err.message); loadProfilePage(); })
       .createLineAuthCode();
   }
 
@@ -306,8 +306,8 @@
       if (!result.isConfirmed) return;
       document.getElementById('profile-line-status').innerHTML = '<i class="fas fa-spinner fa-spin fa-2x" style="color:#e74c3c;"></i><br>กำลังยกเลิก...';
       google.script.run
-        .withSuccessHandler(function(res) { alert(res.message); loadProfilePage(); })
-        .withFailureHandler(function(err) { alert("ผิดพลาด: " + err.message); loadProfilePage(); })
+        .withSuccessHandler(function(res) { showAppSwal(res.message); loadProfilePage(); })
+        .withFailureHandler(function(err) { showAppSwal("ผิดพลาด: " + err.message); loadProfilePage(); })
         .removeLineUserID();
     });
   }
@@ -315,8 +315,8 @@
 
   function testLineOANotify() {
     google.script.run
-      .withSuccessHandler(function(res) { alert(res.message); })
-      .withFailureHandler(function(err) { alert("ไม่สามารถส่งแจ้งเตือนได้: " + err.message); })
+      .withSuccessHandler(function(res) { showAppSwal(res.message); })
+      .withFailureHandler(function(err) { showAppSwal("ไม่สามารถส่งแจ้งเตือนได้: " + err.message); })
       .testLinePushMessage();
   }
 
@@ -326,10 +326,10 @@
     let finalBase64Img = "";
 
     if (currentSigMode === 'draw') {
-      if (!hasSigned) { alert("กรุณาวาดลายเซ็นก่อนกดบันทึกครับ"); return; }
+      if (!hasSigned) { showAppSwal("กรุณาวาดลายเซ็นก่อนกดบันทึกครับ"); return; }
       finalBase64Img = signaturePadCanvas.toDataURL("image/png");
     } else {
-      if (!uploadedSignatureBase64) { alert("กรุณาอัปโหลดไฟล์รูปภาพลายเซ็นก่อนครับ"); return; }
+      if (!uploadedSignatureBase64) { showAppSwal("กรุณาอัปโหลดไฟล์รูปภาพลายเซ็นก่อนครับ"); return; }
       finalBase64Img = uploadedSignatureBase64;
     }
 
@@ -351,7 +351,7 @@
 
       google.script.run
         .withSuccessHandler(function(res) {
-           alert(res.message);
+           showAppSwal(res.message);
            btn.innerHTML = '<i class="fas fa-save"></i> บันทึกลายเซ็น';
            btn.disabled = false;
            const sigBanner = document.getElementById('missing-signature-banner');
@@ -360,7 +360,7 @@
            if (currentSigMode === 'draw') clearSignature();
         })
         .withFailureHandler(function(err) {
-           alert("ผิดพลาด: " + err.message);
+           showAppSwal("ผิดพลาด: " + err.message);
            btn.innerHTML = '<i class="fas fa-save"></i> บันทึกลายเซ็น';
            btn.disabled = false;
         })
@@ -568,11 +568,11 @@ function executeReminders() {
 
       google.script.run
         .withSuccessHandler(function(res) {
-           alert(res.message);
+           showAppSwal(res.message);
            if (btn) { btn.innerHTML = '<i class="fas fa-save"></i> บันทึกสิทธิ์เมนู'; btn.disabled = false; }
         })
         .withFailureHandler(function(err) {
-           alert("ผิดพลาด: " + err.message);
+           showAppSwal("ผิดพลาด: " + err.message);
            if (btn) { btn.innerHTML = '<i class="fas fa-save"></i> บันทึกสิทธิ์เมนู'; btn.disabled = false; }
         })
         .saveMenuPermissions(newPerms);
@@ -593,6 +593,6 @@ function loadSettings() {
         
         if (btn) { btn.innerHTML = '<i class="fas fa-save"></i> <span>บันทึกการตั้งค่า</span>'; btn.disabled = false; }
       })
-      .withFailureHandler(function(err) { alert("โหลดการตั้งค่าล้มเหลว: " + err.message); })
+      .withFailureHandler(function(err) { showAppSwal("โหลดการตั้งค่าล้มเหลว: " + err.message); })
       .getSystemSettings();
 }
