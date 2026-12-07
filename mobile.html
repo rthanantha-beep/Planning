@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js"></script>
+  <script src="./gas-bridge.js?v=20261207-2"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
@@ -413,11 +413,14 @@
       document.getElementById('main-content').style.display = 'block';
       document.getElementById('user-name').innerText = res.userName || "ผู้ใช้งานระบบ";
 
-      let rawRole = String(res.userRole || "").trim().toLowerCase();
-      let roleThai = "ครูผู้รับผิดชอบโครงการ"; 
+      window.mobileUserRole = String(res.userRole || "").trim().toLowerCase();
+      window.mobilePendingApprovals = Array.isArray(res.pendingApprovals) ? res.pendingApprovals : [];
+
+      let rawRole = window.mobileUserRole;
+      let roleThai = "ครูผู้รับผิดชอบโครงการ";
       if (rawRole.includes('admin') || rawRole.includes('แผน')) roleThai = "งานแผนงาน";
       else if (rawRole.includes('supply') || rawRole.includes('พัสดุ')) roleThai = "งานพัสดุ";
-      else if (rawRole.includes('finance') || rawRole.includes('การเงิน')) roleThai = "งานการเงิน";
+      else if (rawRole.includes('finance') || rawRole.includes('การเงิน') || rawRole.includes('งบประมาณ')) roleThai = "หัวหน้ากลุ่มบริหารงานงบประมาณ";
       else if (rawRole.includes('approver1') || rawRole.includes('หัวหน้า')) roleThai = "หัวหน้างาน (A1)";
       else if (rawRole.includes('approver2') || rawRole.includes('รอง')) roleThai = "รองผู้อำนวยการ (A2)";
       else if (rawRole.includes('approver3') || rawRole.includes('ผอ')) roleThai = "ผู้อำนวยการ (A3)";
@@ -427,7 +430,7 @@
 
       let totalProjects = res.projects ? res.projects.length : 0;
       let pendingBillsCount = 0;
-      let pendingApprovalsCount = res.pendingApprovals ? res.pendingApprovals.length : 0;
+      let pendingApprovalsCount = window.mobilePendingApprovals.length;
 
       // ===================================
       // 1. โครงการของฉัน (ผง.1) - โค้ดสำหรับ Mobile
@@ -620,7 +623,7 @@
              let typeTag = isProject
                ? '<span style="background:#3498db; color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem;">ผง.1 โครงการ</span>'
                : (isAmend
-                   ? '<span style="background:#8e44ad; color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem;">ผง.3 เปลี่ยนแปลง</span>'
+                   ? `<span style="background:#8e44ad; color:white; padding:2px 8px; border-radius:4px; font-size:0.7rem;">ผง.3 ด่าน ${a.amendStageNo || 4}/4</span>`
                    : '<span style="background:#e67e22; color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem;">ผง.2 เบิกจ่าย</span>');
 
              let cardClass = isProject ? 'approval-proj' : (isAmend ? 'approval-amend' : 'approval-disb');
@@ -681,8 +684,11 @@
                    amendListHtml = `<div style="font-size:0.82rem; color:#7f8c8d; margin-top:4px;">ไม่มีตารางเปรียบเทียบรายการย่อย</div>`;
                 }
 
+                let addSrcNote = a.addSource
+                  ? `<div style="font-size:0.8rem; color:#2980b9; margin-top:4px; font-weight:normal;"><i class="fas fa-tags"></i> กองเงินสมทบที่งานแผนระบุ: <b>${a.addSource}</b></div>`
+                  : '';
                 let addBudgetHtml = a.isAddBudget === 'increase'
-                  ? `<div style="background:#fdedec; color:#c0392b; border:1px solid #f5b7b1; padding:8px 10px; border-radius:6px; margin-top:8px; font-size:0.85rem; font-weight:bold;"><i class="fas fa-plus-circle"></i> ขอสมทบงบประมาณเพิ่ม: ${Number(a.addAmount || 0).toLocaleString()} ฿</div>`
+                  ? `<div style="background:#fdedec; color:#c0392b; border:1px solid #f5b7b1; padding:8px 10px; border-radius:6px; margin-top:8px; font-size:0.85rem; font-weight:bold;"><i class="fas fa-plus-circle"></i> ขอสมทบงบประมาณเพิ่ม: ${Number(a.addAmount || 0).toLocaleString()} ฿${addSrcNote}</div>`
                   : `<div style="background:#eafaf1; color:#1e8449; padding:6px 10px; border-radius:6px; margin-top:8px; font-size:0.82rem;"><i class="fas fa-check-circle"></i> ใช้งบประมาณวงเงินเดิม (${Number(a.total || 0).toLocaleString()} ฿)</div>`;
 
                 detailBoxHtml = `
@@ -1424,7 +1430,7 @@ function toggleSelectAll(selectAllCheckbox) {
                "ใบเสนอราคาไม่ถูกต้อง / ร้านค้าไม่มีใบทะเบียนพาณิชย์",
                "โปรดระบุเหตุผลความจำเป็นในการจัดซื้อให้ชัดเจนขึ้น"
            ];
-       } else if (roleText.includes('การเงิน')) {
+       } else if (roleText.includes('การเงิน') || roleText.includes('งบประมาณ')) {
            approveArr = [
                "ตรวจสอบแหล่งเงินและหมวดหมู่รายจ่ายถูกต้อง",
                "มีเม็ดเงิน/สภาพคล่องเพียงพอต่อการเบิกจ่ายตามระเบียบ"
@@ -1582,20 +1588,52 @@ function toggleSelectAll(selectAllCheckbox) {
     }
 
 // ==========================================
-    // 🌟 4. ระบบกดอนุมัติ / ตีกลับ ผง.3 (เปลี่ยนแปลงโครงการ)
+    // 🌟 4. ระบบกดอนุมัติ / ตีกลับ ผง.3 (ครบทั้ง 4 ด่าน + เลือกกองเงินงบกลางสำหรับด่าน 1)
     // ==========================================
     function handleAmendApproval(projectId, action) {
+      const item = (window.mobilePendingApprovals || []).find(x => x.type === 'amendment' && x.reqId === projectId) || {};
+      const role = item.amendStageRole || 'a3';
+      const stageNo = item.amendStageNo || 4;
+      const roleName = item.amendStageName || 'ผู้อำนวยการโรงเรียน';
+      const needsSourcePick = (action === 'approve' && role === 'admin' && item.isAddBudget === 'increase');
+
+      const nextHintMap = {
+        admin: 'ส่งต่อไปยังหัวหน้ากลุ่มบริหารงานงบประมาณ (ด่าน 2)',
+        finance: 'ส่งต่อไปยังรองผู้อำนวยการโรงเรียน (ด่าน 3)',
+        a2: 'ส่งต่อไปยังผู้อำนวยการโรงเรียน (ด่าน 4)',
+        a3: 'อนุมัติสมบูรณ์ (และโอนงบสมทบอัตโนมัติหากขอเพิ่มงบ)'
+      };
+
       let swalTitle = action === 'approve'
-        ? '<span style="color:#8e44ad;"><i class="fas fa-check-circle"></i> ยืนยันอนุมัติเปลี่ยนแปลง (ผง.3)</span>'
-        : '<span style="color:#e74c3c;"><i class="fas fa-undo"></i> ตีกลับคำร้อง ผง.3?</span>';
+        ? `<span style="color:#8e44ad;"><i class="fas fa-check-circle"></i> อนุมัติ ผง.3 (ด่าน ${stageNo}/4)</span>`
+        : `<span style="color:#e74c3c;"><i class="fas fa-undo"></i> ตีกลับคำร้อง ผง.3?</span>`;
       let btnColor = action === 'approve' ? '#27ae60' : '#e74c3c';
-      let btnText = action === 'approve' ? 'บันทึกและอนุมัติ ผง.3' : 'ตีกลับแก้ไข';
+      let btnText = action === 'approve' ? (role === 'a3' ? 'อนุมัติสมบูรณ์' : 'เห็นควรอนุมัติ / ส่งต่อ') : 'ตีกลับแก้ไข';
       let defaultCommentsHtml = getRoleBasedCheckboxes(action);
+
+      let sourcePickerHtml = needsSourcePick ? `
+        <div style="text-align:left; background:#fdf2e9; border:1px solid #f5b041; border-radius:8px; padding:10px; margin-bottom:10px;">
+          <div style="font-weight:bold; color:#d35400; font-size:0.86rem; margin-bottom:5px;">
+            <i class="fas fa-hand-holding-usd"></i> ขอเพิ่มงบ ${Number(item.addAmount || 0).toLocaleString()} บาท — เลือกกองเงินงบกลาง <span style="color:red;">*</span>
+          </div>
+          <select id="swal-amend-source" style="width:100%; padding:8px; border:1px solid #d35400; border-radius:6px; font-family:'Kanit'; font-size:0.88rem; background:#fff;">
+            <option value="">-- กำลังโหลดกองเงินงบกลาง... --</option>
+          </select>
+        </div>` : '';
+
+      let stageSubtitle = action === 'approve'
+        ? `<div style="font-size:0.8rem; color:#1e8449; background:#eafaf1; padding:6px 8px; border-radius:6px; margin-bottom:10px;">${nextHintMap[role] || ''}</div>`
+        : '';
 
       Swal.fire({
         title: swalTitle,
         html: `
-          <div style="font-size:0.9rem; color:#7f8c8d; margin-bottom:10px;">รหัสโครงการ: ${projectId}</div>
+          <div style="font-size:0.88rem; color:#7f8c8d; margin-bottom:6px;">
+            <b>${item.projectName || projectId}</b><br>
+            <span style="font-size:0.78rem;">บทบาท: ${roleName}</span>
+          </div>
+          ${stageSubtitle}
+          ${sourcePickerHtml}
           ${defaultCommentsHtml}
           <div style="text-align:left; font-weight:bold; color:#2c3e50; font-size:0.92rem; margin-bottom:5px;">
             ความเห็นเพิ่มเติม ${action === 'approve' ? '(ถ้ามี)' : '<span style="color:red;">*</span>'}:
@@ -1608,6 +1646,30 @@ function toggleSelectAll(selectAllCheckbox) {
         cancelButtonText: 'ยกเลิก',
         confirmButtonText: btnText,
         customClass: { container: 'kanit-font' },
+        didOpen: () => {
+          if (needsSourcePick) {
+            const targetYear = String(projectId).substring(0, 2);
+            const sel = document.getElementById('swal-amend-source');
+            google.script.run
+              .withSuccessHandler(data => {
+                if (!sel) return;
+                let opt = '<option value="">-- เลือกกองเงินจากงบกลาง --</option>';
+                if (data && data.summary && data.summary.length > 0) {
+                  data.summary.forEach(s => {
+                    const selected = (item.addSource && item.addSource === s.source) ? 'selected' : '';
+                    opt += `<option value="${s.source}" ${selected}>${s.source} (เหลือ ${Number(s.balance).toLocaleString()} บ.)</option>`;
+                  });
+                } else {
+                  opt = '<option value="">-- ไม่พบกองเงินงบกลางปี ' + targetYear + ' --</option>';
+                }
+                sel.innerHTML = opt;
+              })
+              .withFailureHandler(err => {
+                if (sel) sel.innerHTML = `<option value="">โหลดกองเงินไม่สำเร็จ: ${err.message}</option>`;
+              })
+              .getCentralBudgetDashboard(targetYear);
+          }
+        },
         preConfirm: () => {
           const selectedCbs = Array.from(document.querySelectorAll('.quick-comment-cb:checked')).map(cb => cb.value);
           const typedComment = document.getElementById('swal-amend-comment').value.trim();
@@ -1617,11 +1679,21 @@ function toggleSelectAll(selectAllCheckbox) {
             finalComment = finalComment ? (finalComment + "\n(เพิ่มเติม: " + typedComment + ")") : typedComment;
           }
 
+          let chosenSource = item.addSource || '';
+          if (needsSourcePick) {
+            const sel = document.getElementById('swal-amend-source');
+            chosenSource = sel ? sel.value : '';
+            if (!chosenSource) {
+              Swal.showValidationMessage('กรุณาเลือกกองเงินงบกลางที่จะดึงมาสมทบครับ');
+              return false;
+            }
+          }
+
           if (action !== 'approve' && !finalComment) {
             Swal.showValidationMessage('กรุณาเลือกข้อความด่วน หรือระบุเหตุผลในการตีกลับครับ');
             return false;
           }
-          return finalComment || "";
+          return { comment: finalComment || "", addSource: chosenSource };
         }
       }).then((result) => {
         if (result.isConfirmed) {
@@ -1632,10 +1704,10 @@ function toggleSelectAll(selectAllCheckbox) {
             .submitAmendReviewDecision({
               projectId: projectId,
               action: action,
-              comment: result.value,
-              role: 'a3',
-              roleName: 'ผู้อำนวยการ',
-              addSource: '',
+              comment: result.value.comment,
+              role: role,
+              roleName: roleName,
+              addSource: result.value.addSource,
               authKey: getActiveAuthKey()
             });
         }
