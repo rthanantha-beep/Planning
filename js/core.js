@@ -194,6 +194,7 @@ function updateNavBadges(force = false) {
       
       setBadge('badge-approve', counts.approve);
       setBadge('badge-disb', counts.disbApprove);
+      setBadge('badge-amendment', counts.amendment);
       setBadge('badge-supply', counts.supplyDocs);
       setBadge('badge-owner-disb', counts.ownerApprove); // 🌟 แจ้งเตือนเจ้าของโครงการ
       
@@ -599,6 +600,7 @@ window.onload = async function() {
     };
     setBadge('badge-approve', counts.approve);
     setBadge('badge-disb', counts.disbApprove);
+    setBadge('badge-amendment', counts.amendment);
     setBadge('badge-supply', counts.supplyDocs);
     setBadge('badge-owner-disb', counts.ownerApprove);
     setBadge('badge-recon', (counts.recon || 0) + (counts.planningExpense || 0));

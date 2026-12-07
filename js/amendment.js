@@ -103,6 +103,17 @@ function loadAmendmentDocs() {
         `;
       });
       tbody.innerHTML = html;
+
+      // อัปเดตตัวเลขแจ้งเตือนที่เมนู "ทะเบียนคำร้อง (ผง.3)" ให้ตรงกับคิวของฉันทันที
+      const myQueueCount = data.filter(it => {
+        const st = getAmendStageInfo_(it.reqStatus);
+        return st.roleKey && canCurrentUserReviewAmendStage_(st.roleKey);
+      }).length;
+      const amendBadge = document.getElementById('badge-amendment');
+      if (amendBadge) {
+        amendBadge.innerText = myQueueCount;
+        amendBadge.style.display = myQueueCount > 0 ? 'inline-block' : 'none';
+      }
     })
     .withFailureHandler(function(err) {
       tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: red; padding: 20px;">เกิดข้อผิดพลาด: ${err.message}</td></tr>`;
