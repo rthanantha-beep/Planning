@@ -648,51 +648,69 @@
 
   window.handleToggleSupplyBill = function(reqId, billId, isChecked) {
     const found = findRecordInCache(reqId);
+    let projName = 'ไม่ระบุชื่อโครงการ';
+    let reqName = '-';
+    let allBillsChecked = false;
+    let missingCount = 0;
+    let allItemsMatched = false;
+
     if (found) {
-      const targetBill = (found.item.bills || []).find(b => b.billId === billId);
+      const item = found.item;
+      projName = item.projectName || 'ไม่ระบุชื่อโครงการ';
+      reqName = item.requesterName || '-';
+
+      const targetBill = (item.bills || []).find(b => b.billId === billId);
       if (targetBill) targetBill.isChecked = isChecked;
 
-      found.item.checkedBillCount = (found.item.bills || []).filter(b => b.isChecked).length;
-      found.item.uncheckedBillCount = (found.item.bills || []).length - found.item.checkedBillCount;
+      item.checkedBillCount = (item.bills || []).filter(b => b.isChecked).length;
+      item.uncheckedBillCount = (item.bills || []).length - item.checkedBillCount;
 
-      const destKey = found.item.uncheckedBillCount > 0 ? 'actionNeeded' : 'waitingMoreBills';
+      allBillsChecked = item.uncheckedBillCount === 0 && (item.bills || []).length > 0;
+      missingCount = Array.isArray(item.missingItems) ? item.missingItems.length : 0;
+      allItemsMatched = (Number(item.activeItemCount) || 0) > 0 && missingCount === 0;
+
+      const destKey = item.uncheckedBillCount > 0 ? 'actionNeeded' : 'waitingMoreBills';
       if (found.listKey !== destKey && found.listKey !== 'completed') {
         window.supplyDocsDataCache[found.listKey].splice(found.idx, 1);
-        window.supplyDocsDataCache[destKey].unshift(found.item);
+        window.supplyDocsDataCache[destKey].unshift(item);
       }
+      const yrKey = (document.getElementById('supply-year-filter')?.value) || '70';
+      try { sessionStorage.setItem('SOPON_SUPPLY_INBOX_' + yrKey, JSON.stringify(window.supplyDocsDataCache)); } catch (e) {}
       syncGlobalSupplyData(window.supplyDocsDataCache);
       window.renderSupplyDocsView();
       updateSupplySidebarBadge();
     }
 
+    // 🌟 เด้งหน้าต่างถาม/แจ้งเตือนทันทีที่ติ๊กบิลใบสุดท้าย ไม่ต้องรอ Server ตอบกลับ
+    if (isChecked && allBillsChecked && allItemsMatched) {
+      Swal.fire({
+        icon: 'question',
+        title: 'ครบทุกบิลและทุกรายการแล้ว!',
+        html: `คำขอเบิกโครงการ <b>${escHtml(projName)}</b><br>ของ <b>${escHtml(reqName)}</b> จัดทำเอกสารครบทุกใบแล้ว<br>ต้องการย้ายไปแท็บ <b>"เบิกจ่ายแล้ว"</b> เลยหรือไม่?`,
+        showCancelButton: true,
+        confirmButtonText: '✅ ย้ายไปเบิกจ่ายแล้ว',
+        cancelButtonText: '⏳ พักไว้ที่ "รอแนบบิล"',
+        confirmButtonColor: '#27ae60',
+        cancelButtonColor: '#7f8c8d',
+        customClass: { container: 'kanit-font' }
+      }).then(ans => {
+        if (ans.isConfirmed) window.handleSupplyJobAction(reqId, 'complete', true);
+      });
+    } else if (isChecked && allBillsChecked && missingCount > 0) {
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: `ย้ายไปแท็บ "รอแนบบิล" แล้ว (ยังขาด ${missingCount} รายการ)`,
+        html: `<div style="font-size:0.85rem;">คำขอเบิกโครงการ <b>${escHtml(projName)}</b><br>ของ <b>${escHtml(reqName)}</b></div>`,
+        showConfirmButton: false,
+        timer: 3200,
+        customClass: { container: 'kanit-font' }
+      });
+    }
+
+    // บันทึกลงชีตเบื้องหลังเงียบๆ
     google.script.run
-      .withSuccessHandler(res => {
-        if (isChecked && res.allBillsChecked && res.allItemsMatched) {
-          Swal.fire({
-            icon: 'question',
-            title: 'ครบทุกบิลและทุกรายการแล้ว!',
-            html: `คำขอ <b>${escHtml(reqId)}</b> จัดทำเอกสารบิลครบทุกใบและผูกครบทุกรายการแล้ว<br>ต้องการย้ายไปแท็บ <b>"เบิกจ่ายแล้ว"</b> เลยหรือไม่?`,
-            showCancelButton: true,
-            confirmButtonText: '✅ ย้ายไปเบิกจ่ายแล้ว',
-            cancelButtonText: '⏳ พักไว้ที่ "รอแนบบิล"',
-            confirmButtonColor: '#27ae60',
-            cancelButtonColor: '#7f8c8d',
-            customClass: { container: 'kanit-font' }
-          }).then(ans => {
-            if (ans.isConfirmed) window.handleSupplyJobAction(reqId, 'complete', true);
-          });
-        } else if (isChecked && res.allBillsChecked && res.missingItemsCount > 0) {
-          Swal.fire({
-            toast: true,
-            position: 'top-end',
-            icon: 'success',
-            title: `ย้าย ${reqId} ไปแท็บ "รอแนบบิล" แล้ว (ยังขาด ${res.missingItemsCount} รายการ)`,
-            showConfirmButton: false,
-            timer: 2800,
-            customClass: { container: 'kanit-font' }
-          });
-        }
-      })
       .withFailureHandler(err => {
         Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: err.message, customClass: { container: 'kanit-font' } });
         window.loadSupplyDocsInbox(true);
@@ -701,6 +719,10 @@
   };
 
   window.handleSupplyJobAction = function(reqId, action, skipConfirm) {
+    const foundInit = findRecordInCache(reqId);
+    const projName = (foundInit && foundInit.item && foundInit.item.projectName) ? foundInit.item.projectName : 'ไม่ระบุชื่อโครงการ';
+    const reqName = (foundInit && foundInit.item && foundInit.item.requesterName) ? foundInit.item.requesterName : '-';
+
     const runAction = () => {
       const found = findRecordInCache(reqId);
       if (found) {
@@ -716,23 +738,25 @@
           const destKey = found.item.uncheckedBillCount > 0 ? 'actionNeeded' : 'waitingMoreBills';
           window.supplyDocsDataCache[destKey].unshift(found.item);
         }
+        const yrKey = (document.getElementById('supply-year-filter')?.value) || '70';
+        try { sessionStorage.setItem('SOPON_SUPPLY_INBOX_' + yrKey, JSON.stringify(window.supplyDocsDataCache)); } catch (e) {}
         syncGlobalSupplyData(window.supplyDocsDataCache);
         window.renderSupplyDocsView();
         updateSupplySidebarBadge();
       }
 
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: action === 'complete' ? 'ย้ายไปแท็บ "เบิกจ่ายแล้ว" เรียบร้อย' : 'ดึงกลับมาที่ตะกร้างานเรียบร้อย',
+        html: `<div style="font-size:0.85rem;">คำขอเบิกโครงการ <b>${escHtml(projName)}</b><br>ของ <b>${escHtml(reqName)}</b></div>`,
+        timer: 2600,
+        showConfirmButton: false,
+        customClass: { container: 'kanit-font' }
+      });
+
       google.script.run
-        .withSuccessHandler(res => {
-          Swal.fire({
-            toast: true,
-            position: 'top-end',
-            icon: 'success',
-            title: res.message,
-            timer: 2000,
-            showConfirmButton: false,
-            customClass: { container: 'kanit-font' }
-          });
-        })
         .withFailureHandler(err => {
           Swal.fire({ icon: 'error', title: 'ผิดพลาด', text: err.message, customClass: { container: 'kanit-font' } });
           window.loadSupplyDocsInbox(true);
@@ -742,15 +766,15 @@
 
     if (skipConfirm) { runAction(); return; }
 
-    const title = action === 'complete' ? `ย้าย ${reqId} ไปแท็บ "เบิกจ่ายแล้ว"?` : `ดึง ${reqId} กลับมาทำใหม่?`;
-    const text = action === 'complete'
-      ? 'ยืนยันปิดจ๊อบการจัดทำเอกสารของคำขอนี้'
-      : 'รายการนี้จะถูกดึงกลับไปที่ตะกร้างาน';
+    const title = action === 'complete' ? 'ย้ายไปแท็บ "เบิกจ่ายแล้ว"?' : 'ดึงคำขอเบิกกลับมาทำใหม่?';
+    const htmlMsg = action === 'complete'
+      ? `คำขอเบิกโครงการ <b>${escHtml(projName)}</b><br>ของ <b>${escHtml(reqName)}</b><br><span style="font-size:0.88rem; color:#566573;">ยืนยันปิดจ๊อบการจัดทำเอกสารของคำขอเบิกนี้</span>`
+      : `คำขอเบิกโครงการ <b>${escHtml(projName)}</b><br>ของ <b>${escHtml(reqName)}</b><br><span style="font-size:0.88rem; color:#566573;">รายการนี้จะถูกดึงกลับไปที่ตะกร้างาน</span>`;
 
     Swal.fire({
       icon: 'question',
       title: title,
-      text: text,
+      html: htmlMsg,
       showCancelButton: true,
       confirmButtonText: action === 'complete' ? 'ยืนยันเบิกจ่ายแล้ว' : 'ยืนยันดึงกลับ',
       cancelButtonText: 'ยกเลิก',
