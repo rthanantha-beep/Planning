@@ -4,8 +4,6 @@
 // ==========================================================================
 
 
-
-
   // ==========================================
   // ระบบงบกลาง
   // ==========================================
@@ -173,207 +171,37 @@
     if (form.fromId.value === form.toId.value) { alert("ต้นทางและปลายทางไม่สามารถเป็นโครงการเดียวกันได้"); return; }
     
     const amountStr = Number(form.amount.value).toLocaleString();
-    if (!confirm(`ยืนยันการโอนเงิน ${amountStr} บาท จาก ${form.fromId.value} ไปยัง ${form.toId.value} ใช่หรือไม่?`)) return;
-
-    const btn = document.getElementById('btn-submit-transfer');
-    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึก...';
-
-    const formData = { source: form.source.value, fromId: form.fromId.value, toId: form.toId.value, amount: form.amount.value, reason: form.reason.value };
-
-    google.script.run
-      .withSuccessHandler(function(res) {
-        alert(res.message); document.getElementById('transferBudgetModal').style.display = 'none'; form.reset();
-        btn.disabled = false; btn.innerHTML = '<i class="fas fa-check-circle"></i> ยืนยันการโอนเงิน';
-        loadBudgetAdminDashboard(); 
-      })
-      .withFailureHandler(function(err) {
-        alert("ผิดพลาด: " + err.message);
-        btn.disabled = false; btn.innerHTML = '<i class="fas fa-check-circle"></i> ยืนยันการโอนเงิน';
-      })
-      .executeBudgetTransfer(formData);
-  }
-
-
-  // ==========================================
-  // ระบบกระทบยอดบัญชี
-  // ==========================================
-  function loadReconciliationDashboard() {
-    const tbody = document.getElementById('recon-tbody');
-    if(!tbody) return;
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 40px; color:#7f8c8d;"><i class="fas fa-spinner fa-spin fa-2x"></i><br>กำลังดึงข้อมูลระบบบัญชี...</td></tr>`;
-
-    google.script.run
-      .withSuccessHandler(function(data) {
-         globalReconData = data; isReconSortAsc = true; 
-         updateSortButtonUI(); renderReconciliationTable();
-      })
-      .withFailureHandler(function(err) { tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color:red; padding:20px;">เกิดข้อผิดพลาด: ${err.message}</td></tr>`; })
-      .getReconciliationList();
-  }
-
-
-  function renderReconciliationTable() {
-    const tbody = document.getElementById('recon-tbody');
-    if (globalReconData.length === 0) { tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 30px; color:#95a5a6;">ไม่มีรายการรอการกระทบยอด</td></tr>`; return; }
-
-    let html = '';
-    globalReconData.forEach(item => {
-       let reconBadgeColor = item.reconStatus === 'รอแนบบิล' ? '#f39c12' : (item.reconStatus === 'รอกระทบยอด' ? '#3498db' : '#27ae60');
-       let billsHtml = '';
-       if (item.bills && item.bills.length > 0) {
-           item.bills.forEach((b, index) => {
-               billsHtml += `<button onclick="window.open('${b.url}', '_blank')" style="background:#2980b9; color:white; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; font-size:0.8rem; margin:2px;"><i class="fas fa-external-link-alt"></i> บิล ${index + 1} (${Number(b.amount).toLocaleString()} บ.)</button>`;
-           });
-       } else { billsHtml = `<span style="color:#e74c3c; font-size:0.85rem;"><i class="fas fa-exclamation-circle"></i> ยังไม่ส่งบิล</span>`; }
-
-       let actionBtn = '';
-       if (item.reconStatus === 'รอกระทบยอด') {
-           actionBtn = `<button onclick="openReconActionModal('${item.reqId}', ${item.total})" style="background:#8e44ad; color:white; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; font-weight:bold; font-family:'Kanit'; width:100%;"><i class="fas fa-tasks"></i> ตรวจสอบ</button>`;
-       } else if (item.reconStatus === 'กระทบยอดแล้ว') { actionBtn = `<span style="color:#27ae60; font-weight:bold; font-size:0.9rem;"><i class="fas fa-check-circle"></i> เรียบร้อย</span>`; } 
-       else { actionBtn = `<span style="color:#95a5a6; font-size:0.85rem;">รอผู้ขอเบิก</span>`; }
-
-       html += `
-         <tr style="border-bottom: 1px solid #ecf0f1;">
-            <td style="padding: 12px; color:#7f8c8d; font-size:0.9rem;">${item.timestamp || '-'}</td>
-            <td style="padding: 12px;"><div style="font-weight:bold; color:#2c3e50;">${item.reqId}</div><div style="font-size:0.85rem; color:#8e44ad;"><i class="fas fa-user"></i> ${item.requester}</div></td>
-            <td style="padding: 12px; text-align:right; font-weight:bold; color:#c0392b;">${Number(item.total).toLocaleString()}</td>
-            <td style="padding: 12px; text-align:center;"><span style="background:${reconBadgeColor}; color:white; padding:4px 10px; border-radius:12px; font-size:0.85rem; font-weight:bold;">${item.reconStatus}</span></td>
-            <td style="padding: 12px; text-align:center;"><div style="display:flex; flex-wrap:wrap; justify-content:center; gap:5px;">${billsHtml}</div></td>
-            <td style="padding: 12px; text-align:center;">${actionBtn}</td>
-         </tr>`;
-    });
-    tbody.innerHTML = html;
-  }
-
-
-  function toggleReconSort() { isReconSortAsc = !isReconSortAsc; globalReconData.reverse(); updateSortButtonUI(); renderReconciliationTable(); }
-
-
-  function updateSortButtonUI() {
-    const btn = document.getElementById('btn-sort-recon');
-    if(!btn) return;
-    if (isReconSortAsc) { btn.innerHTML = `<i class="fas fa-sort-amount-down"></i> เรียงจาก: เก่าสุดอยู่บน`; btn.style.background = "#34495e"; } 
-    else { btn.innerHTML = `<i class="fas fa-sort-amount-up"></i> เรียงจาก: ใหม่สุดอยู่บน`; btn.style.background = "#e67e22"; }
-  }
-
-
-  // =========================================================================
-// 🌟 ส่วนหน้าต่างตรวจสอบบิล (เปลี่ยนลิงก์ให้กลายเป็นปุ่มกด)
-// =========================================================================
-function openReconActionModal(reqId, requestedTotal) {
-   document.getElementById('recon-action-req-id').value = reqId;
-   
-   // ทำความสะอาดข้อความ ป้องกัน undefined และตัดลูกน้ำออกก่อนแปลงเป็นตัวเลข
-   let cleanTotal = Number(String(requestedTotal || "0").replace(/,/g, '')) || 0;
-   
-   document.getElementById('recon-action-total-display').innerText = cleanTotal.toLocaleString('th-TH');
-   
-   let defaultActual = 0;
-   const reqData = globalReconData.find(d => d.reqId === reqId);
-   
-   // 🌟 1. สร้างปุ่มลิงก์บิล 🌟
-   let billsHtml = '';
-   if (reqData && reqData.bills && reqData.bills.length > 0) { 
-       reqData.bills.forEach((b, idx) => {
-           defaultActual += (Number(b.amount) || 0);
-           
-           // แปลง URL ให้เป็นปุ่มพร้อมยอดเงิน
-           billsHtml += `
-             <a href="${b.url}" target="_blank" style="display:inline-flex; align-items:center; gap:8px; margin:5px; padding:8px 12px; background:#3498db; color:white; border-radius:6px; text-decoration:none; font-size:0.95rem; font-weight:bold; box-shadow:0 2px 4px rgba(0,0,0,0.1); transition: 0.2s;">
-                <i class="fas fa-file-invoice"></i> บิลใบที่ ${idx + 1} 
-                <span style="background:rgba(0,0,0,0.2); padding:2px 6px; border-radius:4px; font-size:0.85rem;">${Number(b.amount).toLocaleString()} ฿</span>
-             </a>`;
-       });
-   } else {
-       billsHtml = `<div style="color:#e74c3c; font-size:0.9rem; font-weight:bold;"><i class="fas fa-exclamation-triangle"></i> ไม่พบรูปบิลที่แนบมาในระบบ</div>`;
-   }
-   
-   // นำปุ่มบิลไปแสดงในกล่อง
-   document.getElementById('recon-bills-container').innerHTML = billsHtml;
-
-   // 🌟 2. ดึงยอดรวมที่ครูกรอกตอนส่งบิล มาเป็นค่าตั้งต้นให้บัญชี
-   document.getElementById('recon-actual-amount').value = defaultActual > 0 ? defaultActual : cleanTotal;
-   document.getElementById('recon-comment').value = '';
-   document.getElementById('reconActionModal').style.display = 'flex';
-}
-
-
- function submitReconAction(action) {
-  const reqId = document.getElementById('recon-action-req-id').value;
-  
-  // 🌟 แก้ไข: ดึงข้อความมาแปลงเป็น String ก่อนใช้ .replace ป้องกันบั๊ก undefined
-  let displayTotalStr = document.getElementById('recon-action-total-display').innerText;
-  const requestedTotal = Number(String(displayTotalStr || "0").replace(/,/g, '')) || 0;
-  
-  const actualAmount = Number(document.getElementById('recon-actual-amount').value);
-  const comment = document.getElementById('recon-comment').value.trim();
-  
-  if (action === 'reject' && !comment) { 
-      Swal.fire({
-          icon: 'warning',
-          title: 'โปรดระบุเหตุผล',
-          text: 'กรุณาระบุหมายเหตุหรือเหตุผล เพื่อให้ผู้เบิกทราบว่าต้องแก้ไขอะไรครับ',
-          confirmButtonColor: '#e74c3c',
-          customClass: { container: 'kanit-font' }
-      });
-      return; 
-  }
-
-  let topupAmount = 0;
-  let confirmTitle = action === 'approve' ? 'ยืนยันการกระทบยอด?' : 'ยืนยันการตีกลับ?';
-  let confirmText = action === 'approve' ? `ยอดใช้จ่ายจริงคือ ${actualAmount.toLocaleString()} บาท ใช่หรือไม่?` : 'ยืนยันการตีกลับให้ผู้เบิกแก้ไขบิล ใช่หรือไม่?';
-  let btnColor = action === 'approve' ? '#27ae60' : '#e74c3c';
-  let btnText = action === 'approve' ? 'ใช่, กระทบยอดเลย!' : 'ใช่, ตีกลับเลย!';
-
-  // ถ้าเป็นการอนุมัติ และ จ่ายจริง > ขอเบิก
-  if (action === 'approve' && actualAmount > requestedTotal) {
-      topupAmount = actualAmount - requestedTotal; 
-      confirmTitle = '⚠️ ยอดเบิกเกินกว่าที่ขอไว้!';
-      confirmText = `ยอดจ่ายจริง (${actualAmount.toLocaleString()} ฿) สูงกว่าที่ขอเบิกไว้ (${requestedTotal.toLocaleString()} ฿) \n\nต้องการให้ระบบดึง "งบอำนวยการกลาง" มาสมทบส่วนต่าง ${topupAmount.toLocaleString()} บาท อัตโนมัติหรือไม่?`;
-      btnColor = '#f39c12';
-      btnText = 'ใช่, สมทบงบและกระทบยอด!';
-  }
-
-  Swal.fire({
-      title: confirmTitle,
-      text: confirmText,
-      icon: topupAmount > 0 ? 'warning' : 'question',
+    Swal.fire({
+      icon: 'question',
+      title: 'ยืนยันการโอนเงิน?',
+      html: `โอนเงินจำนวน <b>${amountStr} บาท</b><br>จาก <b>${form.fromId.value}</b> ไปยัง <b>${form.toId.value}</b>`,
       showCancelButton: true,
-      confirmButtonColor: btnColor,
-      cancelButtonColor: '#bdc3c7',
-      confirmButtonText: btnText,
+      confirmButtonText: 'ยืนยันการโอนเงิน',
       cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#27ae60',
+      cancelButtonColor: '#bdc3c7',
       customClass: { container: 'kanit-font' }
-  }).then((result) => {
-      if (result.isConfirmed) {
-          document.getElementById('reconActionModal').style.display = 'none';
-          const tbody = document.getElementById('recon-tbody');
-          if (tbody) {
-              tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 40px; color:#2980b9;"><i class="fas fa-spinner fa-spin fa-2x"></i><br>กำลังบันทึกข้อมูลและปรับปรุงงบประมาณ...</td></tr>`;
-          }
+    }).then(result => {
+      if (!result.isConfirmed) return;
+      const btn = document.getElementById('btn-submit-transfer');
+      btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึก...';
 
-          google.script.run
-            .withSuccessHandler(function(res) { 
-                Swal.fire({ icon: 'success', title: 'สำเร็จ', text: res.message, customClass: { container: 'kanit-font' } });
-                loadReconciliationDashboard(); 
-            })
-            .withFailureHandler(function(err) { 
-                Swal.fire({ icon: 'error', title: 'ผิดพลาด', text: err.message, customClass: { container: 'kanit-font' } });
-                loadReconciliationDashboard(); 
-            })
-            .processReconciliationDecision(reqId, action, actualAmount, comment, topupAmount); 
-      }
-  });
-}
+      const formData = { source: form.source.value, fromId: form.fromId.value, toId: form.toId.value, amount: form.amount.value, reason: form.reason.value };
 
-// =========================================================================
-// 🌟 ส่วนของบัญชี: บันทึกบิล (ลงตะกร้า)
-// =========================================================================
-function openFinanceInputModal() {
-  document.getElementById('finance-expense-tbody').innerHTML = '';
-  addFinanceRow();
-  document.getElementById('financeInputModal').style.display = 'flex';
-}
+      google.script.run
+        .withSuccessHandler(function(res) {
+          Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, customClass: { container: 'kanit-font' } });
+          document.getElementById('transferBudgetModal').style.display = 'none'; form.reset();
+          btn.disabled = false; btn.innerHTML = '<i class="fas fa-check-circle"></i> ยืนยันการโอนเงิน';
+          loadBudgetAdminDashboard();
+        })
+        .withFailureHandler(function(err) {
+          Swal.fire({ icon: 'error', title: 'ผิดพลาด', text: err.message, customClass: { container: 'kanit-font' } });
+          btn.disabled = false; btn.innerHTML = '<i class="fas fa-check-circle"></i> ยืนยันการโอนเงิน';
+        })
+        .executeBudgetTransfer(formData);
+    });
+  }
 
 
 function addFinanceRow() {
@@ -450,75 +278,6 @@ function submitFinanceExpenses() {
     .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
     .savePendingExpenses(expenses); // ส่ง Object ที่มี source ไปให้หลังบ้าน
 }
-
-// =========================================================================
-// 🌟 ส่วนของแผนงาน: ตัดยอดบิล
-// =========================================================================
-let planPendingBills = [];
-
-let planProjectOptions = '';
-
-
-function openPlanAssignModal() {
-  document.getElementById('planAssignModal').style.display = 'flex';
-  const tbody = document.getElementById('plan-assign-tbody');
-  tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px;">กำลังโหลดข้อมูล...</td></tr>';
-  
-  // 1. โหลดโครงการที่อนุมัติแล้วมาเตรียมไว้ทำ Dropdown
-  google.script.run.withSuccessHandler(projects => {
-      planProjectOptions = '<option value="">-- รอแผนงานเลือกโครงการ --</option>';
-      projects.forEach(p => { planProjectOptions += `<option value="${p.id}">[${p.id}] ${p.name}</option>`; });
-      
-      // 2. โหลดบิลที่ค้างอยู่ในตะกร้า
-      google.script.run.withSuccessHandler(bills => {
-          planPendingBills = bills;
-          renderPlanAssignTable();
-      }).getPendingExpenses();
-
-  }).getActiveApprovedProjects();
-}
-
-
-
-function submitPlanAssignments() {
-  const rows = document.querySelectorAll('#plan-assign-tbody tr[data-expid]');
-  let assignList = [];
-
-  rows.forEach(tr => {
-      const pId = tr.querySelector('.p-project').value;
-      if (pId !== "") { // เอาเฉพาะรายการที่แผนงาน "เลือกโครงการแล้ว"
-          assignList.push({
-              expenseId: tr.getAttribute('data-expid'),
-              date: tr.getAttribute('data-date'),
-              desc: tr.getAttribute('data-desc'),
-              amount: tr.getAttribute('data-amt'),
-              projectId: pId
-          });
-      }
-  });
-
-  if (assignList.length === 0) {
-      alert("คุณยังไม่ได้เลือกโครงการให้บิลใดเลยครับ"); return;
-  }
-
-  if(!confirm(`ยืนยันการตัดงบประมาณจำนวน ${assignList.length} รายการ เข้าโครงการที่เลือกใช่หรือไม่?`)) return;
-
-  const btn = document.getElementById('btn-save-plan');
-  btn.innerHTML = 'กำลังบันทึก...'; btn.disabled = true;
-
-  google.script.run
-      .withSuccessHandler(res => {
-          alert(res.message);
-          btn.innerHTML = '<i class="fas fa-check-circle"></i> ยืนยันการตัดงบ'; btn.disabled = false;
-          openPlanAssignModal(); // โหลดข้อมูลที่เหลือใหม่
-      })
-      .withFailureHandler(err => {
-          alert("Error: " + err.message);
-          btn.innerHTML = '<i class="fas fa-check-circle"></i> ยืนยันการตัดงบ'; btn.disabled = false;
-      })
-      .assignProjectToExpenses(assignList);
-}
-
 
 
 // ==========================================
@@ -1269,7 +1028,6 @@ function openExpenseModal() {
 }
 
 
-
 function submitPendingExpense() {
   const date = document.getElementById('exp-date').value;
   const desc = document.getElementById('exp-desc').value;
@@ -1306,57 +1064,6 @@ function submitPendingExpense() {
       btn.disabled = false;
     })
     .savePendingExpenses(expenseList);
-}
-
-
-
-
-
-// ==========================================
-// 🌟 สคริปต์ควบคุม Modal กระทบยอด (บัญชี)
-// ==========================================
-
-function closeReconModal() {
-  document.getElementById('reconModal').style.display = 'none';
-}
-
-
-
-
-function submitReconDecision(action) {
-  const reqId = document.getElementById('recon-req-id').value;
-  const actualAmt = document.getElementById('recon-actual-amount').value;
-  const comment = document.getElementById('recon-comment').value;
-  
-  if (action === 'approve' && (!actualAmt || Number(actualAmt) < 0)) {
-    alert("กรุณาระบุยอดเงินที่อนุมัติเบิกจ่ายจริงให้ถูกต้องครับ");
-    return;
-  }
-  
-  const btnApprove = document.getElementById('btn-recon-approve');
-  const btnReject = document.getElementById('btn-recon-reject');
-  btnApprove.disabled = true; btnReject.disabled = true;
-  
-  let btnLoading = action === 'approve' ? btnApprove : btnReject;
-  let originalHtml = btnLoading.innerHTML;
-  btnLoading.innerHTML = '<i class="fas fa-spinner fa-spin"></i> รอสักครู่...';
-  
-  google.script.run
-    .withSuccessHandler(function(res) {
-      alert(res.message);
-      closeReconModal();
-      loadReconInbox(true);  // โหลดข้อมูลตารางใหม่
-      updateNavBadges(); // อัปเดตตัวเลขแจ้งเตือนใหม่
-      
-      btnApprove.disabled = false; btnReject.disabled = false;
-      btnLoading.innerHTML = originalHtml;
-    })
-    .withFailureHandler(function(err) {
-      alert("ผิดพลาด: " + err.message);
-      btnApprove.disabled = false; btnReject.disabled = false;
-      btnLoading.innerHTML = originalHtml;
-    })
-    .processReconciliationDecision(reqId, action, Number(actualAmt), comment);
 }
 
   

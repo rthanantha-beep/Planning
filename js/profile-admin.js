@@ -292,13 +292,24 @@
 
 
   function revokeLineUserID() {
-    if (!confirm("คุณต้องการยกเลิกการผูกบัญชี LINE ใช่หรือไม่?")) return;
-    document.getElementById('profile-line-status').innerHTML = '<i class="fas fa-spinner fa-spin fa-2x" style="color:#e74c3c;"></i><br>กำลังยกเลิก...';
-    
-    google.script.run
-      .withSuccessHandler(function(res) { alert(res.message); loadProfilePage(); })
-      .withFailureHandler(function(err) { alert("ผิดพลาด: " + err.message); loadProfilePage(); })
-      .removeLineUserID();
+    Swal.fire({
+      icon: 'warning',
+      title: 'ยกเลิกการผูกบัญชี LINE?',
+      text: 'คุณจะไม่ได้รับข้อความแจ้งเตือนจากน้องแผนดีจนกว่าจะเชื่อมต่อใหม่',
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันยกเลิก',
+      cancelButtonText: 'ปิด',
+      confirmButtonColor: '#e74c3c',
+      cancelButtonColor: '#bdc3c7',
+      customClass: { container: 'kanit-font' }
+    }).then(result => {
+      if (!result.isConfirmed) return;
+      document.getElementById('profile-line-status').innerHTML = '<i class="fas fa-spinner fa-spin fa-2x" style="color:#e74c3c;"></i><br>กำลังยกเลิก...';
+      google.script.run
+        .withSuccessHandler(function(res) { alert(res.message); loadProfilePage(); })
+        .withFailureHandler(function(err) { alert("ผิดพลาด: " + err.message); loadProfilePage(); })
+        .removeLineUserID();
+    });
   }
 
 
@@ -322,28 +333,39 @@
       finalBase64Img = uploadedSignatureBase64;
     }
 
-    if (!confirm("ต้องการใช้ลายเซ็นนี้เป็นลายเซ็นหลักในระบบใช่หรือไม่?")) return;
+    Swal.fire({
+      icon: 'question',
+      title: 'บันทึกลายเซ็นดิจิทัล?',
+      text: 'ต้องการใช้ลายเซ็นนี้เป็นลายเซ็นหลักในระบบใช่หรือไม่?',
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันบันทึก',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#27ae60',
+      cancelButtonColor: '#bdc3c7',
+      customClass: { container: 'kanit-font' }
+    }).then(result => {
+      if (!result.isConfirmed) return;
+      const btn = document.getElementById('btn-save-signature');
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึก...';
+      btn.disabled = true;
 
-    const btn = document.getElementById('btn-save-signature');
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึก...';
-    btn.disabled = true;
-
-    google.script.run
-      .withSuccessHandler(function(res) {
-         alert(res.message);
-         btn.innerHTML = '<i class="fas fa-save"></i> บันทึกลายเซ็น';
-         btn.disabled = false;
-         const sigBanner = document.getElementById('missing-signature-banner');
-         if (sigBanner) sigBanner.style.display = 'none';
-         loadProfilePage();
-         if(currentSigMode === 'draw') clearSignature();
-      })
-      .withFailureHandler(function(err) {
-         alert("ผิดพลาด: " + err.message);
-         btn.innerHTML = '<i class="fas fa-save"></i> บันทึกลายเซ็น';
-         btn.disabled = false;
-      })
-      .updateUserSignature(finalBase64Img);
+      google.script.run
+        .withSuccessHandler(function(res) {
+           alert(res.message);
+           btn.innerHTML = '<i class="fas fa-save"></i> บันทึกลายเซ็น';
+           btn.disabled = false;
+           const sigBanner = document.getElementById('missing-signature-banner');
+           if (sigBanner) sigBanner.style.display = 'none';
+           loadProfilePage();
+           if (currentSigMode === 'draw') clearSignature();
+        })
+        .withFailureHandler(function(err) {
+           alert("ผิดพลาด: " + err.message);
+           btn.innerHTML = '<i class="fas fa-save"></i> บันทึกลายเซ็น';
+           btn.disabled = false;
+        })
+        .updateUserSignature(finalBase64Img);
+    });
   }
 
 function executeReminders() {
@@ -520,29 +542,41 @@ function executeReminders() {
 
 
   function submitMenuPermissions() {
-    if(!confirm("ยืนยันการบันทึกการตั้งค่าสิทธิ์การเข้าถึงเมนู ใช่หรือไม่?")) return;
-    const btn = document.getElementById('btn-save-menu-perms');
-    if(btn) { btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึก...'; btn.disabled = true; }
+    Swal.fire({
+      icon: 'question',
+      title: 'บันทึกสิทธิ์การเข้าถึงเมนู?',
+      text: 'ยืนยันการบันทึกการตั้งค่าสิทธิ์เมนูทั้งหมดใช่หรือไม่?',
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันบันทึก',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#8e44ad',
+      cancelButtonColor: '#bdc3c7',
+      customClass: { container: 'kanit-font' }
+    }).then(result => {
+      if (!result.isConfirmed) return;
+      const btn = document.getElementById('btn-save-menu-perms');
+      if (btn) { btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึก...'; btn.disabled = true; }
 
-    const checkboxes = document.querySelectorAll('.perm-checkbox');
-    let newPerms = {};
-    checkboxes.forEach(cb => {
-       let role = cb.getAttribute('data-role');
-       let menu = cb.getAttribute('data-menu');
-       if(!newPerms[role]) newPerms[role] = {};
-       newPerms[role][menu] = cb.checked;
+      const checkboxes = document.querySelectorAll('.perm-checkbox');
+      let newPerms = {};
+      checkboxes.forEach(cb => {
+         let role = cb.getAttribute('data-role');
+         let menu = cb.getAttribute('data-menu');
+         if (!newPerms[role]) newPerms[role] = {};
+         newPerms[role][menu] = cb.checked;
+      });
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+           alert(res.message);
+           if (btn) { btn.innerHTML = '<i class="fas fa-save"></i> บันทึกสิทธิ์เมนู'; btn.disabled = false; }
+        })
+        .withFailureHandler(function(err) {
+           alert("ผิดพลาด: " + err.message);
+           if (btn) { btn.innerHTML = '<i class="fas fa-save"></i> บันทึกสิทธิ์เมนู'; btn.disabled = false; }
+        })
+        .saveMenuPermissions(newPerms);
     });
-
-    google.script.run
-      .withSuccessHandler(function(res) {
-         alert(res.message);
-         if(btn) { btn.innerHTML = '<i class="fas fa-save"></i> บันทึกสิทธิ์เมนู'; btn.disabled = false; }
-      })
-      .withFailureHandler(function(err) {
-         alert("ผิดพลาด: " + err.message);
-         if(btn) { btn.innerHTML = '<i class="fas fa-save"></i> บันทึกสิทธิ์เมนู'; btn.disabled = false; }
-      })
-      .saveMenuPermissions(newPerms);
   }
 
 

@@ -56,7 +56,6 @@ function loadDisbApproveInbox(forceRefresh = false) {
 
   google.script.run
     .withSuccessHandler(function(res) {
-      console.log("✅ [STEP 2] Server ตอบกลับข้อมูลสำเร็จ:", res);
       window.AppCache = window.AppCache || {};
       window.AppCache.disbApproveInbox = res;
       renderDisbApproveInbox(res);
@@ -636,119 +635,6 @@ function updatePlanSplitSum(targetTotal) {
   }
 }
 
-// 🌟 อัปเดตฟังก์ชันตอนกดแก้ไขคำขอ (โชว์กล่องข้อความตีกลับสีแดงด้านบน)
-function openEditDisbursementForm(reqId, projectId, encodedName, budget, remaining, encodedSection) {
-   const safeBudget = Number(budget) || 0;
-   const safeRemaining = Number(remaining) || 0;
-   const projName = encodedName ? decodeURIComponent(encodedName) : "ไม่ระบุชื่อโครงการ";
-   const projSection = encodedSection ? decodeURIComponent(encodedSection) : "-"; 
-   
-   const data = window.globalDisbursementsData.find(d => d.reqId === reqId);
-   
-   // 🌟 1. ดึงข้อเสนอแนะทุกด่านมาโชว์ 🌟
-   const reasonBox1 = document.getElementById('disb-return-reason-container');
-   const reasonBox2 = document.getElementById('edit-disb-feedback-box');
-   
-   if (data) {
-       // รวบรวมข้อเสนอแนะจากด่านต่างๆ
-       let allComments = [data.adminComm, data.supplyComm, data.finComm, data.a2Comm, data.a3Comm]
-                         .filter(c => c && String(c).trim() !== "").join('\n\n');
-       
-       if (allComments !== "") {
-           if(reasonBox2) {
-               document.getElementById('edit-disb-feedback-text').innerText = allComments;
-               reasonBox2.style.display = 'block';
-           } else if(reasonBox1) {
-               document.getElementById('disb-return-reason-display').innerText = allComments;
-               reasonBox1.style.display = 'block';
-           }
-       } else {
-           if (data.comments && data.comments.trim() !== "") {
-               if(reasonBox2) { document.getElementById('edit-disb-feedback-text').innerText = data.comments; reasonBox2.style.display = 'block'; }
-               else if(reasonBox1) { document.getElementById('disb-return-reason-display').innerText = data.comments; reasonBox1.style.display = 'block'; }
-           } else {
-               if(reasonBox1) reasonBox1.style.display = 'none';
-               if(reasonBox2) reasonBox2.style.display = 'none';
-           }
-       }
-   }
-
-   if(!data) {
-      alert("เกิดข้อผิดพลาด: ไม่พบข้อมูลคำขอนี้ในระบบ");
-      return;
-   }
-
-   document.getElementById('edit-disb-req-id').value = data.reqId || "";
-   document.getElementById('edit-disb-old-url').value = data.oldDocUrl || "";
-   document.getElementById('edit-old-file-notice').style.display = 'block';
-
-   const displayId = projectId || data.projectId || "";
-   document.getElementById('disb-project-id').value = displayId;
-   document.getElementById('disb-project-budget').value = safeBudget;
-   document.getElementById('disb-project-name-display').innerText = `[${displayId}] ${projName} (รหัสคำขอ: ${data.reqId})`;
-   document.getElementById('disb-project-budget-display').innerHTML = `งบประมาณโครงการ: <b>${safeBudget.toLocaleString()}</b> บาท | คงเหลือ: <b style="color:${safeRemaining<0?'red':'green'}">${safeRemaining.toLocaleString()}</b> บาท`;
-
-   // 🌟 นำค่าสังกัดงานไปใส่ในช่อง
-   const sectionInput = document.getElementById('disb-project-section');
-   if (sectionInput) {
-       sectionInput.value = projSection;
-       sectionInput.readOnly = false; 
-       sectionInput.style.backgroundColor = '#ffffff';
-       sectionInput.style.cursor = 'text';
-   }
-
-   document.getElementById('comm-1').value = data.comm1 || "";
-   document.getElementById('comm-2').value = data.comm2 || "";
-   document.getElementById('comm-3').value = data.comm3 || "";
-   
-   const tbody = document.getElementById('disb-items-tbody');
-   tbody.innerHTML = ''; 
-   
-   if (data.items && data.items.length > 0) {
-       data.items.forEach(it => {
-           addDisbursementItemRow();
-           const lastRow = tbody.lastElementChild;
-           lastRow.querySelector('.item-name').value = it.name || "";
-           lastRow.querySelector('.item-qty').value = it.qty || 1;
-           lastRow.querySelector('.item-unit').value = it.unit || "";
-           lastRow.querySelector('.item-price').value = it.price || 0;
-       });
-   } else {
-       addDisbursementItemRow();
-   }
-   calculateDisbursementTotal();
-
-   document.getElementById('btn-draft-disb').innerHTML = '<i class="fas fa-save"></i> บันทึกแบบร่าง';
-   const btnSubmit = document.getElementById('btn-submit-disb');
-   btnSubmit.innerHTML = '<i class="fas fa-sync-alt"></i> ส่งคำขอที่แก้ไขแล้ว (Resubmit)';
-   btnSubmit.style.background = "#e67e22"; 
-   
-  document.getElementById('hidden-project-name').innerText = projName;
-
-  const savedActions = data.actionType || "";
-  document.querySelectorAll('input[name="actionType"]').forEach(cb => {
-      cb.checked = savedActions.includes(cb.value);
-  });
-  const savedCats = data.itemCategory || "";
-  document.querySelectorAll('input[name="itemCategory"]').forEach(cb => {
-      cb.checked = savedCats.includes(cb.value);
-  });
-  
-  const objInput = document.getElementById('disb-objective');
-  if (objInput) objInput.value = data.objective || "";
-  
-  const reqTypeInput = document.getElementById('disb-req-type');
-  if (reqTypeInput) reqTypeInput.value = 'normal';
-  const normalDisplay = document.getElementById('normal-project-display');
-  const centralDisplay = document.getElementById('central-project-display');
-  if (normalDisplay) normalDisplay.style.display = 'block';
-  if (centralDisplay) centralDisplay.style.display = 'none';
-
-  document.getElementById('disbursementModal').style.display = 'flex'; 
-   
-  setTimeout(updateSentencePreview, 100); 
-}
-
 
   // ==========================================
 // 🌟 ฟังก์ชันส่งข้อมูลพิจารณาและดึงตัวเลือก
@@ -945,77 +831,6 @@ function submitDisbReview(action) {
 }
 
 
- // ==========================================
-// 🌟 โหลดหน้า "เบิกจ่ายของฉัน" (เขียนทับเวอร์ชันเดิมที่พัง)
-// ==========================================
-function loadMyDisbursements() {
-  // รองรับ ID ตารางหลายรูปแบบ (เผื่อคุณครูตั้งชื่อไว้แบบไหนก็ให้มันหาเจอ)
-  const tbody = document.getElementById('my-disb-tbody') || document.getElementById('my-disbursements-tbody') || document.getElementById('disb-tbody');
-  if (!tbody) return;
-  
-  const yearSelect = document.getElementById('mydisb-year-filter');
-  let year = yearSelect ? yearSelect.value : new Date().getFullYear().toString().substring(2);
-
-  tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px;"><i class="fas fa-spinner fa-spin fa-2x" style="color:#e67e22;"></i><br>กำลังโหลดข้อมูล...</td></tr>';
-
-  google.script.run
-    .withSuccessHandler(function(data) {
-      window.globalDisbursementsData = data; // จำไว้ใช้ตอนเปิดป๊อปอัป
-
-      if (!data || data.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #7f8c8d; padding: 20px;">ยังไม่มีประวัติการขอเบิกจ่าย</td></tr>';
-        return;
-      }
-
-      let html = '';
-      
-      // 🌟 ใช้ตัวแปรชื่อ item ตรงนี้! (แก้ปัญหา item is not defined ถาวร)
-      data.forEach((item, index) => {
-         
-         let statusBadge = `<span style="background: #f39c12; color: white; padding: 4px 10px; border-radius: 12px; font-size: 0.85rem;">${item.status}</span>`;
-         if (item.status.includes('อนุมัติ') || item.status.includes('เสร็จสิ้น')) {
-             statusBadge = `<span style="background: #27ae60; color: white; padding: 4px 10px; border-radius: 12px; font-size: 0.85rem;">${item.status}</span>`;
-         } else if (item.status.includes('ตีกลับ') || item.status.includes('ยกเลิก')) {
-             statusBadge = `<span style="background: #e74c3c; color: white; padding: 4px 10px; border-radius: 12px; font-size: 0.85rem;">${item.status}</span>`;
-         }
-
-         // 🌟 1. ปุ่มแนบบิล 
-         let billBtn = '';
-         if (item.reconStatus === 'รอแนบบิล' || item.status.includes('อนุมัติเบิกจ่าย')) {
-             let itemsStr = encodeURIComponent(JSON.stringify(item.items || [])).replace(/'/g, "%27").replace(/"/g, "%22");
-             let safeProjName = String(item.projectName || '').replace(/'/g, "\\'").replace(/"/g, "&quot;");
-
-             billBtn = `<button onclick="openBillPopup('${item.reqId}', '${safeProjName}', ${Number(item.grandTotal || 0)}, '${itemsStr}')" style="background:#f39c12; color:white; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold; font-size:0.8rem; box-shadow:0 1px 3px rgba(0,0,0,0.1); margin-right: 5px;"><i class="fas fa-camera"></i> แนบบิล</button>`;
-         }
-
-         // 🌟 2. ปุ่มพิมพ์ ผง.2
-         let printBtn = `<button onclick="printDisbursementDocument('${item.reqId}')" style="background:#e74c3c; color:white; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold; font-size:0.8rem; box-shadow:0 1px 3px rgba(0,0,0,0.1);"><i class="fas fa-print"></i> พิมพ์ ผง.2</button>`;
-
-         let actionButtons = `<div style="display: flex; gap: 5px; justify-content: center; flex-wrap: wrap;">${billBtn}${printBtn}</div>`;
-
-         html += `
-         <tr style="border-bottom: 1px solid #eee;">
-            <td style="padding: 12px; font-size: 0.9rem; color:#7f8c8d;">${item.timestamp}</td>
-            <td style="padding: 12px;">
-                <div style="font-weight:bold; color:#2c3e50;">${item.projectName}</div>
-                <div style="font-size:0.85rem; color:#8e44ad;">[รหัสคำขอ: ${item.reqId}]</div>
-            </td>
-            <td style="padding: 12px; text-align:right; font-weight:bold; color:#c0392b;">${Number(item.grandTotal).toLocaleString('en-US', {minimumFractionDigits: 2})}</td>
-            <td style="padding: 12px; text-align:center;">${statusBadge}</td>
-            <td style="padding: 12px; text-align:center;">${actionButtons}</td>
-         </tr>`;
-      });
-
-      tbody.innerHTML = html;
-    })
-    .withFailureHandler(function(err) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: red; padding: 20px;">เกิดข้อผิดพลาด: ${err.message}</td></tr>`;
-    })
-    .getMyDisbursements(year); // เรียกใช้ฟังก์ชันหลังบ้านที่ครูส่งมาเป๊ะๆ
-}
-
-
-
   // ==========================================
 // 🌟 ฟังก์ชันอัปเดตช่องกรอกเงินสมทบให้อัตโนมัติ (ตอนแอดมินแผนงานติ๊ก)
 // ==========================================
@@ -1099,30 +914,43 @@ function loadOwnerPendingApprovals() {
 // 🌟 โหลดคิวงานสำหรับเจ้าของโครงการ (Co-Disbursement Inbox)
 // ==========================================
 function processOwnerApproval(reqId, action) {
-   let comment = "";
-   if(action === 'reject') {
-      comment = prompt("กรุณาระบุเหตุผลที่ตีกลับคำขอเบิกนี้ (ผู้ขอเบิกจะเห็นข้อความนี้):");
-      if(comment === null || comment.trim() === "") {
-         alert("ต้องระบุเหตุผลเมื่อตีกลับคำขอครับ");
-         return;
-      }
-   } else {
-      if(!confirm("ยืนยันรับทราบ และอนุญาตให้ส่งคำขอนี้เข้าสู่งานแผนงาน ใช่หรือไม่?")) return;
-   }
+   const isReject = action === 'reject';
+   Swal.fire({
+      icon: isReject ? 'warning' : 'question',
+      title: isReject ? 'ตีกลับคำขอเบิกจ่าย?' : 'ยืนยันรับทราบและส่งต่อ?',
+      text: isReject ? 'กรุณาระบุเหตุผลที่ตีกลับ (ผู้ขอเบิกจะเห็นข้อความนี้)' : 'ยืนยันรับทราบ และอนุญาตให้ส่งคำขอนี้เข้าสู่งานแผนงาน ใช่หรือไม่?',
+      input: isReject ? 'textarea' : undefined,
+      inputPlaceholder: isReject ? 'ระบุเหตุผลที่ตีกลับ...' : undefined,
+      showCancelButton: true,
+      confirmButtonText: isReject ? 'ยืนยันตีกลับ' : 'ยืนยันส่งต่อแผนงาน',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: isReject ? '#e74c3c' : '#27ae60',
+      cancelButtonColor: '#bdc3c7',
+      customClass: { container: 'kanit-font' },
+      preConfirm: isReject ? (val) => {
+         if (!val || !val.trim()) {
+            Swal.showValidationMessage('ต้องระบุเหตุผลเมื่อตีกลับคำขอครับ');
+            return false;
+         }
+         return val.trim();
+      } : undefined
+   }).then(result => {
+      if (!result.isConfirmed) return;
+      const comment = isReject ? (result.value || '') : '';
+      const tbody = document.getElementById('owner-approval-tbody');
+      if (tbody) tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin fa-2x" style="color:#e67e22;"></i><br>กำลังประมวลผล...</td></tr>`;
 
-   const tbody = document.getElementById('owner-approval-tbody');
-   tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin fa-2x" style="color:#e67e22;"></i><br>กำลังประมวลผล...</td></tr>`;
-
-   google.script.run
-     .withSuccessHandler(function(res) {
-        alert(res.message);
-        if (typeof loadOwnerPendingApprovals === 'function') loadOwnerPendingApprovals(); 
-     })
-     .withFailureHandler(function(err) {
-        alert("ผิดพลาด: " + err.message);
-        if (typeof loadOwnerPendingApprovals === 'function') loadOwnerPendingApprovals();
-     })
-     .processOwnerDisbursementApproval(reqId, action, comment);
+      google.script.run
+        .withSuccessHandler(function(res) {
+           Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, customClass: { container: 'kanit-font' } });
+           if (typeof loadOwnerPendingApprovals === 'function') loadOwnerPendingApprovals();
+        })
+        .withFailureHandler(function(err) {
+           Swal.fire({ icon: 'error', title: 'ผิดพลาด', text: err.message, customClass: { container: 'kanit-font' } });
+           if (typeof loadOwnerPendingApprovals === 'function') loadOwnerPendingApprovals();
+        })
+        .processOwnerDisbursementApproval(reqId, action, comment);
+   });
 }
 
 // ==========================================
@@ -1262,248 +1090,6 @@ function loadAllDisbursementsAdmin() {
          tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; color: red; padding: 20px; font-weight:bold;">โหลดข้อมูลไม่สำเร็จ: ${err.message}</td></tr>`;
      })
      .getAllDisbursementHistoryAdmin(year);
-}
-
-
-
-function executePrintDisbursement(data) {
-    let printWindow = window.open('', '_blank', 'width=850,height=900');
-    
-    let itemsHtml = '';
-    let sumTotal = 0;
-    if (data.items && data.items.length > 0) {
-        data.items.forEach((it, index) => {
-            let lineTotal = (Number(it.qty) || 0) * (Number(it.price) || 0);
-            sumTotal += lineTotal;
-            itemsHtml += `<tr>
-            <td style="border:1px solid #000; padding:6px; text-align:center;">${index+1}</td>
-            <td style="border:1px solid #000; padding:6px;">${it.name}</td>
-            <td style="border:1px solid #000; padding:6px; text-align:center;">${it.qty}</td>
-            <td style="border:1px solid #000; padding:6px; text-align:center;">${it.unit}</td>
-            <td style="border:1px solid #000; padding:6px; text-align:right;">${Number(it.price).toLocaleString('en-US', {minimumFractionDigits:2})}</td>
-            <td style="border:1px solid #000; padding:6px; text-align:right;">${lineTotal.toLocaleString('en-US', {minimumFractionDigits:2})}</td>
-            </tr>`;
-        });
-    }
-
-    let allocated = Number(data.budgetReceived) || 0;
-    let reqAmount = Number(data.total) || sumTotal;
-    let usedBefore = Number(data.totalUsedInBudget) || 0; 
-    let remainingBefore = allocated - usedBefore;
-    let remainingAfter = remainingBefore - reqAmount;
-
-    let projectSection = data.projectSection || ".......................................................";
-    let actionType = data.actionType || "จัดซื้อ/จัดจ้าง";
-    let itemCat = data.itemCategory || "วัสดุ/ครุภัณฑ์";
-    let objective = data.objective || ".......................................................";
-    let fundingSource = data.fundingSource || ".......................................................";
-
-    let docHtml = `
-    <html>
-    <head>
-        <title>แบบ ผง. 2 - ${data.reqId}</title>
-        <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
-        <style>
-        body { font-family: 'Sarabun', 'TH Sarabun PSK', sans-serif; padding: 20px 40px; color: #000; font-size: 16pt; line-height: 1.2; }
-        .center { text-align: center; }
-        .bold { font-weight: bold; }
-        .indent { text-indent: 40px; }
-        table { width: 100%; border-collapse: collapse; font-size: 14pt; margin-top: 10px; }
-        .full-box { border: 1px solid #000; padding: 10px; margin-top: 10px; }
-        </style>
-    </head>
-    <body>
-        <div style="position:absolute; top:20px; right:40px; font-weight:bold; font-size:14pt;">แบบ ผง. 2</div>
-        <h2 class="center" style="font-size: 22pt; margin-bottom: 5px;">บันทึกข้อความ</h2>
-        
-        <div style="display:flex; justify-content:space-between; margin-bottom: 5px;">
-            <div><b>ส่วนราชการ</b> โรงเรียนโสภณศิริราษฎร์</div>
-        </div>
-        <div style="display:flex; justify-content:space-between; margin-bottom: 5px;">
-            <div><b>ที่</b> .....................................................</div>
-            <div><b>วันที่</b> ${data.timestamp || '..............................'}</div>
-        </div>
-        <div style="margin-bottom: 5px;"><b>เรื่อง</b> ขออนุมัติงบประมาณตามแผนปฏิบัติการ</div>
-        <div style="margin-bottom: 15px;"><b>เรียน</b> ผู้อำนวยการโรงเรียนโสภณศิริราษฎร์</div>
-        
-        <div class="indent" style="text-align: justify; margin-bottom: 10px;">
-            ด้วย <b>${projectSection}</b> มีความประสงค์ขอดำเนินการ <b>${actionType} ${itemCat}</b> เพื่อ <b>${objective}</b> ตามโครงการ <b>${data.projectName}</b> 
-            ซึ่งได้รับจัดสรรงบประมาณตามแผนปฏิบัติการ และมีความจำเป็นเร่งด่วน จึงขออนุมัติงบประมาณ จำนวน <b>${reqAmount.toLocaleString('en-US', {minimumFractionDigits:2})}</b> บาท 
-            <b>(${ThaiBahtText(reqAmount)})</b> รายละเอียดรายการดังแนบ
-        </div>
-        
-        <div class="indent" style="margin-bottom: 20px;">จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ</div>
-        
-        <div style="text-align: right; margin-bottom: 20px;">
-            (ลงชื่อ) .................................................... ผู้ขออนุมัติ<br>
-            ( ${data.requesterName} )<br>
-        </div>
-
-        <!-- ตารางลายเซ็น 2 คอลัมน์ -->
-        <table style="border: none; margin: 0; padding: 0;">
-        <tr>
-            <td style="width: 50%; border: 1px solid #000; padding: 10px; vertical-align: top;">
-                <b>ความเห็นหัวหน้างานแผนงานโรงเรียน</b><br>
-                [ / ] มีในแผนปฏิบัติการ &nbsp;&nbsp; [  ] ไม่มีในแผนปฏิบัติการ<br>
-                [  ] ขออนุมัติใช้งบอำนวยการ<br><br>
-                <b>แหล่งงบประมาณ:</b> ${fundingSource}<br><br>
-                <table style="border:none; font-size:13pt; line-height:1;">
-                <tr><td>งบประมาณทั้งสิ้น</td><td style="text-align:right;">${allocated.toLocaleString('en-US', {minimumFractionDigits:2})} บาท</td></tr>
-                <tr><td>อนุมัติไปแล้ว</td><td style="text-align:right;">${usedBefore.toLocaleString('en-US', {minimumFractionDigits:2})} บาท</td></tr>
-                <tr><td>ขออนุมัติครั้งนี้</td><td style="text-align:right; font-weight:bold;">${reqAmount.toLocaleString('en-US', {minimumFractionDigits:2})} บาท</td></tr>
-                <tr><td>คงเหลือ</td><td style="text-align:right;">${remainingAfter.toLocaleString('en-US', {minimumFractionDigits:2})} บาท</td></tr>
-                </table>
-                <br>
-                <div class="center">
-                ลงชื่อ ....................................................<br>
-                ( นายรัตนปกรณ์ ธนันทา )<br>
-                ....... / ....... / .......
-                </div>
-            </td>
-            
-            <td style="width: 50%; padding: 0; vertical-align: top;">
-                <div style="border: 1px solid #000; border-left: none; padding: 10px; height: 100%;">
-                <b>ความเห็นหัวหน้ากลุ่มบริหารงานงบประมาณ</b><br>
-                [ / ] เห็นควรให้ดำเนินการ<br>
-                [  ] ไม่เห็นควรให้ดำเนินการ เพราะ ..........................<br><br>
-                <div class="center">
-                    ลงชื่อ ....................................................<br>
-                    ( น.ส.วรัญชลี นรินทร์ )<br>
-                    ....... / ....... / .......
-                </div>
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <td style="border: 1px solid #000; border-top: none; padding: 10px; vertical-align: top;">
-                <b>ความเห็นหัวหน้างานพัสดุ</b><br>
-                [ / ] เห็นควรให้ดำเนินการได้ตามระเบียบ<br>
-                [  ] ไม่เห็นควรให้ดำเนินการ เพราะ ..........................<br><br>
-                <div class="center">
-                ลงชื่อ ....................................................<br>
-                ( นางสาวพนาวรรณ อุดมโภชน์ )<br>
-                ....... / ....... / .......
-                </div>
-            </td>
-            <td style="border: 1px solid #000; border-top: none; border-left: none; padding: 10px; vertical-align: top;">
-                <b>ความเห็นรองผู้อำนวยการโรงเรียน</b><br>
-                [ / ] เห็นควรอนุมัติ<br>
-                [  ] ไม่เห็นควรอนุมัติ เพราะ ..........................<br><br>
-                <div class="center">
-                ลงชื่อ ....................................................<br>
-                ( นายธนวันต์ เข็มทอง )<br>
-                ....... / ....... / .......
-                </div>
-            </td>
-        </tr>
-        </table>
-
-        <div class="full-box">
-            <b>ความเห็นผู้อำนวยการโรงเรียน</b><br>
-            [ / ] อนุมัติ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [  ] ไม่อนุมัติ เพราะ .....................................................................................<br><br>
-            <div class="center" style="margin-top: 10px;">
-            ลงชื่อ ....................................................<br>
-            ( นางปิยนุช โรจนกุล )<br>
-            ผู้อำนวยการโรงเรียนโสภณศิริราษฎร์<br>
-            ....... / ....... / .......
-            </div>
-        </div>
-
-        <div style="page-break-before: always;"></div>
-        <h3 class="center bold" style="margin-bottom:15px; margin-top:20px;">รายละเอียดแนบท้ายรายงานขออนุมัติจัดซื้อ/จัดจ้าง</h3>
-        <table style="width: 100%; border-collapse: collapse; font-size: 13pt;">
-        <thead>
-            <tr style="background:#f0f0f0;">
-            <th style="border:1px solid #000; padding:6px; width:8%;">ที่</th>
-            <th style="border:1px solid #000; padding:6px; width:38%;">รายการ</th>
-            <th style="border:1px solid #000; padding:6px; width:12%;">จำนวนหน่วย</th>
-            <th style="border:1px solid #000; padding:6px; width:12%;">หน่วยนับ</th>
-            <th style="border:1px solid #000; padding:6px; width:15%;">ราคามาตรฐาน<br>หรือราคากลาง</th>
-            <th style="border:1px solid #000; padding:6px; width:15%;">จำนวนเงินที่<br>ขอซื้อ/จ้าง</th>
-            </tr>
-        </thead>
-        <tbody>${itemsHtml}</tbody>
-        <tfoot>
-            <tr>
-            <td colspan="5" style="border:1px solid #000; padding:8px; text-align:right; font-weight:bold;">
-                ( ${ThaiBahtText(reqAmount)} ) รวมเป็นเงินทั้งสิ้น
-            </td>
-            <td style="border:1px solid #000; padding:8px; text-align:right; font-weight:bold;">${reqAmount.toLocaleString('en-US', {minimumFractionDigits:2})}</td>
-            </tr>
-        </tfoot>
-        </table>
-
-        <div style="margin-top: 20px;">
-        <p style="margin: 0 0 5px 0; font-weight: bold;">โดยเสนอรายชื่อกรรมการตรวจรับพัสดุ ดังนี้</p>
-        <p style="margin: 5px 0 5px 30px;">1. ${data.comm1 || "....................................................... "} ประธานกรรมการ</p>
-        <p style="margin: 5px 0 5px 30px;">2. ${data.comm2 || "....................................................... "} กรรมการ</p>
-        <p style="margin: 5px 0 5px 30px;">3. ${data.comm3 || "....................................................... "} กรรมการ</p>
-        </div>
-        
-        <script>
-        window.onload = function() {
-            setTimeout(function() { window.print(); }, 500);
-        };
-        <\/script>
-    </body>
-    </html>
-    `;
-    
-    printWindow.document.write(docHtml);
-    printWindow.document.close();
-}
-
-// ==========================================
-// 🌟 โหลดข้อมูลทะเบียนใบขอเบิกที่อนุมัติแล้ว (พัสดุ/การเงิน)
-// ==========================================
-function loadApprovedDisbursements() {
-    const tbody = document.getElementById('approved-disb-tbody');
-    const section = document.getElementById('section-approved-disbursements');
-    if (!tbody || !section) return;
-
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 20px;"><i class="fas fa-spinner fa-spin"></i> กำลังโหลดข้อมูล...</td></tr>';
-    
-    // ดึงปีงบประมาณที่เลือกไว้จาก Dropdown
-    const selectedYear = document.getElementById('fiscal-year-select') ? document.getElementById('fiscal-year-select').value : 'all';
-
-    google.script.run
-    .withSuccessHandler(function(res) {
-        if (!res.success) {
-            // ถ้าไม่มีสิทธิ์ดู ให้ซ่อนกล่องนี้ไปเลย
-            section.style.display = 'none';
-            return;
-        }
-
-        // มีสิทธิ์ดู ให้แสดงกล่อง
-        section.style.display = 'block';
-
-        if (res.data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #7f8c8d; padding: 20px;">ไม่มีรายการขอเบิกจ่ายที่อนุมัติแล้ว</td></tr>';
-            return;
-        }
-
-        let html = '';
-        res.data.forEach(item => {
-            html += `
-            <tr style="border-bottom: 1px solid #ecf0f1;">
-                <td style="padding: 12px; color: #2980b9; font-weight: bold;">${item.reqId}</td>
-                <td style="padding: 12px;"><b>[${item.projectId}]</b><br>${item.projectName}</td>
-                <td style="padding: 12px;">${item.requester}</td>
-                <td style="padding: 12px; text-align: right; color: #d35400; font-weight: bold;">${Number(item.amount).toLocaleString('en-US', {minimumFractionDigits: 2})}</td>
-                <td style="padding: 12px; text-align: center; font-size: 0.9rem;">${item.timestamp}</td>
-                <td style="padding: 12px; text-align: center;">
-                    <button onclick="printDisbursementDocument('${item.reqId}')" style="background: #3498db; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.85rem;" title="พิมพ์เอกสาร ผง.2">
-                        <i class="fas fa-print"></i> พิมพ์ ผง.2
-                    </button>
-                </td>
-            </tr>`;
-        });
-        tbody.innerHTML = html;
-    })
-    .withFailureHandler(function(err) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: red;">โหลดข้อมูลล้มเหลว: ${err.message}</td></tr>`;
-    })
-    .getApprovedDisbursements(selectedYear);
 }
 
 // ==========================================

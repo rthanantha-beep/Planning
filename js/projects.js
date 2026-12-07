@@ -275,27 +275,21 @@ window.globalAllProjectsData = window.globalAllProjectsData || [];
 
 
 function applyAllProjectsFilters() {
-  console.log("🔘 [LOGGER] มีการคลิกปุ่ม 'กรองข้อมูล'");
   
   const selectElem = document.getElementById('all-year-filter');
   let selectedYear = selectElem ? selectElem.value : "";
   if (!selectedYear) selectedYear = typeof getDefaultYear === 'function' ? getDefaultYear() : "";
   
-  console.log("📅 [LOGGER] ปีงบประมาณที่เลือกในฟิลเตอร์คือ:", selectedYear);
-  console.log("📅 [LOGGER] ปีที่โหลดค้างไว้ล่าสุดคือ:", currentLoadedYear);
 
   if (currentLoadedYear !== selectedYear) {
-      console.log("🔄 [LOGGER] ปีเปลี่ยน -> สั่งโหลดข้อมูลใหม่จาก Server");
       loadAllProjects(selectedYear);
   } else {
-      console.log("⚡ [LOGGER] ปีเดิม -> สั่งกรองข้อมูลจากแคชหน้าเว็บทันที");
       renderAllProjects();
   }
 }
 
 
 function loadAllProjects(forceYear) {
-  console.log("🚀 [LOGGER 1] เริ่มต้นทำงานฟังก์ชัน loadAllProjects()");
   
   const tbody = document.getElementById('all-projects-tbody');
   if(!tbody) {
@@ -312,12 +306,10 @@ function loadAllProjects(forceYear) {
            }
         }
 
-  console.log("📡 [LOGGER 2] กำลังส่งคำขอไปดึงข้อมูลจาก Code.gs ปี:", selectedYear);
   tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; padding: 40px;"><i class="fas fa-spinner fa-spin fa-2x" style="color:#3498db;"></i><br>กำลังโหลดฐานข้อมูลโครงการ...</td></tr>';
   
   google.script.run
     .withSuccessHandler(function(projects) { 
-        console.log("✅ [LOGGER 3] Server ตอบกลับข้อมูลสำเร็จ! จำนวนโครงการทั้งหมด:", projects ? projects.length : 0);
         
         window.globalAllProjectsData = projects || [];
         currentLoadedYear = selectedYear; 
@@ -1901,37 +1893,50 @@ document.addEventListener("DOMContentLoaded", function() {
       }
     }
 
-    let confirmMsg = action === 'approve' ? `ยืนยัน "อนุมัติหลักการและส่งต่อให้หัวหน้างานพิจารณา" ใช่หรือไม่?` : action === 'return' ? `ยืนยัน "ส่งกลับไปให้เจ้าของแก้ไข" ใช่หรือไม่?` : `ยืนยัน "ไม่อนุมัติโครงการนี้" ใช่หรือไม่?`;
-    if (!confirm(confirmMsg)) return;
+    let confirmTitle = action === 'approve' ? 'ยืนยันอนุมัติหลักการ?' : (action === 'return' ? 'ยืนยันส่งกลับแก้ไข?' : 'ยืนยันไม่อนุมัติโครงการ?');
+    let confirmMsg = action === 'approve' ? 'อนุมัติหลักการและส่งต่อให้หัวหน้างานพิจารณา ใช่หรือไม่?' : (action === 'return' ? 'ส่งกลับไปให้เจ้าของโครงการแก้ไข ใช่หรือไม่?' : 'ไม่อนุมัติโครงการนี้ ใช่หรือไม่?');
+    let btnColor = action === 'approve' ? '#27ae60' : (action === 'return' ? '#e67e22' : '#e74c3c');
 
-    // 🌟 ดึงค่าตัวเลือกโยกเงินงบอำนวยการ
-    const useCentralCheckbox = document.getElementById('useCentralBudget');
-    const useCentralVal = useCentralCheckbox ? useCentralCheckbox.checked : false;
+    Swal.fire({
+      icon: action === 'approve' ? 'question' : 'warning',
+      title: confirmTitle,
+      text: confirmMsg,
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันดำเนินการ',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: btnColor,
+      cancelButtonColor: '#bdc3c7',
+      customClass: { container: 'kanit-font' }
+    }).then(result => {
+      if (!result.isConfirmed) return;
 
-    // 🌟 ส่งข้อมูลกลับไปแบบแพ็กเกจสมบูรณ์
-    const formData = { 
-        projectId: projectId, 
-        action: action, 
-        approvedBudget: numericBudget, 
-        quarter: form.quarter.value, 
-        budgetSource: finalSource, 
-        startDate: form.startDate.value, 
-        endDate: form.endDate.value, 
-        projectType: form.projectType.value, 
-        adminComments: comments,
-        useCentralBudget: useCentralVal
-    };
+      const useCentralCheckbox = document.getElementById('useCentralBudget');
+      const useCentralVal = useCentralCheckbox ? useCentralCheckbox.checked : false;
 
-    const loader = document.createElement('div');
-    loader.id = 'screen-loader';
-    loader.style = 'position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(255,255,255,0.8); z-index:10000; display:flex; flex-direction:column; justify-content:center; align-items:center;';
-    loader.innerHTML = '<i class="fas fa-spinner fa-spin fa-3x" style="color:#9b59b6; margin-bottom:15px;"></i><h3 style="font-family:\'Kanit\'; color:#333;">กำลังบันทึกข้อมูล...</h3>';
-    document.body.appendChild(loader);
+      const formData = {
+          projectId: projectId,
+          action: action,
+          approvedBudget: numericBudget,
+          quarter: form.quarter.value,
+          budgetSource: finalSource,
+          startDate: form.startDate.value,
+          endDate: form.endDate.value,
+          projectType: form.projectType.value,
+          adminComments: comments,
+          useCentralBudget: useCentralVal
+      };
 
-    google.script.run
-      .withSuccessHandler(function(res) { document.body.removeChild(loader); alert("สำเร็จ! " + res.message); closeScreeningModal(); loadPendingApprovals(); })
-      .withFailureHandler(function(err) { document.body.removeChild(loader); alert("ผิดพลาด: " + err.message); })
-      .submitPrincipalScreening(formData);
+      const loader = document.createElement('div');
+      loader.id = 'screen-loader';
+      loader.style = 'position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(255,255,255,0.8); z-index:10000; display:flex; flex-direction:column; justify-content:center; align-items:center;';
+      loader.innerHTML = '<i class="fas fa-spinner fa-spin fa-3x" style="color:#9b59b6; margin-bottom:15px;"></i><h3 style="font-family:\'Kanit\'; color:#333;">กำลังบันทึกข้อมูล...</h3>';
+      document.body.appendChild(loader);
+
+      google.script.run
+        .withSuccessHandler(function(res) { document.body.removeChild(loader); alert("สำเร็จ! " + res.message); closeScreeningModal(); loadPendingApprovals(); })
+        .withFailureHandler(function(err) { document.body.removeChild(loader); alert("ผิดพลาด: " + err.message); })
+        .submitPrincipalScreening(formData);
+    });
 }
 
 
@@ -2027,16 +2032,13 @@ document.addEventListener("DOMContentLoaded", function() {
 
 
   function loadA2Approvals() {
-    console.log("▶️ [LOGGER A2-1] เริ่มฟังก์ชัน loadA2Approvals()");
     const tbody = document.getElementById('a2-projects-tbody');
-    console.log("▶️ [LOGGER A2-2] ค้นหาตาราง A2 tbody:", tbody);
     
     if(!tbody) return;
     tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px;"><i class="fas fa-spinner fa-spin fa-2x" style="color:#2980b9;"></i></td></tr>';
     
     google.script.run
       .withSuccessHandler(function(projects) {
-        console.log("📥 [LOGGER A2-3] ข้อมูลที่ได้จาก Server (A2):", projects);
         if(projects.length === 0) { tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color:#666;">ไม่มีโครงการรอพิจารณาในส่วนของคุณ</td></tr>`; return; }
         
         let html = '';
@@ -2076,7 +2078,6 @@ document.addEventListener("DOMContentLoaded", function() {
                   </tr>`;
         });
         tbody.innerHTML = html;
-        console.log("✅ [LOGGER A2-4] วาดตาราง A2 เสร็จสมบูรณ์");
       })
       .withFailureHandler(function(err) { 
         console.error("❌ [LOGGER A2-ERROR]:", err);
@@ -2136,16 +2137,13 @@ document.addEventListener("DOMContentLoaded", function() {
 
 
   function loadA3Approvals() {
-    console.log("▶️ [LOGGER A3-1] เริ่มฟังก์ชัน loadA3Approvals()");
     const tbody = document.getElementById('a3-projects-tbody');
-    console.log("▶️ [LOGGER A3-2] ค้นหาตาราง A3 tbody:", tbody);
     
     if(!tbody) return;
     tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px;"><i class="fas fa-spinner fa-spin fa-2x" style="color:#27ae60;"></i></td></tr>';
     
     google.script.run
       .withSuccessHandler(function(projects) {
-        console.log("📥 [LOGGER A3-3] ข้อมูลที่ได้จาก Server (A3):", projects);
         if(projects.length === 0) { tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color:#666;">ไม่มีโครงการรออนุมัติ</td></tr>`; return; }
         
         let html = '';
@@ -2185,7 +2183,6 @@ document.addEventListener("DOMContentLoaded", function() {
                   </tr>`;
         });
         tbody.innerHTML = html;
-        console.log("✅ [LOGGER A3-4] วาดตาราง A3 เสร็จสมบูรณ์");
       })
       .withFailureHandler(function(err) { 
         console.error("❌ [LOGGER A3-ERROR]:", err);

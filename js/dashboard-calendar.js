@@ -294,32 +294,21 @@ function parseThaiToDate(dateStr, isEndDate = false) {
 
 // 🌟 2. ฟังก์ชันวาดแผนผัง + Logger
 function renderRoadmap() {
-    console.log("===================================");
-    console.log("🚀 [LOGGER-ROADMAP] เริ่มวาดปฏิทิน");
     
     const tbody = document.getElementById('roadmap-tbody');
     if (!tbody) return;
 
     if (!globalAllProjectsData || globalAllProjectsData.length === 0) {
-        console.log("❌ [LOGGER-ROADMAP] ข้อมูลโครงการว่างเปล่า");
         tbody.innerHTML = '<tr><td colspan="13" style="text-align:center; padding: 40px; color: #f39c12;"><i class="fas fa-exclamation-circle fa-2x"></i><br>ไม่พบข้อมูลโครงการในระบบ</td></tr>';
         return;
     }
 
-    console.log(`📦 [LOGGER-ROADMAP] พบข้อมูลทั้งหมด: ${globalAllProjectsData.length} โครงการ`);
     
-    // ลองแอบดูข้อมูลโครงการตัวแรกสุดว่ามีวันที่ติดมาไหม
-    if(globalAllProjectsData.length > 0) {
-        console.log("🔍 [LOGGER-ROADMAP] ตัวอย่างโครงการ [0]: ", globalAllProjectsData[0].name);
-        console.log("👉 startDate (ดิบ):", globalAllProjectsData[0].startDate);
-        console.log("👉 endDate (ดิบ):", globalAllProjectsData[0].endDate);
-    }
 
     const selectedBuddhistYear = parseInt(document.getElementById('roadmap-year-filter').value);
     const endYearCE = selectedBuddhistYear - 543; 
     const startYearCE = endYearCE - 1;
 
-    console.log(`🗓️ [LOGGER-ROADMAP] ปีงบประมาณที่เลือก: ${selectedBuddhistYear} (ต.ค. ${startYearCE} - ก.ย. ${endYearCE})`);
 
     const fyMonths = [
         { m: 9, y: startYearCE },  { m: 10, y: startYearCE }, { m: 11, y: startYearCE }, 
@@ -338,13 +327,6 @@ function renderRoadmap() {
         let pEnd = parseThaiToDate(p.endDate, true);
         let hasValidDates = pStart && pEnd;
 
-        // ปริ้นท์เช็คเฉพาะ 5 โครงการแรกกันตาลาย
-        if (index < 5) {
-             console.log(`\n📌 [โครงการ] ${p.name}`);
-             console.log(`   > วันเริ่ม: ${p.startDate} => แปลงเป็น JS: ${pStart}`);
-             console.log(`   > วันจบ: ${p.endDate} => แปลงเป็น JS: ${pEnd}`);
-             console.log(`   > validDates?: ${hasValidDates}`);
-        }
 
         let barColor = '#3498db'; 
         let statusText = p.execStatus || p.status || 'ไม่มีข้อมูล';
@@ -402,8 +384,6 @@ function renderRoadmap() {
     }
 
     tbody.innerHTML = html;
-    console.log("✅ [LOGGER-ROADMAP] วาดตารางเสร็จสมบูรณ์");
-    console.log("===================================");
 }
 
 
