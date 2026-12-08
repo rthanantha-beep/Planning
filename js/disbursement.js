@@ -961,18 +961,39 @@ let globalAllDisbAdminData = [];
 // ==========================================
 // 🌟 ฟังก์ชันค้นหาและวาดตารางประวัติเบิกจ่ายทั้งหมด (มีตัวเลขครบ)
 // ==========================================
+function ensureAllDisbCommitteeHeader_(tbody) {
+   const table = tbody ? tbody.closest('table') : null;
+   const headerRow = table ? table.querySelector('thead tr') : null;
+   if (!headerRow) return 10;
+
+   if (!headerRow.querySelector('#th-alldisb-comm')) {
+       const th = document.createElement('th');
+       th.id = 'th-alldisb-comm';
+       th.style.cssText = 'padding: 12px; text-align: left; min-width: 170px;';
+       th.innerHTML = '<i class="fas fa-users"></i> กรรมการตรวจรับ';
+
+       // แทรกก่อนคอลัมน์สุดท้าย ("สถานะ") เพื่อให้อยู่ถัดจาก "รายการสิ่งของ"
+       const lastTh = headerRow.lastElementChild;
+       if (lastTh) headerRow.insertBefore(th, lastTh);
+       else headerRow.appendChild(th);
+   }
+   return headerRow.children.length || 10;
+}
+
 function filterAllDisbursementsAdmin() {
    const tbody = document.getElementById('alldisb-admin-tbody');
    if (!tbody) return;
 
+   const colCount = ensureAllDisbCommitteeHeader_(tbody);
+
    const searchInput = document.getElementById('search-alldisb-admin');
    const searchTxt = searchInput ? String(searchInput.value || "").toLowerCase() : "";
-   
+
    const statusFilterElem = document.getElementById('filter-alldisb-status');
    const statusFilter = statusFilterElem ? statusFilterElem.value : "all";
 
    if (!globalAllDisbAdminData || globalAllDisbAdminData.length === 0) {
-       tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; padding: 30px; color: #95a5a6; font-size:1.1rem;">ไม่มีข้อมูลการเบิกจ่ายในระบบ</td></tr>`;
+       tbody.innerHTML = `<tr><td colspan="${colCount}" style="text-align: center; padding: 30px; color: #95a5a6; font-size:1.1rem;">ไม่มีข้อมูลการเบิกจ่ายในระบบ</td></tr>`;
        return;
    }
 
@@ -983,15 +1004,17 @@ function filterAllDisbursementsAdmin() {
        let safeReqId = String(item.reqId || "").toLowerCase();
        let safeProj = String(item.projectName || "").toLowerCase();
        let safeReq = String(item.requester || "").toLowerCase();
+       let safeCommSearch = [item.comm1, item.comm2, item.comm3].filter(Boolean).join(' ').toLowerCase();
        let safeStatus = String(item.status || "");
        let safeSup = String(item.supplyStatus || "-");
        let safeRec = String(item.reconStatus || "-");
 
-       let matchSearch = searchTxt === "" || 
-                         safeReqId.includes(searchTxt) || 
-                         safeProj.includes(searchTxt) || 
-                         safeReq.includes(searchTxt);
-       
+       let matchSearch = searchTxt === "" ||
+                         safeReqId.includes(searchTxt) ||
+                         safeProj.includes(searchTxt) ||
+                         safeReq.includes(searchTxt) ||
+                         safeCommSearch.includes(searchTxt);
+
        let matchStatus = true;
        if (statusFilter === 'รอ') {
            matchStatus = safeStatus.includes('รอ');
@@ -1000,13 +1023,13 @@ function filterAllDisbursementsAdmin() {
        } else if (statusFilter === 'ตีกลับ') {
            matchStatus = safeStatus.includes('ส่งกลับ') || safeStatus.includes('ไม่อนุมัติ');
        } else if (statusFilter === 'ค้าง') {
-           let twoDaysAgo = Date.now() - (48 * 60 * 60 * 1000); 
+           let twoDaysAgo = Date.now() - (48 * 60 * 60 * 1000);
            matchStatus = safeStatus.includes('รอ') && (item.timeVal < twoDaysAgo);
        }
 
        if (matchSearch && matchStatus) {
            count++;
-           
+
            let mainStatusColor = '#95a5a6';
            if (safeStatus.includes('อนุมัติ') && !safeStatus.includes('ไม่อนุมัติ')) mainStatusColor = '#27ae60';
            else if (safeStatus.includes('รอ')) mainStatusColor = '#f39c12';
@@ -1017,16 +1040,39 @@ function filterAllDisbursementsAdmin() {
 
            let itemsListHtml = '';
            if (item.items && item.items.length > 0) {
+              const displayItems = item.items.map(it => {
+                 if (it.name === '#SYS_VAT#') return { label: 'ภาษีมูลค่าเพิ่ม (VAT)', meta: `${Number(it.price || 0).toLocaleString()} บ.` };
+                 if (it.name === '#SYS_SHIPPING#') return { label: 'ค่าจัดส่ง', meta: `${Number(it.price || 0).toLocaleString()} บ.` };
+                 return { label: it.name, meta: `${it.qty} ${it.unit}` };
+              });
               itemsListHtml = `<details style="cursor:pointer; background:#fdfefe; border:1px solid #ecf0f1; border-radius:4px; padding:4px;">
-                 <summary style="font-weight:bold; color:#2980b9; outline:none; user-select:none;"><i class="fas fa-box-open"></i> กางดู ${item.items.length} รายการ</summary>
+                 <summary style="font-weight:bold; color:#2980b9; outline:none; user-select:none;"><i class="fas fa-box-open"></i> กางดู ${displayItems.length} รายการ</summary>
                  <ul style="margin:5px 0 0 0; padding-left:15px; color:#555; list-style-type:square;">`;
-              item.items.forEach(it => {
-                 itemsListHtml += `<li>${it.name} <span style="font-size:0.75rem; color:#95a5a6;">(${it.qty} ${it.unit})</span></li>`;
+              displayItems.forEach(it => {
+                 itemsListHtml += `<li>${it.label} <span style="font-size:0.75rem; color:#95a5a6;">(${it.meta})</span></li>`;
               });
               itemsListHtml += `</ul></details>`;
            } else {
               itemsListHtml = '<span style="color:#e74c3c; font-size:0.8rem;">ไม่มีรายการ</span>';
            }
+
+           // 🌟 แสดงรายชื่อคณะกรรมการตรวจรับ (ประธาน + กรรมการ 1-2)
+           const commLines = [];
+           const c1 = String(item.comm1 || '').trim();
+           const c2 = String(item.comm2 || '').trim();
+           const c3 = String(item.comm3 || '').trim();
+           if (c1 && c1 !== '-') {
+              commLines.push(`<div style="margin-bottom:3px; line-height:1.35;"><span style="background:#eaf2f8; color:#1f618d; font-size:0.7rem; font-weight:bold; padding:1px 5px; border-radius:4px; margin-right:4px;">ประธาน</span><span style="color:#2c3e50; font-size:0.82rem; font-weight:500;">${c1}</span></div>`);
+           }
+           if (c2 && c2 !== '-') {
+              commLines.push(`<div style="margin-bottom:2px; line-height:1.35; font-size:0.82rem; color:#555;"><span style="color:#95a5a6; font-size:0.75rem;">2.</span> ${c2}</div>`);
+           }
+           if (c3 && c3 !== '-') {
+              commLines.push(`<div style="line-height:1.35; font-size:0.82rem; color:#555;"><span style="color:#95a5a6; font-size:0.75rem;">3.</span> ${c3}</div>`);
+           }
+           const committeeHtml = commLines.length > 0
+              ? `<div style="min-width:155px;">${commLines.join('')}</div>`
+              : `<span style="color:#bdc3c7; font-size:0.8rem;">- ไม่ระบุ -</span>`;
 
            let remainColor = item.remaining < 0 ? '#e74c3c' : '#27ae60';
 
@@ -1048,6 +1094,7 @@ function filterAllDisbursementsAdmin() {
                <td style="padding: 12px; text-align: right; font-weight: bold; color: #c0392b; font-size:1.05rem;">${Number(item.total).toLocaleString('en-US', {minimumFractionDigits:2})}</td>
                <td style="padding: 12px; text-align: right; font-weight: bold; color: ${remainColor}; font-size:1.05rem;">${Number(item.remaining).toLocaleString('en-US', {minimumFractionDigits:2})}</td>
                <td style="padding: 12px;">${itemsListHtml}</td>
+               <td style="padding: 12px;">${committeeHtml}</td>
                <td style="padding: 12px; text-align: center;">
                   <div style="margin-bottom:3px;"><span style="background:${mainStatusColor}; color:white; padding:4px 8px; border-radius:12px; font-size:0.75rem; display:inline-block; line-height:1.3;">${safeStatus}</span></div>
                   <div style="font-size:0.75rem; color:${supColor}; margin-bottom:2px;"><i class="fas fa-box"></i> ${safeSup}</div>
@@ -1058,7 +1105,7 @@ function filterAllDisbursementsAdmin() {
    });
 
    if (count === 0) {
-       html = `<tr><td colspan="9" style="text-align: center; padding: 30px; color: #e74c3c; font-weight:bold; font-size:1.1rem;">ไม่พบข้อมูลที่ตรงกับเงื่อนไขการค้นหา</td></tr>`;
+       html = `<tr><td colspan="${colCount}" style="text-align: center; padding: 30px; color: #e74c3c; font-weight:bold; font-size:1.1rem;">ไม่พบข้อมูลที่ตรงกับเงื่อนไขการค้นหา</td></tr>`;
    }
    tbody.innerHTML = html;
 }
@@ -1067,27 +1114,28 @@ function filterAllDisbursementsAdmin() {
 function loadAllDisbursementsAdmin() {
    const tbody = document.getElementById('alldisb-admin-tbody');
    const yearSelect = document.getElementById('alldisb-year-filter');
-   
+
    // ถ้ากล่องไม่มีค่า ให้ถือว่าเป็น 'all' เพื่อดึงข้อมูลทั้งหมดมาก่อน
    let year = yearSelect ? yearSelect.value : 'all';
-   if (!year || year.trim() === '') year = 'all'; 
+   if (!year || year.trim() === '') year = 'all';
 
-   if(!tbody) return;
+   if (!tbody) return;
 
-   tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 40px; color:#3498db;"><i class="fas fa-spinner fa-spin fa-2x"></i><br>กำลังประมวลผลข้อมูลการเบิกจ่ายทั้งหมด...</td></tr>';
+   const colCount = ensureAllDisbCommitteeHeader_(tbody);
+   tbody.innerHTML = `<tr><td colspan="${colCount}" style="text-align: center; padding: 40px; color:#3498db;"><i class="fas fa-spinner fa-spin fa-2x"></i><br>กำลังประมวลผลข้อมูลการเบิกจ่ายทั้งหมด...</td></tr>`;
 
    google.script.run
      .withSuccessHandler(function(data) {
          try {
              globalAllDisbAdminData = data || [];
-             filterAllDisbursementsAdmin(); 
+             filterAllDisbursementsAdmin();
          } catch(e) {
              console.error("Render Error:", e);
-             tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; color: #e74c3c; padding: 20px; font-weight:bold;">เกิดข้อผิดพลาดในการวาดตาราง: ${e.message}</td></tr>`;
+             tbody.innerHTML = `<tr><td colspan="${colCount}" style="text-align: center; color: #e74c3c; padding: 20px; font-weight:bold;">เกิดข้อผิดพลาดในการวาดตาราง: ${e.message}</td></tr>`;
          }
      })
      .withFailureHandler(function(err) {
-         tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; color: red; padding: 20px; font-weight:bold;">โหลดข้อมูลไม่สำเร็จ: ${err.message}</td></tr>`;
+         tbody.innerHTML = `<tr><td colspan="${colCount}" style="text-align: center; color: red; padding: 20px; font-weight:bold;">โหลดข้อมูลไม่สำเร็จ: ${err.message}</td></tr>`;
      })
      .getAllDisbursementHistoryAdmin(year);
 }
