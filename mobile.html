@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js?v=20261209-8"></script>
+  <script src="./gas-bridge.js?v=20261209-9"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
@@ -337,7 +337,10 @@
 
   <div id="main-content">
     <div class="header">
-      <button class="btn-logout" onclick="switchAccount()"><i class="fas fa-exchange-alt"></i> สลับผู้ใช้</button>
+      <div style="position:absolute; top:15px; right:15px; display:flex; gap:6px; align-items:center;">
+        <button type="button" onclick="openMobileBillHelp('bills')" style="background:rgba(255,255,255,0.25); color:white; border:none; padding:6px 11px; border-radius:20px; font-family:'Kanit'; font-size:0.8rem; cursor:pointer; backdrop-filter:blur(5px);"><i class="fas fa-book-open"></i> คู่มือ</button>
+        <button class="btn-logout" style="position:static;" onclick="switchAccount()"><i class="fas fa-exchange-alt"></i> สลับผู้ใช้</button>
+      </div>
       <div style="text-align: left; padding-top: 10px;">
          <h2 id="user-name" style="margin: 0; font-weight: 600; font-size: 1.4rem;">...</h2>
          <div id="user-email-badge" style="font-size: 0.95rem; opacity: 0.9; margin-top: 2px; font-weight: 300;">กำลังดึงข้อมูลสิทธิ์...</div>
@@ -371,7 +374,21 @@
 
     <div class="container">
       <div id="tab-projects" class="tab-content active"><div id="project-list"></div></div>
-      <div id="tab-myrequests" class="tab-content"><div id="myrequest-list"></div></div>
+      <div id="tab-myrequests" class="tab-content">
+        <div onclick="openMobileBillHelp('bills')" style="background:linear-gradient(135deg, #eafaf1, #e8f8f5); border:1.5px solid #82e0aa; border-radius:12px; padding:11px 14px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; cursor:pointer; box-shadow:0 2px 6px rgba(39,174,96,0.08);">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div style="width:36px; height:36px; border-radius:10px; background:#27ae60; color:#fff; display:flex; align-items:center; justify-content:center; font-size:1rem; flex-shrink:0;">
+              <i class="fas fa-book-open"></i>
+            </div>
+            <div>
+              <div style="font-weight:700; font-size:0.9rem; color:#1e8449; line-height:1.25;">คู่มือการแนบบิล &amp; งานจ้างไม่มีบิล</div>
+              <div style="font-size:0.76rem; color:#566573; margin-top:2px;">แตะดูขั้นตอน, วิธีแก้บิล, ล็อก 1:1 และส่งรูปจาก iPhone</div>
+            </div>
+          </div>
+          <i class="fas fa-chevron-right" style="color:#27ae60; font-size:0.95rem; flex-shrink:0;"></i>
+        </div>
+        <div id="myrequest-list"></div>
+      </div>
       
       <!-- 🌟 พื้นที่วาดคิวงานรออนุมัติ -->
       <div id="tab-approvals" class="tab-content"><div id="approval-list"></div></div>
@@ -504,6 +521,9 @@
         <div id="bw-title" style="font-size:1.05rem; font-weight:700; line-height:1.2;">แนบบิลเบิกจ่าย</div>
         <div style="font-size:0.78rem; opacity:0.92; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="bw-subtitle">-</div>
       </div>
+      <button type="button" onclick="openMobileBillHelp('bills')" title="ดูคู่มือการแนบบิล" style="background:rgba(255,255,255,0.22); color:#fff; border:1px solid rgba(255,255,255,0.4); border-radius:10px; min-width:38px; height:38px; padding:0 9px; font-family:'Kanit'; font-size:0.82rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; flex-shrink:0;">
+        <i class="fas fa-question-circle"></i>
+      </button>
       <span id="bw-reqid-pill" style="background:#fff3cd; color:#c0392b; border:1.5px solid #f39c12; border-radius:8px; padding:3px 9px; font-size:0.82rem; font-weight:700; flex-shrink:0;">REQ-</span>
     </div>
 
@@ -631,6 +651,26 @@
     </div>
   </div>
 
+  <!-- ==========================================
+       🌟 หน้าต่างคู่มือซ้อนทับ (เปิดอ่านได้ระหว่างกรอกบิล ข้อมูลที่กรอกไม่หาย)
+       ========================================== -->
+  <div id="mob-help-overlay" style="display:none; position:fixed; inset:0; z-index:200000; background:rgba(15,23,42,0.58); flex-direction:column;">
+    <div style="background:linear-gradient(135deg, #1e8449, #148f77); color:#fff; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0; box-shadow:0 2px 10px rgba(0,0,0,0.2);">
+      <div style="display:flex; align-items:center; gap:8px; font-weight:700; font-size:1rem;">
+        <i class="fas fa-book-open"></i> คู่มือการแนบบิล &amp; งานจ้าง
+      </div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <a id="mob-help-ext-link" href="help.html?topic=bills&from=mobile" target="_blank" style="background:rgba(255,255,255,0.2); color:#fff; text-decoration:none; border-radius:8px; padding:6px 10px; font-size:0.78rem; font-weight:600;">
+          <i class="fas fa-external-link-alt"></i> เต็มหน้า
+        </a>
+        <button type="button" onclick="closeMobileBillHelp()" style="background:#fff; color:#1e8449; border:none; border-radius:8px; padding:6px 12px; font-family:'Kanit'; font-size:0.86rem; font-weight:700; cursor:pointer;">
+          <i class="fas fa-times"></i> ปิด
+        </button>
+      </div>
+    </div>
+    <iframe id="mob-help-iframe" src="about:blank" style="flex:1; width:100%; border:none; background:#f5f7fa;"></iframe>
+  </div>
+
   <script>
     const serverUid = "";
     const urlParams = new URLSearchParams(window.location.search);
@@ -702,6 +742,29 @@
           document.getElementById('unlinked-screen').style.display = 'block';
         }
       });
+    }
+
+    function openMobileBillHelp(topic) {
+      const t = topic || 'bills';
+      const overlay = document.getElementById('mob-help-overlay');
+      const iframe = document.getElementById('mob-help-iframe');
+      const extLink = document.getElementById('mob-help-ext-link');
+      if (!overlay || !iframe) {
+        window.open('help.html?topic=' + encodeURIComponent(t) + '&from=mobile', '_blank');
+        return;
+      }
+      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261209-9';
+      if (iframe.dataset.loadedUrl !== embedUrl) {
+        iframe.src = embedUrl;
+        iframe.dataset.loadedUrl = embedUrl;
+      }
+      if (extLink) extLink.href = './help.html?topic=' + encodeURIComponent(t) + '&from=mobile';
+      overlay.style.display = 'flex';
+    }
+
+    function closeMobileBillHelp() {
+      const overlay = document.getElementById('mob-help-overlay');
+      if (overlay) overlay.style.display = 'none';
     }
 
     function switchTab(tabId, el) {
@@ -1348,6 +1411,9 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
         <button type="button" id="swal-choice-nobill" class="swal-mobile-stack-btn" style="background:linear-gradient(135deg, #148f77, #1abc9c); color:#fff; box-shadow:0 3px 8px rgba(20,143,119,0.25);">
           <i class="fas fa-file-signature"></i> ไม่มีบิลร้านค้า (งานจ้าง / จ้างซ่อม)
         </button>
+        <button type="button" id="swal-choice-help" class="swal-mobile-stack-btn" style="background:#eafaf1; color:#1e8449; border:1.5px solid #a9dfbf; min-height:42px; font-size:0.88rem; font-weight:600;">
+          <i class="fas fa-book-open"></i> อ่านคู่มือการแนบบิล (สรุป 1 นาที)
+        </button>
         <button type="button" id="swal-choice-cancel" class="swal-mobile-stack-btn" style="background:#eef2f7; color:#566573; min-height:42px; font-weight:500;">
           ยกเลิก
         </button>
@@ -1365,6 +1431,10 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
       document.getElementById('swal-choice-nobill').addEventListener('click', () => {
         Swal.close();
         openMobileBillUploadModal_(reqId, projectName, totalAmount, parsedItems, 'no_bill');
+      });
+      document.getElementById('swal-choice-help').addEventListener('click', () => {
+        Swal.close();
+        openMobileBillHelp('bills');
       });
       document.getElementById('swal-choice-cancel').addEventListener('click', () => Swal.close());
     }

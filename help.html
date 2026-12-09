@@ -389,6 +389,97 @@
       .card { padding: 16px; }
       .step-item { padding: 12px; gap: 10px; }
     }
+    .pill-teal { background: #148f77; color: #fff; }
+    .pill-red { background: #c0392b; color: #fff; }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+      margin-top: 6px;
+    }
+    .mode-card {
+      border-radius: 12px;
+      padding: 15px 16px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+    }
+    .mode-card.m-green { background: #eafaf1; border-color: #82e0aa; }
+    .mode-card.m-purple { background: #f5eef8; border-color: #d2b4de; }
+    .mode-card.m-teal { background: #e8f8f5; border-color: #76d7c4; }
+    .mode-card h4 {
+      font-size: 0.96rem;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .mode-card.m-green h4 { color: #1e8449; }
+    .mode-card.m-purple h4 { color: #6c3483; }
+    .mode-card.m-teal h4 { color: #0e6251; }
+    .mode-card p { font-size: 0.86rem; color: #34495e; }
+    .mode-card .mode-when {
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px dashed rgba(0,0,0,0.12);
+      font-size: 0.8rem;
+      color: #566573;
+    }
+
+    .info-box {
+      background: #eaf2f8;
+      border-left: 4px solid #2980b9;
+      border-radius: 8px;
+      padding: 12px 15px;
+      margin-top: 12px;
+      font-size: 0.88rem;
+      color: #1b4f72;
+    }
+    .danger-box {
+      background: var(--danger-bg);
+      border-left: 4px solid var(--danger);
+      border-radius: 8px;
+      padding: 12px 15px;
+      margin-top: 12px;
+      font-size: 0.88rem;
+      color: #922b21;
+    }
+    .device-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-top: 6px;
+    }
+    .device-box {
+      background: #fafbfc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .device-box h4 {
+      font-size: 0.95rem;
+      color: var(--primary);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .device-box ul { padding-left: 18px; font-size: 0.86rem; color: var(--text-muted); }
+    .device-box li { margin-bottom: 5px; }
+
+    /* Embed mode (เมื่อเปิดใน Modal ภายในหน้าเว็บ/มือถือ) */
+    body.embed-mode .hero-header,
+    body.embed-mode .sub-nav-wrap,
+    body.embed-mode .footer-note {
+      display: none !important;
+    }
+    body.embed-mode .container {
+      margin-top: 10px;
+      padding: 0 12px;
+    }
+    body.embed-mode {
+      padding-bottom: 24px;
+    }
   </style>
 </head>
 <body>
@@ -400,7 +491,7 @@
         <h1><i class="fas fa-book-open"></i> คู่มือการใช้งานระบบงานแผนงาน</h1>
         <p>โรงเรียนโสภณศิริราษฎร์ — เลือกหัวข้อที่ต้องการอ่านได้จากหน้านี้เลย</p>
       </div>
-      <a href="index.html" class="btn-back-system">
+      <a id="btnBackSystem" href="index.html" class="btn-back-system">
         <i class="fas fa-arrow-left"></i> กลับเข้าสู่ระบบ
       </a>
     </div>
@@ -445,8 +536,8 @@
         <div class="hub-card" onclick="openView('bills')">
           <div>
             <div class="hub-icon green"><i class="fas fa-receipt"></i></div>
-            <h3>การแนบบิล &amp; แจงรายการย่อย</h3>
-            <p>วิธีอัปโหลดบิลหลายใบพร้อมกัน การเชื่อมโยงรายการ การขีดฆ่ารายการที่ไม่ได้ซื้อ และการแจงย่อยรายการเหมา</p>
+            <h3>การแนบบิล &amp; งานจ้างไม่มีบิล</h3>
+            <p>ครบทั้ง 3 โหมด (มีบิลปกติ / ปรับรายการแจงย่อย / งานจ้างไม่มีบิล), เทียบยอดรายใบ, ล็อก 1:1 และรองรับรูป iPhone HEIC</p>
           </div>
           <div class="hub-card-footer">
             <span>อ่านคู่มือเรื่องนี้</span>
@@ -608,51 +699,219 @@
     <!-- เรื่องที่ 2: การแนบบิล & แจงรายการย่อย -->
     <!-- ================================================= -->
     <section id="view-bills" class="view-section">
+
+      <!-- กล่อง 1: เลือก 1 ใน 3 โหมดให้ตรงหน้างาน -->
       <div class="card">
         <div class="section-title">
-          <i class="fas fa-receipt"></i> ขั้นตอนการแนบบิลเบิกจ่าย (รองรับหลายบิล + แจงรายการย่อย)
+          <i class="fas fa-compass"></i> ก่อนเริ่ม: เลือก 1 ใน 3 รูปแบบให้ตรงกับหน้างาน
+        </div>
+        <p style="font-size:0.9rem; color:#566573; margin-bottom:12px;">
+          เมื่อคำขอ ผง.2 ผ่านผู้อำนวยการแล้ว (สถานะ <b>อนุมัติเบิกจ่าย (รอแนบบิล)</b>) พอกดปุ่ม <span class="ui-pill pill-orange">แนบบิล</span> ระบบจะให้เลือก 1 ใน 3 รูปแบบดังนี้:
+        </p>
+        <div class="mode-grid">
+          <div class="mode-card m-green">
+            <h4><i class="fas fa-check-circle"></i> 1. มีบิล — ตรงตามที่เสนอ</h4>
+            <p>ซื้อของครบตรงตามชื่อรายการที่ขออนุมัติไว้ทุกอย่าง (ราคาจริงต่างจากที่ขอไว้เล็กน้อยได้)</p>
+            <div class="mode-when"><b>เหมาะกับ:</b> ใบเสร็จร้านค้า/บิลเงินสด ที่ซื้อตรงตามใบ ผง.2</div>
+          </div>
+          <div class="mode-card m-purple">
+            <h4><i class="fas fa-edit"></i> 2. มีบิล — ปรับรายการ / แจงย่อย</h4>
+            <p>ต้องการขีดฆ่ารายการที่ไม่ได้ซื้อ, แตกยอดเหมาเป็นรายการย่อย หรือเพิ่มรายการที่จัดซื้อจริง</p>
+            <div class="mode-when"><b>เหมาะกับ:</b> รายการเหมาที่ต้องแจงรายละเอียด หรือเปลี่ยนรายการซื้อจริง</div>
+          </div>
+          <div class="mode-card m-teal">
+            <h4><i class="fas fa-file-signature"></i> 3. ไม่มีบิลร้านค้า (งานจ้าง/ซ่อม)</h4>
+            <p><b>ไม่ต้องแนบไฟล์บิล</b> แค่เลือกยืนยันว่ายอดทำจริงตรง/ไม่ตรงกับที่ขอไว้ พร้อมระบุชื่อช่างหรือผู้รับจ้าง</p>
+            <div class="mode-when"><b>เหมาะกับ:</b> จ้างซ่อม, จ้างเหมาบุคคลธรรมดา ที่พัสดุต้องออกใบสำคัญรับเงิน</div>
+          </div>
+        </div>
+        <div class="info-box">
+          <i class="fas fa-layer-group"></i> <b>กรณีคำขอเดียวมีทั้ง "ซื้อวัสดุ (มีบิล)" และ "จ้างช่าง (ไม่มีบิล)":</b> สามารถแนบรูปบิลวัสดุ แล้วกดปุ่ม <span class="ui-pill pill-teal">+ งานจ้างไม่มีบิลร้านค้า</span> เพิ่มการ์ดในหน้าต่างเดียวกันได้เลยครับ
+        </div>
+      </div>
+
+      <!-- กล่อง 2: กติกาสำคัญ 4 ข้อ -->
+      <div class="card">
+        <div class="section-title">
+          <i class="fas fa-shield-alt"></i> 4 กติกาสำคัญที่ระบบช่วยตรวจสอบให้
+        </div>
+        <div class="why-grid">
+          <div class="why-item">
+            <div class="icon-circle"><i class="fas fa-lock"></i></div>
+            <h4>1 รายการ = 1 บิล (ล็อกอัตโนมัติ)</h4>
+            <p>ตามหลักการพัสดุ 1 รายการไม่สามารถแยกซื้อหลายบิลได้ หากเลือกรายการในบิลที่ 1 แล้ว บิลอื่นจะขึ้น <b>🔒 ล็อกสีเทา</b> เพื่อกันติ๊กซ้ำ</p>
+          </div>
+          <div class="why-item">
+            <div class="icon-circle"><i class="fas fa-balance-scale"></i></div>
+            <h4>แถบเทียบยอดรายบิลแบบสดๆ</h4>
+            <p>ปุ่มรายการแสดงราคาที่ขอไว้กำกับ เช่น <b>(600 บ.)</b> และขึ้นแถบสีเขียว/ส้มเทียบกับยอดบิลจริงทันที (แค่เตือนให้เช็ก ไม่ล็อกปุ่มส่ง)</p>
+          </div>
+          <div class="why-item">
+            <div class="icon-circle"><i class="fas fa-ban"></i></div>
+            <h4>ค่าจัดส่งไม่สามารถเบิกได้</h4>
+            <p>ระบบตัดช่องค่าจัดส่งออกแล้ว กรุณาระบุเฉพาะค่าสินค้า/ค่าจ้าง และภาษีมูลค่าเพิ่ม (VAT) ตามจริงเท่านั้น</p>
+          </div>
+          <div class="why-item">
+            <div class="icon-circle"><i class="fab fa-apple"></i></div>
+            <h4>รองรับรูป iPhone (HEIC) อัตโนมัติ</h4>
+            <p>อัปโหลดรูปจาก iPhone ผ่านมือถือหรือ MacBook (Chrome/Edge/Safari) ได้เลย ระบบแปลงเป็น JPG ให้อัตโนมัติ</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- กล่อง 3: ขั้นตอนทีละขั้น -->
+      <div class="card">
+        <div class="section-title">
+          <i class="fas fa-list-ol"></i> ขั้นตอนการแนบบิล / ยืนยันยอดงานจ้าง (ทีละขั้น)
         </div>
         <div class="step-list">
           <div class="step-item">
             <div class="step-num">1</div>
             <div class="step-content">
-              <h4>กดปุ่ม "แนบบิล" ในรายการที่ได้รับอนุมัติแล้ว</h4>
-              <p>เข้าเมนู <span class="ui-pill pill-gray">เบิกจ่าย</span> (หรือแท็บประวัติเบิกจ่ายบนมือถือ) เลือกรายการที่มีสถานะ <b>อนุมัติเบิกจ่าย (รอแนบบิล)</b> แล้วกดปุ่ม <span class="ui-pill pill-orange">แนบบิล</span></p>
-            </div>
-          </div>
-          <div class="step-item">
-            <div class="step-num">2</div>
-            <div class="step-content">
-              <h4>ตอบคำถามตรวจสอบรายการ</h4>
-              <p>ระบบจะแสดงรายการที่เคยขอไว้และถามว่าจัดซื้อตรงตามที่เสนอหรือไม่:
-                <br>• หากตรงทุกอย่าง กด <span class="ui-pill pill-green">✅ ใช่ ตรงตามที่เสนอ</span>
-                <br>• หากมีรายการไม่ได้ซื้อ, ซื้อเปลี่ยนใหม่ หรือต้องการแจงย่อยรายการเหมา กด <span class="ui-pill pill-purple">✏️ ไม่ใช่ (ปรับรายการ / แจงย่อย)</span>
+              <h4>เปิดรายการที่ได้รับอนุมัติแล้ว</h4>
+              <p>
+                • <b>บนคอมพิวเตอร์:</b> เมนู <span class="ui-pill pill-gray">การเบิกจ่ายของฉัน</span> → กดปุ่ม <span class="ui-pill pill-orange">แนบบิลครั้งแรก</span><br>
+                • <b>บนมือถือ (LINE):</b> แท็บ <span class="ui-pill pill-gray">ประวัติเบิกจ่าย&amp;แนบบิล</span> → แตะปุ่ม <span class="ui-pill pill-orange">แนบบิล</span>
               </p>
             </div>
           </div>
+
+          <div class="step-item">
+            <div class="step-num">2</div>
+            <div class="step-content">
+              <h4>เลือกรูปแบบ (มีบิลตรงแผน / ปรับรายการ / ไม่มีบิลร้านค้า)</h4>
+              <p>ระบบจะแสดงรายการที่ขอไว้พร้อมราคาให้ทวนก่อน จากนั้นแตะเลือกปุ่มที่ตรงกับสถานการณ์จริงของท่าน</p>
+            </div>
+          </div>
+
           <div class="step-item">
             <div class="step-num">3</div>
             <div class="step-content">
-              <h4>ปรับปรุงรายการจัดซื้อจริง (เฉพาะกรณีเลือก "ไม่ใช่")</h4>
-              <p>สามารถกด <b>✕ ไม่ได้ซื้อ</b> เพื่อขีดฆ่ารายการเก่า, กด <b>↳ แจงย่อย</b> เพื่อแตกยอดเหมาเป็นรายการย่อย หรือกด <b>+ เพิ่มรายการที่ซื้อจริง</b> เพื่อให้ข้อมูลตรงกับใบเสร็จและช่วยงานพัสดุ Export ไปตรวจรับได้ทันที</p>
+              <h4>(เฉพาะโหมดปรับรายการ) ปรับรายการจัดซื้อจริงก่อน</h4>
+              <p>
+                กด <b>✕ ไม่ได้ซื้อ</b> เพื่อขีดฆ่ารายการที่ยกเลิก, กด <b>↳ แจงย่อย</b> เพื่อแตกยอดเหมาเป็นรายการย่อย หรือกด <b>+ เพิ่มรายการที่จัดซื้อจริง</b> (บนมือถือเมื่อปรับเสร็จให้กดปุ่ม <b>ถัดไป: แนบรูปบิล</b> ด้านล่างจอ)
+              </p>
             </div>
           </div>
+
           <div class="step-item">
             <div class="step-num">4</div>
             <div class="step-content">
-              <h4>เลือกรูปบิล (เลือกพร้อมกันได้หลายใบ) และเชื่อมโยงรายการ</h4>
-              <p>อัปโหลดรูปภาพหรือ PDF บิลทั้งหมดพร้อมกัน ระบบจะแยกการ์ดให้ทีละใบ จากนั้นกรอก <b>ยอดเงินของบิลใบนั้น</b> และแตะเลือกรายการค่าใช้จ่ายที่อยู่ในบิลใบนั้น แล้วกด <span class="ui-pill pill-green">บันทึกบิลทั้งหมด</span></p>
+              <h4>แนบไฟล์บิล หรือยืนยันยอดงานจ้าง + เชื่อมโยงรายการ</h4>
+              <p>
+                • <b>กรณีมีบิล:</b> กดเลือกรูปถ่ายบิล/PDF (เลือกหลายใบพร้อมกันได้) → กรอก <b>ยอดเงินตามบิลใบนั้น</b> → แตะเลือกรายการที่อยู่ในบิลนั้น (หากมีรายการที่ไม่ได้ขอไว้ ให้พิมพ์ในช่อง <b>รายการเพิ่มเติม</b>)<br>
+                • <b>กรณีงานจ้างไม่มีบิลร้านค้า:</b> เลือก <span class="ui-pill pill-green">✅ ตรงตามยอดที่ขอไว้</span> หรือ <span class="ui-pill pill-orange">✏️ ไม่ตรงยอด</span> แล้วกรอกยอดจ่ายจริง + ชื่อช่าง/หมายเหตุ + แตะเลือกรายการที่ทำเสร็จแล้ว
+              </p>
             </div>
           </div>
+
           <div class="step-item">
             <div class="step-num">5</div>
             <div class="step-content">
-              <h4>เขียนรหัสคำขอเบิกลงบนบิลตัวจริง</h4>
-              <p>หลังบันทึกสำเร็จ หน้าจอจะแสดง <strong>รหัสคำขอเบิก (เช่น REQ-019)</strong> ตัวใหญ่ชัดเจน กรุณาเขียนรหัสนี้ด้วยดินสอลงมุมขวาบนของบิลตัวจริงทุกใบก่อนนำส่งงานพัสดุครับ</p>
+              <h4>ตรวจแถบเทียบยอดแล้วกดบันทึก</h4>
+              <p>เช็กแถบสรุปยอดด้านบนและแถบเทียบยอดในแต่ละบิลให้เรียบร้อย จากนั้นกด <span class="ui-pill pill-green">บันทึกบิลทั้งหมด</span> (หรือ <span class="ui-pill pill-teal">ยืนยันบันทึกผลดำเนินการ</span>)</p>
+            </div>
+          </div>
+
+          <div class="step-item">
+            <div class="step-num">6</div>
+            <div class="step-content">
+              <h4>เขียนรหัสคำขอเบิกลงบนบิลตัวจริงก่อนส่งงานพัสดุ</h4>
+              <p>
+                • <b>กรณีมีบิล:</b> หลังบันทึกสำเร็จ หน้าจอจะโชว์รหัสตัวโต เช่น <span class="ui-pill pill-red">REQ-019</span> กรุณา <b>เขียนรหัสนี้ด้วยดินสอที่มุมขวาบนของบิลตัวจริงทุกใบ</b> ก่อนนำส่งงานพัสดุ<br>
+                • <b>กรณีไม่มีบิลร้านค้า:</b> ระบบส่งเรื่องเข้าตะกร้างานพัสดุเพื่อออกใบสำคัญรับเงินและส่งบัญชีกระทบยอดให้อัตโนมัติ
+              </p>
             </div>
           </div>
         </div>
+
+        <div class="tip-box">
+          <i class="fas fa-edit"></i> <b>ส่งบิลผิดใบ กรอกเลขผิด หรือมีบิลตามมาทีหลัง?</b> ตราบใดที่สถานะยังเป็น <b>"รอกระทบยอด"</b> สามารถกดปุ่ม <span class="ui-pill pill-blue">แนบบิลเพิ่ม</span> หรือ <span class="ui-pill pill-purple">แก้ไขบิล</span> ได้ทันทีทั้งบนมือถือและคอมพิวเตอร์ครับ
+        </div>
       </div>
+
+      <!-- กล่อง 4: ทางลัดบนคอมพิวเตอร์ vs มือถือ -->
+      <div class="card">
+        <div class="section-title">
+          <i class="fas fa-mobile-alt"></i> ทริกการใช้งานบนมือถือ &amp; คอมพิวเตอร์ (MacBook / Windows)
+        </div>
+        <div class="device-grid">
+          <div class="device-box">
+            <h4><i class="fas fa-mobile-alt"></i> มือถือ (iPhone / Android ผ่าน LINE)</h4>
+            <ul>
+              <li>หน้าแนบบิลเปิดแบบ <b>เต็มจอ 2 ขั้นตอน</b> เลื่อนนิ้วขึ้น-ลงได้ลื่น ไม่มีกล่องเลื่อนซ้อน</li>
+              <li>ถ่ายรูปบิลจากกล้องมือถือได้ทันที ระบบย่อขนาดไฟล์อัตโนมัติให้ส่งไว</li>
+              <li>หากกดปุ่ม <b>? คู่มือ</b> มุมขวาบนระหว่างแนบบิล คู่มือจะเปิดซ้อนขึ้นมาโดย <b>ไม่ลบข้อมูลที่กรอกค้างไว้</b></li>
+            </ul>
+          </div>
+          <div class="device-box">
+            <h4><i class="fas fa-laptop"></i> คอมพิวเตอร์ (MacBook / Windows)</h4>
+            <ul>
+              <li>เลือกไฟล์บิลหลายใบพร้อมกันจากโฟลเดอร์ได้ในคลิกเดียว (รองรับ <b>.JPG, .PNG, .HEIC, .PDF</b>)</li>
+              <li>หากใช้ <b>MacBook</b> ส่งรูปจาก iPhone (ไฟล์ <code>.HEIC</code>) ระบบจะขึ้นแถบ <i>"กำลังแปลงรูปจาก iPhone..."</i> และแปลงเป็น JPG ให้อัตโนมัติ</li>
+              <li>ถ้าไฟล์ใหญ่หรือแปลงไม่ได้ ให้คลิกขวาที่รูปบน Mac → <b>การทำงานด่วน (Quick Actions) → แปลงภาพ → JPEG</b></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- กล่อง 5: คำถามที่พบบ่อย (FAQ) -->
+      <div class="card">
+        <div class="section-title">
+          <i class="fas fa-question-circle"></i> คำถามที่พบบ่อย (FAQ)
+        </div>
+
+        <div class="faq-item">
+          <button type="button" class="faq-q" onclick="toggleFaq(this)">
+            <span>1. ยอดจ่ายจริงในบิล "สูงกว่า" หรือ "ต่ำกว่า" ที่ขออนุมัติไว้ ส่งบิลได้ไหม?</span>
+            <i class="fas fa-chevron-down"></i>
+          </button>
+          <div class="faq-a">
+            <b>ส่งได้ตามปกติครับ</b> แถบเทียบยอดสีเขียว/ส้มมีไว้ช่วยตรวจทานไม่ให้กรอกตัวเลขผิดเท่านั้น หากจ่ายถูกกว่า งานบัญชีจะคืนเงินทอนเข้าโครงการอัตโนมัติ และหากจ่ายเกินเล็กน้อย งานบัญชีจะหักส่วนต่างจากงบคงเหลือของโครงการตอนกระทบยอดครับ
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button type="button" class="faq-q" onclick="toggleFaq(this)">
+            <span>2. ทำไมกดเลือกรายการเดิมซ้ำในบิลใบที่ 2 ไม่ได้ (ขึ้นรูปแม่กุญแจ 🔒)?</span>
+            <i class="fas fa-chevron-down"></i>
+          </button>
+          <div class="faq-a">
+            ตามหลักการพัสดุ <b>1 รายการไม่สามารถแยกซื้อหลายร้าน/หลายบิลได้</b> ระบบจึงล็อกรายการที่ถูกเลือกไปแล้วในบิลอื่น หากติ๊กผิดใบให้กลับไปแตะเอาติ๊กออกจากบิลเดิม (หรือกดลบบิลเดิม) รายการนั้นจะปลดล็อกให้เลือกใหม่ได้ทันทีครับ
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button type="button" class="faq-q" onclick="toggleFaq(this)">
+            <span>3. งานจ้างซ่อม / จ้างเหมาบุคคลธรรมดา ไม่มีบิลร้านค้า ต้องแนบรูปอะไรไหม?</span>
+            <i class="fas fa-chevron-down"></i>
+          </button>
+          <div class="faq-a">
+            <b>ไม่ต้องแนบไฟล์ครับ</b> ให้เลือกโหมด <b>"📄 ไม่มีบิลร้านค้า (งานจ้าง/ซ่อม)"</b> แล้วติ๊กว่ายอดดำเนินการจริงตรงตามที่ขอไว้หรือไม่ พร้อมกรอกชื่อผู้รับจ้าง/ช่าง หากอยากแนบรูปหน้างานเพิ่มเติมก็สามารถกดแนบเสริมได้ (ไม่บังคับ)
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button type="button" class="faq-q" onclick="toggleFaq(this)">
+            <span>4. ซื้อของออนไลน์แล้วมี "ค่าจัดส่ง" ในใบเสร็จ ทำอย่างไร?</span>
+            <i class="fas fa-chevron-down"></i>
+          </button>
+          <div class="faq-a">
+            ตามระเบียบราชการ <b>ค่าจัดส่งไม่สามารถเบิกจ่ายได้</b> ให้กรอกยอดบิลเฉพาะค่าสินค้า (และ VAT ถ้ามี) โดยไม่รวมค่าขนส่งครับ
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button type="button" class="faq-q" onclick="toggleFaq(this)">
+            <span>5. แนบบิลไปแล้ว แต่อยากแก้ยอดเงินหรือลบบิลที่แนบผิด ทำได้ไหม?</span>
+            <i class="fas fa-chevron-down"></i>
+          </button>
+          <div class="faq-a">
+            ทำได้ตราบใดที่สถานะยังเป็น <b>"รอกระทบยอด"</b> ครับ ให้กดปุ่ม <span class="ui-pill pill-purple">แก้ไขบิล</span> เพื่อแก้ยอดเงิน เปลี่ยนรายการที่ผูก หรือติ๊กลบบิลใบที่แนบผิดได้ทันที (หากบัญชีกระทบยอดไปแล้วจะไม่สามารถแก้ไขเองได้ ต้องแจ้งงานบัญชี)
+          </div>
+        </div>
+      </div>
+
     </section>
 
     <!-- ================================================= -->
@@ -689,31 +948,56 @@
   <script>
     const TOPIC_TITLES = {
       amend: 'การขอเปลี่ยนแปลงโครงการ (ผง.3)',
-      bills: 'การแนบบิล & แจงรายการย่อย',
+      bills: 'การแนบบิล & งานจ้างไม่มีบิล',
       report: 'การรายงานผลโครงการ'
     };
 
-    function openView(viewId) {
+    function openView(viewId, skipScroll) {
+      const targetId = TOPIC_TITLES[viewId] ? viewId : 'home';
       document.querySelectorAll('.view-section').forEach(sec => {
-        sec.classList.toggle('active', sec.id === 'view-' + viewId);
+        sec.classList.toggle('active', sec.id === 'view-' + targetId);
       });
 
       const subNav = document.getElementById('subNavWrap');
       const label = document.getElementById('currentTopicLabel');
 
-      if (viewId === 'home') {
+      if (targetId === 'home') {
         subNav.classList.remove('show');
       } else {
         subNav.classList.add('show');
-        label.textContent = TOPIC_TITLES[viewId] || '';
+        label.textContent = TOPIC_TITLES[targetId] || '';
       }
 
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (!skipScroll) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     }
 
     function toggleFaq(btn) {
       btn.closest('.faq-item').classList.toggle('open');
     }
+
+    // 🌟 รองรับ Deep Link (?topic=bills หรือ #bills), โหมดเปิดจากมือถือ (?from=mobile) และโหมดฝังในป๊อปอัป (?embed=1)
+    (function initHelpDeepLink() {
+      const params = new URLSearchParams(window.location.search);
+      const topicParam = (params.get('topic') || window.location.hash.replace('#', '') || '').trim().toLowerCase();
+      const fromParam = (params.get('from') || '').trim().toLowerCase();
+      const isEmbed = params.get('embed') === '1';
+
+      if (isEmbed) {
+        document.body.classList.add('embed-mode');
+      }
+
+      const backBtn = document.getElementById('btnBackSystem');
+      if (backBtn && fromParam === 'mobile') {
+        backBtn.setAttribute('href', 'mobile.html');
+        backBtn.innerHTML = '<i class="fas fa-arrow-left"></i> กลับหน้ามือถือ';
+      }
+
+      if (topicParam && TOPIC_TITLES[topicParam]) {
+        openView(topicParam, true);
+      }
+    })();
   </script>
 </body>
 </html>
