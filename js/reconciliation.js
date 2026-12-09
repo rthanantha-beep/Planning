@@ -666,7 +666,7 @@ function inlineReconAction(reqId, requestedTotal, actionType) {
             </div>
 
             <div style="text-align:left; font-weight:bold; color:#2c3e50; font-size:0.88rem; margin-bottom:4px;">เหตุผลที่จ่ายจริงเกินวงเงิน <span style="color:red;">*</span> (บันทึกเข้า Audit Log):</div>
-            <textarea id="swal-overage-reason" class="swal2-textarea" placeholder="เช่น ราคาวัสดุปรับขึ้น / จัดซื้ออุปกรณ์เพิ่มเติมหน้างาน / ค่าขนส่งเพิ่ม..." style="width:100%; height:72px; margin:0; font-family:'Kanit'; font-size:0.9rem; box-sizing:border-box;"></textarea>
+            <textarea id="swal-overage-reason" class="swal2-textarea" placeholder="เช่น ราคาวัสดุปรับขึ้น / จัดซื้ออุปกรณ์เพิ่มเติมหน้างาน..." style="width:100%; height:72px; margin:0; font-family:'Kanit'; font-size:0.9rem; box-sizing:border-box;"></textarea>
           `,
           showCancelButton: true,
           confirmButtonColor: '#e67e22',

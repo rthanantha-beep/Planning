@@ -1172,7 +1172,7 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
    const previewListHtml = realItems.length > 0
      ? `<div style="text-align:left; background:#f8f9f9; border:1px solid #e5e8e8; border-radius:8px; padding:10px 12px; margin:12px 0; max-height:150px; overflow-y:auto; font-size:0.84rem; color:#2c3e50;">
           <div style="font-weight:bold; color:#7f8c8d; margin-bottom:5px; font-size:0.78rem;">รายการที่เสนอขอไว้ (${realItems.length} รายการ):</div>
-          ${realItems.map((it, i) => `<div style="margin-bottom:3px;">${i + 1}. ${it.name} <span style="color:#7f8c8d;">(${it.qty} ${it.unit})</span></div>`).join('')}
+          ${realItems.map((it, i) => `<div style="margin-bottom:3px;">${i + 1}. ${it.name} <span style="color:#7f8c8d;">(${it.qty} ${it.unit} = <b>${fmtDeskBillCur_(getDeskItemTotal_(it))} บ.</b>)</span></div>`).join('')}
         </div>`
      : '';
 
@@ -1210,9 +1210,79 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
 }
 
 
-// ขั้นตอนที่ 2: หน้าต่างแนบบิล (รองรับทั้งโหมดปกติ และโหมดปรับปรุงรายการ)
+function fmtDeskBillCur_(n) {
+   const num = Number(n) || 0;
+   return (Math.abs(num % 1) < 0.005)
+     ? num.toLocaleString('th-TH', { maximumFractionDigits: 0 })
+     : num.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fmtDeskBillCur2_(n) {
+   return (Number(n) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function getDeskItemTotal_(it) {
+   return Number(((parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0)).toFixed(2));
+}
+
+function buildDeskBillCompareHtml_(selectedNames, itemsList, billAmountRaw, extraItemsRaw, reqVatAmount) {
+   const itemTotalMap = {};
+   (itemsList || []).forEach(it => { itemTotalMap[it.name] = getDeskItemTotal_(it); });
+
+   const selArr = Array.from(selectedNames || []);
+   const expectedSum = Number(selArr.reduce((acc, nm) => acc + (itemTotalMap[nm] || 0), 0).toFixed(2));
+   const hasExtra = String(extraItemsRaw || '').split(',').map(s => s.trim()).filter(Boolean).length > 0;
+   const billAmt = parseFloat(billAmountRaw);
+   const hasBillAmt = !isNaN(billAmt) && billAmt > 0;
+
+   if (selArr.length === 0 && !hasExtra) {
+      return `<div style="margin-top:6px; padding:5px 8px; border-radius:6px; background:#f8fafc; border:1px dashed #cbd5e1; font-size:0.75rem; color:#64748b;">
+        <i class="fas fa-balance-scale"></i> เลือกรายการด้านล่างเพื่อเทียบยอดที่ขอไว้กับยอดบิลใบนี้
+      </div>`;
+   }
+
+   if (selArr.length === 0 && hasExtra) {
+      return `<div style="margin-top:6px; padding:5px 8px; border-radius:6px; background:#f5eef8; border:1px solid #d2b4de; font-size:0.76rem; color:#6c3483;">
+        <i class="fas fa-plus-circle"></i> บิลนี้ผูกเฉพาะ <b>รายการเพิ่มเติมที่ไม่ได้ขออนุมัติไว้</b>${hasBillAmt ? ` — ยอดบิล <b>${fmtDeskBillCur2_(billAmt)} บ.</b>` : ''}
+      </div>`;
+   }
+
+   let statusBadge = `<span style="color:#64748b; font-size:0.74rem;">กรอกยอดบิลเพื่อเทียบส่วนต่าง</span>`;
+   let bg = '#f8fafc', bd = '#cbd5e1';
+
+   if (hasBillAmt) {
+      const diff = Number((billAmt - expectedSum).toFixed(2));
+      if (Math.abs(diff) < 0.01) {
+         bg = '#eafaf1'; bd = '#82e0aa';
+         statusBadge = `<span style="background:#27ae60; color:#fff; padding:1px 7px; border-radius:8px; font-size:0.73rem; font-weight:bold;"><i class="fas fa-check"></i> ตรงยอดพอดี</span>`;
+      } else if (diff < 0) {
+         bg = '#eafaf1'; bd = '#a9dfbf';
+         statusBadge = `<span style="background:#16a085; color:#fff; padding:1px 7px; border-radius:8px; font-size:0.73rem; font-weight:bold;">↓ ประหยัดลง ${fmtDeskBillCur2_(Math.abs(diff))} บ.</span>`;
+      } else {
+         bg = '#fff4e5'; bd = '#f5b041';
+         statusBadge = `<span style="background:#e67e22; color:#fff; padding:1px 7px; border-radius:8px; font-size:0.73rem; font-weight:bold;">⚠ สูงกว่าที่ขอ +${fmtDeskBillCur2_(diff)} บ.</span>`;
+      }
+   }
+
+   const vatNote = (Number(reqVatAmount) || 0) > 0
+      ? `<div style="font-size:0.7rem; color:#7f8c8d; margin-top:3px;">* ยอดขอรายรายการยังไม่รวม VAT ของคำขอนี้ (${fmtDeskBillCur2_(reqVatAmount)} บ.)</div>`
+      : '';
+
+   return `<div style="margin-top:6px; padding:6px 9px; border-radius:7px; background:${bg}; border:1px solid ${bd};">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:5px; font-size:0.78rem;">
+         <span style="color:#334155;">ยอดขอไว้ (${selArr.length} รายการ): <b>${fmtDeskBillCur2_(expectedSum)} บ.</b>${hasExtra ? ' <span style="color:#8e44ad; font-weight:bold;">(+เพิ่มเติม)</span>' : ''}</span>
+         ${statusBadge}
+      </div>
+      ${vatNote}
+   </div>`;
+}
+
+// ขั้นตอนที่ 2: หน้าต่างแนบบิล (รองรับทั้งโหมดปกติ และโหมดปรับปรุงรายการ + เทียบยอดรายบิล + ล็อก 1 รายการต่อ 1 บิล)
 function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isModifiedMode) {
-   const originalItems = parsedItems
+   const vatObj = (parsedItems || []).find(it => it.name === '#SYS_VAT#');
+   const reqVatAmount = vatObj ? (Number(vatObj.price) || 0) : 0;
+
+   const originalItems = (parsedItems || [])
      .filter(it => it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#')
      .map((it, idx) => ({
        uid: 'orig_' + idx,
@@ -1229,7 +1299,7 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
    let addedCounter = 0;
    let billList = [];
    let uidCounter = 0;
-   let isAdjustOpen = !!isModifiedMode; // ถ้าเลือก "ไม่ใช่" จะกางกล่องปรับรายการทันที
+   let isAdjustOpen = !!isModifiedMode;
 
    const getActiveLinkableItems = () => {
        const activeOrig = originalItems.filter(it => it.status !== 'ยกเลิก' && it.status !== 'แจงย่อยแล้ว');
@@ -1243,14 +1313,14 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
        const total = billList.reduce((acc, b) => acc + (parseFloat(b.amount) || 0), 0);
        if (countEl) countEl.textContent = billList.length;
        if (sumEl) {
-           sumEl.textContent = total.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+           sumEl.textContent = fmtDeskBillCur2_(total);
            sumEl.style.color = total > totalAmount ? '#e74c3c' : '#27ae60';
        }
        const overHint = document.getElementById('billOverageHint');
        if (overHint) {
            if (total > totalAmount) {
                const diff = total - totalAmount;
-               overHint.innerHTML = `<i class="fas fa-info-circle"></i> ยอดบิลสูงกว่าที่ขออนุมัติไว้ <b>+${diff.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.</b> — บันทึกส่งได้ปกติ งานบัญชีจะหักส่วนต่างจากงบโครงการตอนกระทบยอดครับ`;
+               overHint.innerHTML = `<i class="fas fa-info-circle"></i> ยอดบิลรวมสูงกว่าที่ขออนุมัติไว้ <b>+${fmtDeskBillCur2_(diff)} บ.</b> — บันทึกส่งได้ปกติ งานบัญชีจะหักส่วนต่างจากงบโครงการตอนกระทบยอดครับ`;
                overHint.style.display = 'block';
            } else {
                overHint.style.display = 'none';
@@ -1288,7 +1358,7 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
            return `
              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:6px 8px; border-bottom:1px solid #eee; background:${isStrike ? '#f8f9f9' : '#fff'};">
                <div style="flex:1; font-size:0.82rem; color:${isStrike ? '#95a5a6' : '#2c3e50'}; ${isStrike ? 'text-decoration:line-through;' : ''}">
-                 ${it.name} <span style="font-size:0.75rem; color:#7f8c8d;">(${it.qty} ${it.unit} × ${it.price.toLocaleString()} บ.)</span>${statusTag}
+                 ${it.name} <span style="font-size:0.75rem; color:#7f8c8d;">(${it.qty} ${it.unit} × ${fmtDeskBillCur_(it.price)} = <b>${fmtDeskBillCur_(getDeskItemTotal_(it))} บ.</b>)</span>${statusTag}
                </div>
                <div style="display:flex; gap:4px; flex-shrink:0;">
                  ${!isStrike ? `
@@ -1364,7 +1434,7 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
                inp.addEventListener('input', () => {
                    const ad = addedItems.find(x => x.id === Number(inp.dataset.id));
                    if (ad) ad[field] = inp.value;
-                   if (field === 'name') renderBillList();
+                   if (field === 'name' || field === 'qty' || field === 'price') renderBillList();
                });
            });
        };
@@ -1409,7 +1479,16 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
            return;
        }
 
+       // 🔒 สร้างแผนที่เจ้าของรายการ (1 รายการต่อ 1 บิลตามหลักการพัสดุ)
+       const itemOwnerMap = {};
+       billList.forEach((b, bIdx) => {
+           b.selectedItems.forEach(nm => {
+               if (!itemOwnerMap[nm]) itemOwnerMap[nm] = bIdx + 1;
+           });
+       });
+
        container.innerHTML = billList.map((bill, idx) => {
+           const billNo = idx + 1;
            const isPdf = !bill.file.type.startsWith('image/');
            const thumbHtml = isPdf
                ? `<div style="width:52px; height:52px; border-radius:8px; background:#fdedec; color:#e74c3c; display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0; border:1px solid #fadbd8;"><i class="fas fa-file-pdf"></i></div>`
@@ -1417,24 +1496,40 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
 
            let chipsHtml = '';
            if (linkableItems.length === 0) {
-               chipsHtml = `<span style="font-size:0.78rem; color:#95a5a6;">ไม่มีรายการ (บันทึกเป็น "ไม่ได้ระบุ")</span>`;
+               chipsHtml = `<span style="font-size:0.78rem; color:#95a5a6;">ไม่มีรายการเดิม (สามารถพิมพ์รายการเพิ่มเติมด้านล่างได้)</span>`;
            } else {
-               const allSelected = bill.selectedItems.size === linkableItems.length;
+               const availItems = linkableItems.filter(it => !itemOwnerMap[it.name] || itemOwnerMap[it.name] === billNo);
+               const allAvailSelected = availItems.length > 0 && availItems.every(it => bill.selectedItems.has(it.name));
+               const noAvail = availItems.length === 0;
+
                chipsHtml = `
                  <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:4px;">
-                   <button type="button" class="btn-chip-all" data-id="${bill.id}" style="padding:3px 9px; border-radius:14px; font-size:0.75rem; cursor:pointer; font-family:'Kanit'; border:1px solid #2980b9; background:${allSelected ? '#2980b9' : '#fff'}; color:${allSelected ? '#fff' : '#2980b9'}; font-weight:bold;">
-                     ${allSelected ? '✓ ทั้งหมด' : '+ ทั้งหมด'}
+                   <button type="button" class="btn-chip-all" data-id="${bill.id}" ${noAvail ? 'disabled' : ''}
+                     style="padding:3px 9px; border-radius:14px; font-size:0.75rem; cursor:${noAvail ? 'not-allowed' : 'pointer'}; font-family:'Kanit'; border:1px solid ${noAvail ? '#cbd5e1' : '#2980b9'}; background:${noAvail ? '#f1f5f9' : (allAvailSelected ? '#2980b9' : '#fff')}; color:${noAvail ? '#94a3b8' : (allAvailSelected ? '#fff' : '#2980b9')}; font-weight:bold;">
+                     ${noAvail ? 'เลือกครบในบิลอื่นแล้ว' : (allAvailSelected ? '✓ ทั้งหมด' : '+ เลือกที่เหลือทั้งหมด')}
                    </button>
                    ${linkableItems.map((it) => {
                        const active = bill.selectedItems.has(it.name);
+                       const ownerNo = itemOwnerMap[it.name];
+                       const lockedByOther = !!ownerNo && ownerNo !== billNo;
                        const isNew = !it.isOriginal;
+                       const amtTxt = fmtDeskBillCur_(getDeskItemTotal_(it));
+
+                       if (lockedByOther) {
+                           return `<button type="button" disabled style="padding:3px 9px; border-radius:14px; font-size:0.75rem; cursor:not-allowed; font-family:'Kanit'; border:1px solid #dce1e7; background:#eef1f4; color:#94a3b8;">
+                             🔒 ${it.name} <span style="font-size:0.7rem;">(บิลที่ ${ownerNo})</span>
+                           </button>`;
+                       }
+
                        const borderCol = active ? '#8e44ad' : (isNew ? '#f39c12' : '#ccd1d1');
                        return `<button type="button" class="btn-chip-item" data-id="${bill.id}" data-item="${String(it.name).replace(/"/g, '&quot;')}" style="padding:3px 9px; border-radius:14px; font-size:0.75rem; cursor:pointer; font-family:'Kanit'; border:1px solid ${borderCol}; background:${active ? '#8e44ad' : (isNew ? '#fef9e7' : '#fff')}; color:${active ? '#fff' : '#2c3e50'};">
-                         ${active ? '✓ ' : (isNew ? '★ ' : '')}${it.name}
+                         ${active ? '✓ ' : (isNew ? '★ ' : '')}${it.name} <span style="font-size:0.71rem; opacity:0.88;">(${amtTxt} บ.)</span>
                        </button>`;
                    }).join('')}
                  </div>`;
            }
+
+           const compareHtml = buildDeskBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraItems, reqVatAmount);
 
            return `
              <div style="border:1px solid #d5dbdb; border-radius:10px; padding:10px 12px; margin-bottom:10px; background:#fff; text-align:left;">
@@ -1443,7 +1538,7 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
                  <div style="flex:1; min-width:0;">
                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                      <span style="font-weight:bold; color:#8e44ad; font-size:0.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                       บิลที่ ${idx + 1}: <span style="font-weight:normal; color:#566573; font-size:0.8rem;">${bill.file.name}</span>
+                       บิลที่ ${billNo}: <span style="font-weight:normal; color:#566573; font-size:0.8rem;">${bill.file.name}</span>
                      </span>
                      <button type="button" class="btn-del-bill" data-id="${bill.id}" style="background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; border-radius:6px; padding:2px 8px; font-size:0.74rem; cursor:pointer; flex-shrink:0;">ลบ</button>
                    </div>
@@ -1454,15 +1549,16 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
                    </div>
                  </div>
                </div>
+               <div id="bill-cmp-${bill.id}">${compareHtml}</div>
                <div style="margin-top:8px; padding-top:6px; border-top:1px dashed #eaeded;">
-                 <div style="font-size:0.76rem; color:#7f8c8d;">เชื่อมโยงรายการค่าใช้จ่ายของบิลใบนี้:</div>
+                 <div style="font-size:0.76rem; color:#7f8c8d;">เชื่อมโยงรายการค่าใช้จ่ายของบิลใบนี้ <span style="color:#95a5a6;">(1 รายการต่อ 1 บิล)</span>:</div>
                  ${chipsHtml}
                  <div style="margin-top:8px;">
                    <label style="display:block; font-size:0.75rem; font-weight:bold; color:#8e44ad; margin-bottom:3px;">
                      <i class="fas fa-plus-circle"></i> รายการเพิ่มเติมที่ไม่ได้ขออนุมัติไว้ (ถ้ามี):
                    </label>
                    <input type="text" class="inp-bill-extra" data-id="${bill.id}" value="${String(bill.extraItems || '').replace(/"/g, '&quot;')}"
-                     placeholder="พิมพ์ชื่อรายการเพิ่ม เช่น ค่าจัดส่ง, กระดาษเพิ่ม (หลายรายการคั่นด้วย , )"
+                     placeholder="พิมพ์ชื่อรายการเพิ่ม เช่น อุปกรณ์เสริม, กระดาษเพิ่ม (หลายรายการคั่นด้วย , )"
                      style="width:100%; padding:5px 8px; border:1px dashed #bb8fce; border-radius:6px; background:#fbf6fd; font-family:'Kanit'; font-size:0.8rem; color:#4a235a; box-sizing:border-box;">
                  </div>
                </div>
@@ -1478,32 +1574,48 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
        container.querySelectorAll('.inp-bill-amt').forEach(inp => {
            inp.addEventListener('input', () => {
                const bill = billList.find(b => b.id === Number(inp.dataset.id));
-               if (bill) bill.amount = inp.value;
+               if (!bill) return;
+               bill.amount = inp.value;
+               const cmpEl = document.getElementById('bill-cmp-' + bill.id);
+               if (cmpEl) cmpEl.innerHTML = buildDeskBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraItems, reqVatAmount);
                updateSummaryBar();
            });
        });
        container.querySelectorAll('.inp-bill-extra').forEach(inp => {
            inp.addEventListener('input', () => {
                const bill = billList.find(b => b.id === Number(inp.dataset.id));
-               if (bill) bill.extraItems = inp.value;
+               if (!bill) return;
+               bill.extraItems = inp.value;
+               const cmpEl = document.getElementById('bill-cmp-' + bill.id);
+               if (cmpEl) cmpEl.innerHTML = buildDeskBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraItems, reqVatAmount);
            });
        });
        container.querySelectorAll('.btn-chip-all').forEach(btn => {
            btn.addEventListener('click', () => {
-               const bill = billList.find(b => b.id === Number(btn.dataset.id));
-               if (!bill) return;
-               if (bill.selectedItems.size === linkableItems.length) bill.selectedItems.clear();
-               else linkableItems.forEach(it => bill.selectedItems.add(it.name));
+               const billIdx = billList.findIndex(b => b.id === Number(btn.dataset.id));
+               if (billIdx === -1) return;
+               const bill = billList[billIdx];
+               const billNo = billIdx + 1;
+               const avail = linkableItems.filter(it => !itemOwnerMap[it.name] || itemOwnerMap[it.name] === billNo);
+               const allSelected = avail.length > 0 && avail.every(it => bill.selectedItems.has(it.name));
+               if (allSelected) bill.selectedItems.clear();
+               else avail.forEach(it => bill.selectedItems.add(it.name));
                renderBillList();
            });
        });
        container.querySelectorAll('.btn-chip-item').forEach(btn => {
            btn.addEventListener('click', () => {
-               const bill = billList.find(b => b.id === Number(btn.dataset.id));
-               if (!bill) return;
+               const billIdx = billList.findIndex(b => b.id === Number(btn.dataset.id));
+               if (billIdx === -1) return;
+               const bill = billList[billIdx];
                const itemName = btn.dataset.item;
-               if (bill.selectedItems.has(itemName)) bill.selectedItems.delete(itemName);
-               else bill.selectedItems.add(itemName);
+               if (bill.selectedItems.has(itemName)) {
+                   bill.selectedItems.delete(itemName);
+               } else {
+                   const ownerNo = itemOwnerMap[itemName];
+                   if (ownerNo && ownerNo !== (billIdx + 1)) return;
+                   bill.selectedItems.add(itemName);
+               }
                renderBillList();
            });
        });
@@ -1541,7 +1653,7 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
 
         <div style="background:#eafaf1; border:1px solid #a9dfbf; border-radius:8px; padding:7px 12px; margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:0.85rem;">
           <span>แนบแล้ว: <b id="billTotalCount">0</b> ใบ</span>
-          <span>ขอเบิกไว้: <b>${Number(totalAmount).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</b> บ.</span>
+          <span>ขอเบิกไว้: <b>${fmtDeskBillCur2_(totalAmount)}</b> บ.</span>
           <span>รวมยอดบิล: <b id="billRunningSum" style="color:#27ae60;">0.00</b> บ.</span>
         </div>
         <div id="billOverageHint" style="display:none; background:#fff4e5; border:1px solid #f5b041; border-radius:8px; padding:7px 10px; margin-bottom:10px; font-size:0.8rem; color:#b95800; text-align:left;"></div>
@@ -1596,6 +1708,7 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
 
          const parseExtraItems = (raw) => String(raw || '').split(',').map(s => s.trim()).filter(Boolean);
          const activeItemsCount = getActiveLinkableItems().length;
+         const usedItemsCheck = {};
          for (let i = 0; i < billList.length; i++) {
              const b = billList[i];
              const amt = parseFloat(b.amount);
@@ -1607,6 +1720,13 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
              if (activeItemsCount > 0 && b.selectedItems.size === 0 && extras.length === 0) {
                  Swal.showValidationMessage(`บิลที่ ${i + 1} (${b.file.name}): กรุณากดเลือกรายการค่าใช้จ่าย หรือพิมพ์รายการเพิ่มเติมอย่างน้อย 1 รายการ`);
                  return false;
+             }
+             for (const nm of b.selectedItems) {
+                 if (usedItemsCheck[nm]) {
+                     Swal.showValidationMessage(`รายการ "${nm}" ถูกเลือกซ้ำในบิลที่ ${usedItemsCheck[nm]} และบิลที่ ${i + 1} (ตามหลักการพัสดุ 1 รายการต่อ 1 บิลเท่านั้น)`);
+                     return false;
+                 }
+                 usedItemsCheck[nm] = i + 1;
              }
          }
 
@@ -1691,11 +1811,10 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
                   await callGas('updateDisbursementItemsForClearance', reqId, itemUpdates);
               }
 
-              let lastRes = null;
               for (let i = 0; i < bills.length; i++) {
                   const textEl = Swal.getHtmlContainer();
                   if (textEl) textEl.textContent = `กำลังส่งบิลใบที่ ${i + 1} จาก ${bills.length} ใบ...`;
-                  lastRes = await callGas('saveDisbursementBills', reqId, [bills[i]]);
+                  await callGas('saveDisbursementBills', reqId, [bills[i]]);
               }
               Swal.fire({
     icon: 'success',
@@ -1724,6 +1843,9 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
 function openEditBillsPopup(reqId, projectName, itemsJsonStr) {
   let parsedItems = [];
   try { parsedItems = JSON.parse(decodeURIComponent(itemsJsonStr)); } catch(e) { parsedItems = []; }
+  const vatObj = parsedItems.find(it => it.name === '#SYS_VAT#');
+  const reqVatAmount = vatObj ? (Number(vatObj.price) || 0) : 0;
+
   const realItems = parsedItems.filter(it =>
     it.name !== '#SYS_VAT#' &&
     it.name !== '#SYS_SHIPPING#' &&
@@ -1749,13 +1871,17 @@ function openEditBillsPopup(reqId, projectName, itemsJsonStr) {
 
         let chkHtml = '';
         if (realItems.length > 0) {
-          chkHtml = `<div style="max-height:110px; overflow-y:auto; background:#fff; border:1px solid #e0e6ed; border-radius:6px; padding:8px; margin-top:6px;">`;
+          chkHtml = `<div style="max-height:125px; overflow-y:auto; background:#fff; border:1px solid #e0e6ed; border-radius:6px; padding:8px; margin-top:6px;">`;
           realItems.forEach((it, iIdx) => {
             const checked = matchedList.includes(it.name) ? 'checked' : '';
+            const amtTxt = fmtDeskBillCur_(getDeskItemTotal_(it));
             chkHtml += `
-              <div style="margin-bottom:4px; text-align:left;">
-                <input type="checkbox" class="edit-bill-item-${idx}" value="${String(it.name).replace(/"/g, '&quot;')}" id="eb_${idx}_${iIdx}" ${checked} style="margin-right:6px;">
-                <label for="eb_${idx}_${iIdx}" style="font-size:0.85rem; color:#2c3e50; cursor:pointer;">${it.name}</label>
+              <div style="margin-bottom:5px; text-align:left; display:flex; align-items:center; gap:6px;">
+                <input type="checkbox" class="edit-bill-item-${idx} edit-bill-any-cb" data-bill-idx="${idx}" value="${String(it.name).replace(/"/g, '&quot;')}" id="eb_${idx}_${iIdx}" ${checked}>
+                <label for="eb_${idx}_${iIdx}" id="eb_lbl_${idx}_${iIdx}" style="font-size:0.84rem; color:#2c3e50; cursor:pointer; flex:1;">
+                  ${it.name} <span style="color:#64748b; font-size:0.78rem;">(${amtTxt} บ.)</span>
+                  <span class="eb-lock-tag" id="eb_lock_${idx}_${iIdx}" style="display:none; margin-left:4px; background:#eef1f4; color:#7f8c8d; font-size:0.72rem; padding:1px 6px; border-radius:6px;"></span>
+                </label>
               </div>`;
           });
           chkHtml += `</div>
@@ -1782,11 +1908,55 @@ function openEditBillsPopup(reqId, projectName, itemsJsonStr) {
               </label>
             </div>
             <div style="font-size:0.85rem; font-weight:bold; color:#34495e;">ยอดเงินตามบิล (บาท):</div>
-            <input type="number" id="edit-bill-amt-${idx}" value="${Number(b.actualAmount) || 0}" step="0.01" style="width:100%; padding:7px 10px; border:1px solid #bdc3c7; border-radius:6px; font-family:'Kanit'; font-size:0.95rem; margin:4px 0 8px 0; box-sizing:border-box;">
-            <div style="font-size:0.85rem; font-weight:bold; color:#34495e;">รายการสินค้าที่ตรงกับบิลใบนี้:</div>
+            <input type="number" id="edit-bill-amt-${idx}" value="${Number(b.actualAmount) || 0}" step="0.01" style="width:100%; padding:7px 10px; border:1px solid #bdc3c7; border-radius:6px; font-family:'Kanit'; font-size:0.95rem; margin:4px 0 4px 0; box-sizing:border-box;">
+            <div id="edit-bill-cmp-${idx}"></div>
+            <div style="font-size:0.85rem; font-weight:bold; color:#34495e; margin-top:8px;">รายการสินค้าที่ตรงกับบิลใบนี้ <span style="font-weight:normal; color:#7f8c8d; font-size:0.78rem;">(1 รายการต่อ 1 บิล)</span>:</div>
             ${chkHtml}
           </div>`;
       }).join('');
+
+      const syncDesktopEditBillsUI = () => {
+        if (realItems.length === 0) return;
+        const ownerMap = {};
+        for (let idx = 0; idx < bills.length; idx++) {
+          const isDel = document.getElementById(`edit-bill-del-${idx}`)?.checked;
+          if (isDel) continue;
+          document.querySelectorAll(`.edit-bill-item-${idx}:checked`).forEach(cb => {
+            if (!ownerMap[cb.value]) ownerMap[cb.value] = idx + 1;
+          });
+        }
+        for (let idx = 0; idx < bills.length; idx++) {
+          const billNo = idx + 1;
+          const isDel = document.getElementById(`edit-bill-del-${idx}`)?.checked;
+          const selectedHere = [];
+          realItems.forEach((it, iIdx) => {
+            const cb = document.getElementById(`eb_${idx}_${iIdx}`);
+            const lbl = document.getElementById(`eb_lbl_${idx}_${iIdx}`);
+            const tag = document.getElementById(`eb_lock_${idx}_${iIdx}`);
+            if (!cb) return;
+            const ownerNo = ownerMap[it.name];
+            const lockedByOther = !isDel && !!ownerNo && ownerNo !== billNo;
+            if (cb.checked && !lockedByOther) selectedHere.push(it.name);
+            cb.disabled = lockedByOther;
+            if (lbl) {
+              lbl.style.color = lockedByOther ? '#94a3b8' : '#2c3e50';
+              lbl.style.cursor = lockedByOther ? 'not-allowed' : 'pointer';
+            }
+            if (tag) {
+              if (lockedByOther) {
+                tag.textContent = `🔒 บิลที่ ${ownerNo}`;
+                tag.style.display = 'inline-block';
+              } else {
+                tag.style.display = 'none';
+              }
+            }
+          });
+          const amtVal = document.getElementById(`edit-bill-amt-${idx}`)?.value || '';
+          const extraVal = document.getElementById(`edit-bill-extra-${idx}`)?.value || '';
+          const cmpEl = document.getElementById(`edit-bill-cmp-${idx}`);
+          if (cmpEl) cmpEl.innerHTML = buildDeskBillCompareHtml_(selectedHere, realItems, amtVal, extraVal, reqVatAmount);
+        }
+      };
 
       Swal.fire({
         title: 'แก้ไขบิลที่แนบไว้',
@@ -1795,14 +1965,27 @@ function openEditBillsPopup(reqId, projectName, itemsJsonStr) {
           <div style="font-size:0.8rem; color:#7f8c8d; margin-bottom:12px;">รหัสคำขอ: ${reqId}</div>
           <div style="max-height:55vh; overflow-y:auto; padding-right:4px;">${cardsHtml}</div>
         `,
-        width: 560,
+        width: 580,
         showCancelButton: true,
         confirmButtonText: '<i class="fas fa-save"></i> บันทึกการแก้ไข',
         cancelButtonText: 'ยกเลิก',
         confirmButtonColor: '#8e44ad',
         customClass: { container: 'kanit-font' },
+        didOpen: () => {
+          syncDesktopEditBillsUI();
+          document.querySelectorAll('.edit-bill-any-cb').forEach(cb => cb.addEventListener('change', syncDesktopEditBillsUI));
+          for (let idx = 0; idx < bills.length; idx++) {
+            const delCb = document.getElementById(`edit-bill-del-${idx}`);
+            const amtInp = document.getElementById(`edit-bill-amt-${idx}`);
+            const extInp = document.getElementById(`edit-bill-extra-${idx}`);
+            if (delCb) delCb.addEventListener('change', syncDesktopEditBillsUI);
+            if (amtInp) amtInp.addEventListener('input', syncDesktopEditBillsUI);
+            if (extInp) extInp.addEventListener('input', syncDesktopEditBillsUI);
+          }
+        },
         preConfirm: () => {
           const updates = [];
+          const usedItemsCheck = {};
           for (let idx = 0; idx < bills.length; idx++) {
             const del = document.getElementById(`edit-bill-del-${idx}`).checked;
             const amt = document.getElementById(`edit-bill-amt-${idx}`).value;
@@ -1815,6 +1998,15 @@ function openEditBillsPopup(reqId, projectName, itemsJsonStr) {
               if (!del && !matched) {
                 Swal.showValidationMessage(`กรุณาเลือกรายการสินค้า หรือพิมพ์รายการเพิ่มเติมสำหรับบิลใบที่ ${idx + 1} อย่างน้อย 1 รายการ`);
                 return false;
+              }
+              if (!del) {
+                for (const nm of checkedVals) {
+                  if (usedItemsCheck[nm]) {
+                    Swal.showValidationMessage(`รายการ "${nm}" ถูกเลือกซ้ำในบิลที่ ${usedItemsCheck[nm]} และบิลที่ ${idx + 1} (ตามหลักการพัสดุ 1 รายการต่อ 1 บิลเท่านั้น)`);
+                    return false;
+                  }
+                  usedItemsCheck[nm] = idx + 1;
+                }
               }
             } else {
               const txtEl = document.getElementById(`edit-bill-text-${idx}`);

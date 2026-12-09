@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js?v=20261209-2"></script>
+  <script src="./gas-bridge.js?v=20261209-4"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
@@ -98,6 +98,184 @@
     .skeleton-title { height: 20px; margin-bottom: 12px; width: 70%; }
     .skeleton-btn { height: 35px; width: 100%; border-radius: 8px; margin-top: 10px; }
     .skeleton-card { background: white; border-radius: 12px; padding: 15px; margin-bottom: 15px; border: 1px solid #f1f2f6; }
+
+    /* ==========================================
+       🌟 Full-Screen Mobile Bill Wizard & Editor
+       ========================================== */
+    .mob-fullscreen-view {
+      display: none;
+      min-height: 100vh;
+      background: #f4f6f9;
+      padding-bottom: calc(105px + env(safe-area-inset-bottom));
+      box-sizing: border-box;
+    }
+    .mob-fs-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 120;
+      background: linear-gradient(135deg, #8e44ad, #3498db);
+      color: #fff;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+    }
+    .mob-fs-back {
+      background: rgba(255,255,255,0.22);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      min-width: 40px;
+      height: 40px;
+      padding: 0 12px;
+      font-family: 'Kanit', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .mob-fs-steps {
+      position: sticky;
+      top: 64px;
+      z-index: 115;
+      background: #fff;
+      padding: 8px 12px;
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid #e5e8ec;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .mob-step-tab {
+      flex: 1;
+      border: 1.5px solid #dce1e7;
+      background: #f8f9fa;
+      color: #6c757d;
+      border-radius: 10px;
+      padding: 9px 8px;
+      font-family: 'Kanit', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: 0.15s;
+    }
+    .mob-step-tab.active {
+      background: #f5eef8;
+      border-color: #8e44ad;
+      color: #6c3483;
+      font-weight: 700;
+      box-shadow: 0 2px 6px rgba(142,68,173,0.14);
+    }
+    .mob-step-pill {
+      font-size: 0.72rem;
+      padding: 1px 7px;
+      border-radius: 10px;
+      background: #e5e8ec;
+      color: #566573;
+      font-weight: 700;
+    }
+    .mob-step-tab.active .mob-step-pill {
+      background: #8e44ad;
+      color: #fff;
+    }
+    .mob-fs-body {
+      padding: 14px 14px 20px 14px;
+    }
+    .mob-fs-card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      border: 1px solid #e6eaef;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    }
+    .mob-fs-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-family: 'Kanit', sans-serif;
+      font-size: 16px;
+      color: #2c3e50;
+      background: #fff;
+      box-sizing: border-box;
+      outline: none;
+    }
+    .mob-fs-input:focus {
+      border-color: #8e44ad;
+      box-shadow: 0 0 0 3px rgba(142,68,173,0.12);
+    }
+    .mob-fs-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 4px;
+    }
+    .mob-touch-chip {
+      min-height: 38px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-family: 'Kanit', sans-serif;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: 0.12s;
+    }
+    .mob-fs-footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 130;
+      background: #fff;
+      border-top: 1px solid #e2e8f0;
+      padding: 10px 14px calc(12px + env(safe-area-inset-bottom)) 14px;
+      box-shadow: 0 -4px 16px rgba(0,0,0,0.08);
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .mob-fs-btn {
+      min-height: 48px;
+      border: none;
+      border-radius: 12px;
+      font-family: 'Kanit', sans-serif;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 14px;
+    }
+    .swal-mobile-stack-btn {
+      width: 100%;
+      min-height: 48px;
+      border: none;
+      border-radius: 12px;
+      font-family: 'Kanit', sans-serif;
+      font-size: 0.96rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+    }
   </style>
 </head>
 <body>
@@ -257,19 +435,12 @@
                   <div style="font-weight:bold; color:#d35400;">ยอดขอเบิกรวม (บาท):</div>
                   <input type="number" id="mob-grand-total" readonly value="0" style="width:100px; text-align:right; font-weight:bold; color:#c0392b; font-size:1.1rem; border:none; background:transparent; outline:none; padding:0;">
                </div>
-               <!-- 🌟 ส่วนที่เพิ่มใหม่: VAT และ ค่าจัดส่ง -->
+               <!-- 🌟 ภาษีมูลค่าเพิ่ม (VAT) -->
                <div style="background:#f9fbfc; padding:12px; border-radius:8px; border:1px solid #d9e2ec; margin-bottom:15px;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center;">
                      <label style="font-size:0.85rem; color:#7f8c8d;"><i class="fas fa-file-invoice"></i> ภาษีมูลค่าเพิ่ม (VAT)</label>
                      <div style="display:flex; align-items:center;">
-                        <input type="number" id="mob-vat-amount" value="0" oninput="calcMobileTotal()" style="width:80px; text-align:right; border:1px solid #bdc3c7; border-radius:4px; padding:4px 8px; font-family:'Kanit';">
-                        <span style="font-size:0.85rem; color:#7f8c8d; margin-left:5px;">฿</span>
-                     </div>
-                  </div>
-                  <div style="display:flex; justify-content:space-between; align-items:center;">
-                     <label style="font-size:0.85rem; color:#7f8c8d;"><i class="fas fa-truck"></i> ค่าจัดส่ง</label>
-                     <div style="display:flex; align-items:center;">
-                        <input type="number" id="mob-ship-amount" value="0" oninput="calcMobileTotal()" style="width:80px; text-align:right; border:1px solid #bdc3c7; border-radius:4px; padding:4px 8px; font-family:'Kanit';">
+                        <input type="number" id="mob-vat-amount" value="0" oninput="calcMobileTotal()" style="width:90px; text-align:right; border:1px solid #bdc3c7; border-radius:4px; padding:4px 8px; font-family:'Kanit';">
                         <span style="font-size:0.85rem; color:#7f8c8d; margin-left:5px;">฿</span>
                      </div>
                   </div>
@@ -318,6 +489,137 @@
         <span id="approval-badge" class="nav-badge" style="display: none;">0</span>
       </div>
     </nav>
+  </div>
+
+  <!-- ==========================================
+       🌟 หน้าจอเต็มจอ: แนบบิล & ปรับรายการ (2 ขั้นตอน เลื่อนหน้าจอลื่น)
+       ========================================== -->
+  <div id="bill-wizard-screen" class="mob-fullscreen-view">
+    <div class="mob-fs-topbar">
+      <button type="button" class="mob-fs-back" onclick="closeMobileBillWizard(false)">
+        <i class="fas fa-arrow-left"></i> กลับ
+      </button>
+      <div style="flex:1; min-width:0;">
+        <div id="bw-title" style="font-size:1.05rem; font-weight:700; line-height:1.2;">แนบบิลเบิกจ่าย</div>
+        <div style="font-size:0.78rem; opacity:0.92; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="bw-subtitle">-</div>
+      </div>
+      <span id="bw-reqid-pill" style="background:#fff3cd; color:#c0392b; border:1.5px solid #f39c12; border-radius:8px; padding:3px 9px; font-size:0.82rem; font-weight:700; flex-shrink:0;">REQ-</span>
+    </div>
+
+    <div class="mob-fs-steps">
+      <button type="button" id="bw-tab-step1" class="mob-step-tab" onclick="setMobileBillWizardStep(1)">
+        <span>1. ปรับรายการ</span>
+        <span id="bw-pill-step1" class="mob-step-pill">0</span>
+      </button>
+      <button type="button" id="bw-tab-step2" class="mob-step-tab" onclick="setMobileBillWizardStep(2)">
+        <span>2. แนบรูปบิล</span>
+        <span id="bw-pill-step2" class="mob-step-pill">0 ใบ</span>
+      </button>
+    </div>
+
+    <div class="mob-fs-body">
+      <!-- ขั้นตอนที่ 1: ปรับรายการที่จัดซื้อจริง -->
+      <div id="bw-step-1" style="display:none;">
+        <div style="background:#f5eef8; border-left:4px solid #8e44ad; border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:0.84rem; color:#4a235a; line-height:1.45;">
+          <i class="fas fa-info-circle"></i> แตะเลือก <b>แจงย่อย</b> หรือ <b>ไม่ได้ซื้อ</b> ที่รายการเดิม หรือกดปุ่มด้านล่างเพื่อเพิ่มรายการที่ซื้อจริง แล้วกด <b>"ถัดไป: แนบรูปบิล"</b>
+        </div>
+
+        <div style="font-size:0.88rem; font-weight:700; color:#2c3e50; margin-bottom:8px;">
+          <i class="fas fa-list-ul" style="color:#8e44ad;"></i> รายการที่ขออนุมัติไว้ (<span id="bw-orig-count">0</span> รายการ)
+        </div>
+        <div id="bw-orig-list"></div>
+
+        <div style="font-size:0.88rem; font-weight:700; color:#9a7d0a; margin:16px 0 8px 0;">
+          <i class="fas fa-star" style="color:#f39c12;"></i> รายการที่จัดซื้อจริง / แจงย่อยเพิ่มเติม (<span id="bw-added-count">0</span> รายการ)
+        </div>
+        <div id="bw-added-list"></div>
+
+        <button type="button" onclick="addMobileBillActualItem()" style="width:100%; min-height:50px; margin-top:6px; background:#fef9e7; color:#9a7d0a; border:2px dashed #f1c40f; border-radius:12px; font-family:'Kanit', sans-serif; font-size:0.95rem; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;">
+          <i class="fas fa-plus-circle"></i> เพิ่มรายการที่จัดซื้อจริง (เพิ่มเติม / ทดแทน)
+        </button>
+      </div>
+
+      <!-- ขั้นตอนที่ 2: แนบรูปบิล & เชื่อมโยงรายการ -->
+      <div id="bw-step-2" style="display:none;">
+        <div class="mob-fs-card" style="padding:12px; background:#eafaf1; border-color:#a9dfbf;">
+          <div style="display:flex; justify-content:space-between; align-items:center; text-align:center; gap:6px;">
+            <div style="flex:1;">
+              <div style="font-size:0.74rem; color:#566573;">บิลที่แนบ</div>
+              <div style="font-size:1.05rem; font-weight:700; color:#2c3e50;"><span id="bw-bill-count">0</span> ใบ</div>
+            </div>
+            <div style="width:1px; height:28px; background:#a9dfbf;"></div>
+            <div style="flex:1.2;">
+              <div style="font-size:0.74rem; color:#566573;">ขอเบิกไว้</div>
+              <div style="font-size:1rem; font-weight:700; color:#2c3e50;" id="bw-req-total">0.00</div>
+            </div>
+            <div style="width:1px; height:28px; background:#a9dfbf;"></div>
+            <div style="flex:1.2;">
+              <div style="font-size:0.74rem; color:#566573;">รวมยอดบิล</div>
+              <div style="font-size:1.05rem; font-weight:700; color:#27ae60;" id="bw-running-sum">0.00</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="bw-overage-hint" style="display:none; background:#fff4e5; border:1.5px solid #f5b041; border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:0.84rem; color:#b95800; line-height:1.45;"></div>
+
+        <label for="bw-file-input" style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; width:100%; min-height:72px; padding:14px 12px; margin-bottom:14px; border:2px dashed #3498db; border-radius:14px; background:#ebf5fb; color:#1f618d; font-weight:700; box-sizing:border-box; font-size:0.95rem; cursor:pointer; text-align:center;">
+          <span style="font-size:1.3rem;"><i class="fas fa-camera"></i> <i class="fas fa-cloud-upload-alt"></i></span>
+          <span>แตะถ่ายรูป / เลือกไฟล์บิล หรือ PDF (เลือกหลายใบได้)</span>
+          <input type="file" id="bw-file-input" accept="image/*,.pdf" multiple style="display:none;">
+        </label>
+
+        <div id="bw-bill-cards"></div>
+      </div>
+    </div>
+
+    <!-- Sticky Bottom Bar ของ Step 1 -->
+    <div id="bw-footer-step1" class="mob-fs-footer" style="display:none;">
+      <button type="button" class="mob-fs-btn" onclick="closeMobileBillWizard(false)" style="flex:0.35; background:#eef2f7; color:#475569;">
+        ยกเลิก
+      </button>
+      <button type="button" class="mob-fs-btn" onclick="goToMobileBillStep2()" style="flex:0.65; background:linear-gradient(135deg, #8e44ad, #2980b9); color:#fff; box-shadow:0 3px 10px rgba(142,68,173,0.28);">
+        ถัดไป: แนบรูปบิล <i class="fas fa-arrow-right"></i>
+      </button>
+    </div>
+
+    <!-- Sticky Bottom Bar ของ Step 2 -->
+    <div id="bw-footer-step2" class="mob-fs-footer" style="display:none;">
+      <button type="button" class="mob-fs-btn" onclick="setMobileBillWizardStep(1)" style="flex:0.4; background:#f5eef8; color:#6c3483; border:1.5px solid #d2b4de;">
+        <i class="fas fa-sliders-h"></i> ปรับรายการ
+      </button>
+      <button type="button" class="mob-fs-btn" onclick="submitMobileBillWizard()" style="flex:0.6; background:linear-gradient(135deg, #27ae60, #2ecc71); color:#fff; box-shadow:0 3px 10px rgba(39,174,96,0.3);">
+        <i class="fas fa-check-circle"></i> บันทึกบิลทั้งหมด
+      </button>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       🌟 หน้าจอเต็มจอ: แก้ไขบิลที่แนบไว้
+       ========================================== -->
+  <div id="bill-edit-screen" class="mob-fullscreen-view">
+    <div class="mob-fs-topbar" style="background:linear-gradient(135deg, #6c3483, #8e44ad);">
+      <button type="button" class="mob-fs-back" onclick="closeMobileEditBillsScreen()">
+        <i class="fas fa-arrow-left"></i> กลับ
+      </button>
+      <div style="flex:1; min-width:0;">
+        <div style="font-size:1.05rem; font-weight:700; line-height:1.2;">แก้ไขบิลที่แนบไว้</div>
+        <div style="font-size:0.78rem; opacity:0.92; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="be-subtitle">-</div>
+      </div>
+      <span id="be-reqid-pill" style="background:#fff3cd; color:#c0392b; border:1.5px solid #f39c12; border-radius:8px; padding:3px 9px; font-size:0.82rem; font-weight:700; flex-shrink:0;">REQ-</span>
+    </div>
+
+    <div class="mob-fs-body">
+      <div id="be-cards-container"></div>
+    </div>
+
+    <div class="mob-fs-footer">
+      <button type="button" class="mob-fs-btn" onclick="closeMobileEditBillsScreen()" style="flex:0.35; background:#eef2f7; color:#475569;">
+        ยกเลิก
+      </button>
+      <button type="button" class="mob-fs-btn" onclick="submitMobileEditBills()" style="flex:0.65; background:linear-gradient(135deg, #8e44ad, #6c3483); color:#fff; box-shadow:0 3px 10px rgba(142,68,173,0.28);">
+        <i class="fas fa-save"></i> บันทึกการแก้ไขบิล
+      </button>
+    </div>
   </div>
 
   <script>
@@ -803,529 +1105,828 @@
       
 
 // ==========================================
-// 🌟 ระบบ Popup แนบบิล (Mobile-First ถามนำ 2 ขั้นตอน)
+// 🌟 ระบบแนบบิลแบบเต็มจอมือถือ (Full-Screen 2-Step Mobile Wizard — เทียบยอดรายบิล + ล็อก 1 รายการต่อ 1 บิล)
 // ==========================================
+window._mobBillWizard = null;
+window._mobEditBillsState = null;
+
+function escMobAttr_(val) {
+  return String(val === undefined || val === null ? '' : val)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function fmtMobMoney_(n) {
+  const num = Number(n) || 0;
+  return (Math.abs(num % 1) < 0.005)
+    ? num.toLocaleString('th-TH', { maximumFractionDigits: 0 })
+    : num.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fmtMobMoney2_(n) {
+  return (Number(n) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function getMobItemTotal_(it) {
+  return Number(((parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0)).toFixed(2));
+}
+
+function buildMobBillCompareHtml_(selectedSet, linkableItems, billAmountRaw, extraItemsRaw, reqVatAmount) {
+  const itemTotalMap = {};
+  (linkableItems || []).forEach(it => { itemTotalMap[it.name] = getMobItemTotal_(it); });
+
+  let expectedSum = 0;
+  let selectedCount = 0;
+  if (selectedSet && typeof selectedSet.forEach === 'function') {
+    selectedSet.forEach(name => {
+      selectedCount++;
+      expectedSum += (itemTotalMap[name] || 0);
+    });
+  }
+  expectedSum = Number(expectedSum.toFixed(2));
+  const hasExtra = String(extraItemsRaw || '').split(',').map(s => s.trim()).filter(Boolean).length > 0;
+  const billAmt = parseFloat(billAmountRaw);
+  const hasBillAmt = !isNaN(billAmt) && billAmt > 0;
+
+  if (selectedCount === 0 && !hasExtra) {
+    return `<div style="margin-top:8px; padding:8px 10px; border-radius:9px; background:#f8fafc; border:1px dashed #cbd5e1; font-size:0.78rem; color:#64748b;">
+      <i class="fas fa-balance-scale"></i> แตะเลือกรายการด้านล่างเพื่อเทียบยอดที่ขอไว้กับยอดบิลนี้
+    </div>`;
+  }
+
+  if (selectedCount === 0 && hasExtra) {
+    return `<div style="margin-top:8px; padding:8px 10px; border-radius:9px; background:#f5eef8; border:1px solid #d2b4de; font-size:0.8rem; color:#6c3483;">
+      <i class="fas fa-plus-circle"></i> บิลนี้เชื่อมโยงเฉพาะ <b>รายการเพิ่มเติมที่ไม่ได้ขออนุมัติไว้</b>${hasBillAmt ? ` — ยอดบิล <b>${fmtMobMoney2_(billAmt)} บ.</b>` : ''}
+    </div>`;
+  }
+
+  let statusBadge = `<span style="color:#64748b; font-size:0.78rem;">กรอกยอดบิลเพื่อเทียบส่วนต่าง</span>`;
+  let boxBg = '#f8fafc';
+  let boxBorder = '#cbd5e1';
+
+  if (hasBillAmt) {
+    const diff = Number((billAmt - expectedSum).toFixed(2));
+    if (Math.abs(diff) < 0.01) {
+      boxBg = '#eafaf1'; boxBorder = '#82e0aa';
+      statusBadge = `<span style="background:#27ae60; color:#fff; padding:2px 8px; border-radius:10px; font-size:0.76rem; font-weight:700;"><i class="fas fa-check"></i> ตรงยอดพอดี</span>`;
+    } else if (diff < 0) {
+      boxBg = '#eafaf1'; boxBorder = '#a9dfbf';
+      statusBadge = `<span style="background:#16a085; color:#fff; padding:2px 8px; border-radius:10px; font-size:0.76rem; font-weight:700;">↓ ประหยัดลง ${fmtMobMoney2_(Math.abs(diff))} บ.</span>`;
+    } else {
+      boxBg = '#fff4e5'; boxBorder = '#f5b041';
+      statusBadge = `<span style="background:#e67e22; color:#fff; padding:2px 8px; border-radius:10px; font-size:0.76rem; font-weight:700;">⚠ สูงกว่าที่ขอ +${fmtMobMoney2_(diff)} บ.</span>`;
+    }
+  }
+
+  const vatNote = (Number(reqVatAmount) || 0) > 0
+    ? `<div style="font-size:0.72rem; color:#7f8c8d; margin-top:4px;">* ยอดขอรายรายการยังไม่รวม VAT ของคำขอนี้ (${fmtMobMoney2_(reqVatAmount)} บ.)</div>`
+    : '';
+
+  return `<div style="margin-top:8px; padding:9px 11px; border-radius:10px; background:${boxBg}; border:1.5px solid ${boxBorder};">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:0.82rem;">
+      <span style="color:#334155;">ยอดขอไว้ (${selectedCount} รายการ): <b style="color:#1e293b;">${fmtMobMoney2_(expectedSum)} บ.</b>${hasExtra ? ' <span style="color:#8e44ad; font-weight:600;">(+เพิ่มเติม)</span>' : ''}</span>
+      ${statusBadge}
+    </div>
+    ${vatNote}
+  </div>`;
+}
+
 function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
-   let parsedItems = [];
-   try { parsedItems = JSON.parse(decodeURIComponent(itemsJsonStr)); } catch(e) { parsedItems = []; }
+  let parsedItems = [];
+  try { parsedItems = JSON.parse(decodeURIComponent(itemsJsonStr)); } catch(e) { parsedItems = []; }
 
-   const realItems = parsedItems.filter(it => it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#');
-   const previewListHtml = realItems.length > 0
-     ? `<div style="text-align:left; background:#f8f9f9; border:1px solid #e5e8e8; border-radius:10px; padding:10px; margin:10px 0; max-height:130px; overflow-y:auto; font-size:0.82rem; color:#2c3e50;">
-          <div style="font-weight:bold; color:#7f8c8d; margin-bottom:4px; font-size:0.76rem;">รายการที่เสนอขอไว้ (${realItems.length} รายการ):</div>
-          ${realItems.map((it, i) => `<div style="margin-bottom:3px;">${i + 1}. ${it.name} <span style="color:#7f8c8d;">(${it.qty} ${it.unit})</span></div>`).join('')}
-        </div>`
-     : '';
+  const realItems = parsedItems.filter(it => it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#');
+  const previewListHtml = realItems.length > 0
+    ? `<div style="text-align:left; background:#f8f9fa; border:1px solid #e5e8ec; border-radius:10px; padding:10px 12px; margin:10px 0 12px 0; max-height:140px; overflow-y:auto; font-size:0.84rem; color:#2c3e50;">
+         <div style="font-weight:700; color:#7f8c8d; margin-bottom:4px; font-size:0.78rem;">รายการที่เสนอขอไว้ (${realItems.length} รายการ):</div>
+         ${realItems.map((it, i) => `<div style="margin-bottom:3px; line-height:1.35;">${i + 1}. ${escMobAttr_(it.name)} <span style="color:#7f8c8d;">(${it.qty} ${escMobAttr_(it.unit)} = <b>${fmtMobMoney_(getMobItemTotal_(it))} บ.</b>)</span></div>`).join('')}
+       </div>`
+    : '';
 
-   Swal.fire({
-      title: 'ตรวจสอบรายการก่อนแนบบิล',
-      icon: 'question',
-      width: '94%',
-      html: `
-        <div style="font-size:0.92rem; color:#8e44ad; font-weight:bold; margin-bottom:4px; line-height:1.3;">${projectName}</div>
-        <div style="font-size:0.84rem; color:#34495e; margin-top:6px;">
-          ท่านจัดซื้อจัดจ้าง <b>ตรงตามรายการที่เสนอขอไว้ทั้งหมด</b> หรือไม่?
-        </div>
-        ${previewListHtml}
-        <div style="font-size:0.75rem; color:#7f8c8d;">
-          * หากมีการเปลี่ยน/ยกเลิกรายการ หรือต้องแจงย่อย ให้เลือก <b>"ไม่ใช่"</b>
-        </div>
-      `,
-      showDenyButton: true,
-      showCancelButton: true,
-      confirmButtonText: '✅ ใช่ ตรงตามที่เสนอ',
-      denyButtonText: '✏️ ไม่ใช่ (ปรับรายการ / แจงย่อย)',
-      cancelButtonText: 'ยกเลิก',
-      confirmButtonColor: '#27ae60',
-      denyButtonColor: '#8e44ad',
-      customClass: { container: 'kanit-font' }
-   }).then((ans) => {
-      if (ans.isConfirmed) {
-          openMobileBillUploadModal_(reqId, projectName, totalAmount, parsedItems, false);
-      } else if (ans.isDenied) {
-          openMobileBillUploadModal_(reqId, projectName, totalAmount, parsedItems, true);
-      }
-   });
+  Swal.fire({
+    title: 'ตรวจสอบรายการก่อนแนบบิล',
+    width: '94%',
+    padding: '18px 16px',
+    showConfirmButton: false,
+    showCancelButton: false,
+    customClass: { container: 'kanit-font' },
+    html: `
+      <div style="font-size:0.94rem; color:#8e44ad; font-weight:700; margin-bottom:4px; line-height:1.35;">${escMobAttr_(projectName)}</div>
+      <div style="font-size:0.86rem; color:#34495e; margin-top:4px;">
+        ท่านจัดซื้อจัดจ้าง <b>ตรงตามรายการที่เสนอขอไว้ทั้งหมด</b> หรือไม่?
+      </div>
+      ${previewListHtml}
+      <div style="display:flex; flex-direction:column; gap:10px; margin-top:12px;">
+        <button type="button" id="swal-choice-match" class="swal-mobile-stack-btn" style="background:linear-gradient(135deg, #27ae60, #2ecc71); color:#fff; box-shadow:0 3px 8px rgba(39,174,96,0.25);">
+          <i class="fas fa-check-circle"></i> ใช่ ตรงตามที่เสนอ (แนบบิลเลย)
+        </button>
+        <button type="button" id="swal-choice-modify" class="swal-mobile-stack-btn" style="background:linear-gradient(135deg, #8e44ad, #6c3483); color:#fff; box-shadow:0 3px 8px rgba(142,68,173,0.25);">
+          <i class="fas fa-edit"></i> ไม่ใช่ (ปรับรายการ / แจงย่อย / ซื้อเพิ่ม)
+        </button>
+        <button type="button" id="swal-choice-cancel" class="swal-mobile-stack-btn" style="background:#eef2f7; color:#566573; min-height:42px; font-weight:500;">
+          ยกเลิก
+        </button>
+      </div>
+    `,
+    didOpen: () => {
+      document.getElementById('swal-choice-match').addEventListener('click', () => {
+        Swal.close();
+        openMobileBillUploadModal_(reqId, projectName, totalAmount, parsedItems, false);
+      });
+      document.getElementById('swal-choice-modify').addEventListener('click', () => {
+        Swal.close();
+        openMobileBillUploadModal_(reqId, projectName, totalAmount, parsedItems, true);
+      });
+      document.getElementById('swal-choice-cancel').addEventListener('click', () => Swal.close());
+    }
+  });
 }
 
 function openMobileBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isModifiedMode) {
-   const originalItems = parsedItems
-     .filter(it => it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#')
-     .map((it, idx) => ({
-       uid: 'orig_' + idx,
-       name: String(it.name || '').trim(),
-       qty: Number(it.qty) || 1,
-       unit: String(it.unit || '').trim(),
-       price: Number(it.price) || 0,
-       status: it.status || 'ปกติ',
-       note: it.note || '',
-       isOriginal: (it.status !== 'เพิ่มเติม')
-     }));
+  const vatObj = (parsedItems || []).find(it => it.name === '#SYS_VAT#');
+  const reqVatAmount = vatObj ? (Number(vatObj.price) || 0) : 0;
 
-   let addedItems = [];
-   let addedCounter = 0;
-   let billList = [];
-   let uidCounter = 0;
-   let isAdjustOpen = !!isModifiedMode;
+  const originalItems = (parsedItems || [])
+    .filter(it => it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#')
+    .map((it, idx) => ({
+      uid: 'orig_' + idx,
+      name: String(it.name || '').trim(),
+      qty: Number(it.qty) || 1,
+      unit: String(it.unit || '').trim(),
+      price: Number(it.price) || 0,
+      status: it.status || 'ปกติ',
+      note: it.note || '',
+      isOriginal: (it.status !== 'เพิ่มเติม')
+    }));
 
-   const getActiveLinkableItems = () => {
-       const activeOrig = originalItems.filter(it => it.status !== 'ยกเลิก' && it.status !== 'แจงย่อยแล้ว');
-       const activeAdded = addedItems.filter(it => String(it.name || '').trim() !== '');
-       return [...activeOrig, ...activeAdded];
-   };
+  window._mobBillWizard = {
+    reqId: reqId,
+    projectName: projectName,
+    totalAmount: Number(totalAmount) || 0,
+    reqVatAmount: reqVatAmount,
+    originalItems: originalItems,
+    addedItems: [],
+    addedCounter: 0,
+    billList: [],
+    uidCounter: 0,
+    step: isModifiedMode ? 1 : 2
+  };
 
-   const updateSummaryBar = () => {
-       const countEl = document.getElementById('mBillTotalCount');
-       const sumEl = document.getElementById('mBillRunningSum');
-       const total = billList.reduce((acc, b) => acc + (parseFloat(b.amount) || 0), 0);
-       if (countEl) countEl.textContent = billList.length;
-       if (sumEl) {
-           sumEl.textContent = total.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-           sumEl.style.color = total > totalAmount ? '#e74c3c' : '#27ae60';
-       }
-       const overHint = document.getElementById('mBillOverageHint');
-       if (overHint) {
-           if (total > totalAmount) {
-               const diff = total - totalAmount;
-               overHint.innerHTML = `<i class="fas fa-info-circle"></i> ยอดบิลสูงกว่าที่ขอไว้ <b>+${diff.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.</b> — ส่งได้ปกติ บัญชีจะหักส่วนต่างจากงบโครงการตอนกระทบยอด`;
-               overHint.style.display = 'block';
-           } else {
-               overHint.style.display = 'none';
-           }
-       }
-   };
+  // ตั้งค่าหัวหน้าจอเต็มจอ
+  document.getElementById('bw-title').textContent = isModifiedMode ? 'ปรับรายการ & แนบบิล' : 'แนบบิลเบิกจ่าย';
+  document.getElementById('bw-subtitle').textContent = projectName || '-';
+  document.getElementById('bw-reqid-pill').textContent = reqId;
+  document.getElementById('bw-req-total').textContent = fmtMobMoney2_(totalAmount);
 
-   const renderAdjustPanel = () => {
-       const wrapper = document.getElementById('mBillAdjustWrapper');
-       const panel = document.getElementById('mBillAdjustBody');
-       const quickSwitch = document.getElementById('mQuickSwitchAdjust');
-       if (!panel || !wrapper) return;
+  // ผูก Event ปุ่มเลือกรูปบิลครั้งเดียว
+  const fileInput = document.getElementById('bw-file-input');
+  if (fileInput && !fileInput.dataset.bound) {
+    fileInput.dataset.bound = '1';
+    fileInput.addEventListener('change', (e) => {
+      const st = window._mobBillWizard;
+      if (!st) return;
+      Array.from(e.target.files || []).forEach(file => {
+        st.uidCounter++;
+        const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : '';
+        st.billList.push({ id: st.uidCounter, file, previewUrl, amount: '', selectedItems: new Set(), extraItems: '' });
+      });
+      fileInput.value = '';
+      renderMobileBillStep2_();
+      setTimeout(() => {
+        const cards = document.querySelectorAll('#bw-bill-cards .bw-bill-card');
+        if (cards.length > 0) cards[cards.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+    });
+  }
 
-       wrapper.style.display = isAdjustOpen ? 'block' : 'none';
-       if (quickSwitch) quickSwitch.style.display = isAdjustOpen ? 'none' : 'block';
-       if (!isAdjustOpen) return;
+  document.getElementById('main-content').style.display = 'none';
+  document.getElementById('bill-edit-screen').style.display = 'none';
+  document.getElementById('bill-wizard-screen').style.display = 'block';
 
-       // การ์ดรายการเดิมแบบ Mobile (ปุ่มวางด้านล่างกดง่ายด้วยนิ้วโป้ง)
-       const origHtml = originalItems.map((it) => {
-           const isStrike = (it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว');
-           const statusTag = it.status === 'ยกเลิก'
-               ? `<span style="background:#fdedec; color:#c0392b; font-size:0.7rem; padding:1px 6px; border-radius:4px;">ไม่ได้จัดซื้อ</span>`
-               : (it.status === 'แจงย่อยแล้ว'
-                   ? `<span style="background:#ebf5fb; color:#2471a3; font-size:0.7rem; padding:1px 6px; border-radius:4px;">แจงย่อยแล้ว</span>`
-                   : '');
-
-           return `
-             <div style="padding:8px; border-bottom:1px solid #eee; background:${isStrike ? '#f8f9f9' : '#fff'};">
-               <div style="font-size:0.82rem; color:${isStrike ? '#95a5a6' : '#2c3e50'}; ${isStrike ? 'text-decoration:line-through;' : ''} margin-bottom:5px;">
-                 ${it.name} <span style="font-size:0.74rem; color:#7f8c8d;">(${it.qty} ${it.unit})</span> ${statusTag}
-               </div>
-               <div style="display:flex; gap:6px;">
-                 ${!isStrike ? `
-                   <button type="button" class="m-btn-split" data-uid="${it.uid}" style="flex:1; background:#ebf5fb; color:#2980b9; border:1px solid #aed6f1; border-radius:6px; padding:5px; font-size:0.76rem; font-family:'Kanit';">↳ แจงย่อย</button>
-                   <button type="button" class="m-btn-cancel" data-uid="${it.uid}" style="flex:1; background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; border-radius:6px; padding:5px; font-size:0.76rem; font-family:'Kanit';">✕ ไม่ได้ซื้อ</button>
-                 ` : `
-                   <button type="button" class="m-btn-restore" data-uid="${it.uid}" style="width:100%; background:#eafaf1; color:#27ae60; border:1px solid #a9dfbf; border-radius:6px; padding:5px; font-size:0.76rem; font-family:'Kanit';">↺ คืนค่ารายการเดิม</button>
-                 `}
-               </div>
-             </div>`;
-       }).join('');
-
-       // การ์ดเพิ่มรายการใหม่แบบ 2 แถว (ไม่เบียดบนจอมือถือ)
-       const addedHtml = addedItems.map((ad) => `
-         <div style="padding:8px; background:#fef9e7; border:1px solid #f9e79f; border-radius:8px; margin-top:8px;">
-           <div style="display:flex; gap:6px; margin-bottom:6px;">
-             <input type="text" class="m-inp-name" data-id="${ad.id}" value="${String(ad.name).replace(/"/g, '&quot;')}" placeholder="ชื่อรายการที่ซื้อจริง *" style="flex:1; padding:6px 8px; border:1px solid #d5dbdb; border-radius:6px; font-size:0.82rem; font-family:'Kanit';">
-             <button type="button" class="m-btn-del-add" data-id="${ad.id}" style="background:#e74c3c; color:#fff; border:none; border-radius:6px; padding:0 10px; font-size:0.8rem;">✕</button>
-           </div>
-           <div style="display:grid; grid-template-columns: 1fr 1fr 1.3fr; gap:6px;">
-             <input type="number" inputmode="decimal" step="any" min="0" class="m-inp-qty" data-id="${ad.id}" value="${ad.qty}" placeholder="จำนวน" style="width:100%; padding:6px; border:1px solid #d5dbdb; border-radius:6px; font-size:0.8rem; box-sizing:border-box; font-family:'Kanit';">
-             <input type="text" class="m-inp-unit" data-id="${ad.id}" value="${String(ad.unit).replace(/"/g, '&quot;')}" placeholder="หน่วย" style="width:100%; padding:6px; border:1px solid #d5dbdb; border-radius:6px; font-size:0.8rem; box-sizing:border-box; font-family:'Kanit';">
-             <input type="number" inputmode="decimal" step="0.01" min="0" class="m-inp-price" data-id="${ad.id}" value="${ad.price}" placeholder="ราคา/หน่วย" style="width:100%; padding:6px; border:1px solid #d5dbdb; border-radius:6px; font-size:0.8rem; box-sizing:border-box; font-family:'Kanit';">
-           </div>
-           <div style="font-size:0.72rem; color:#9a7d0a; margin-top:4px;">${ad.note}</div>
-         </div>
-       `).join('');
-
-       panel.innerHTML = `
-         <div style="border:1px solid #e5e8e8; border-radius:8px; overflow:hidden; margin-bottom:6px;">
-           ${origHtml || '<div style="padding:8px; font-size:0.8rem; color:#95a5a6;">ไม่มีรายการเดิม</div>'}
-         </div>
-         ${addedHtml}
-         <button type="button" id="mBtnAddNewItem" style="margin-top:8px; width:100%; padding:8px; background:#fef9e7; color:#b7950b; border:1px dashed #f1c40f; border-radius:8px; font-size:0.82rem; font-weight:bold; font-family:'Kanit';">
-           + เพิ่มรายการที่ซื้อจริง
-         </button>`;
-
-       panel.querySelectorAll('.m-btn-cancel').forEach(btn => {
-           btn.addEventListener('click', () => {
-               const it = originalItems.find(x => x.uid === btn.dataset.uid);
-               if (it) { it.status = 'ยกเลิก'; it.note = 'ไม่ได้จัดซื้อ'; billList.forEach(b => b.selectedItems.delete(it.name)); renderAdjustPanel(); renderBillList(); }
-           });
-       });
-       panel.querySelectorAll('.m-btn-split').forEach(btn => {
-           btn.addEventListener('click', () => {
-               const it = originalItems.find(x => x.uid === btn.dataset.uid);
-               if (it) {
-                   it.status = 'แจงย่อยแล้ว'; it.note = 'แจงรายละเอียดรายการย่อยตอนส่งบิล';
-                   billList.forEach(b => b.selectedItems.delete(it.name));
-                   addedCounter++;
-                   addedItems.push({ id: addedCounter, name: '', qty: 1, unit: 'ชิ้น', price: '', note: `แจงย่อยจาก: ${it.name}` });
-                   renderAdjustPanel(); renderBillList();
-               }
-           });
-       });
-       panel.querySelectorAll('.m-btn-restore').forEach(btn => {
-           btn.addEventListener('click', () => {
-               const it = originalItems.find(x => x.uid === btn.dataset.uid);
-               if (it) { it.status = 'ปกติ'; it.note = ''; renderAdjustPanel(); renderBillList(); }
-           });
-       });
-
-       const bindInp = (sel, field) => {
-           panel.querySelectorAll(sel).forEach(inp => {
-               inp.addEventListener('input', () => {
-                   const ad = addedItems.find(x => x.id === Number(inp.dataset.id));
-                   if (ad) ad[field] = inp.value;
-                   if (field === 'name') renderBillList();
-               });
-           });
-       };
-       bindInp('.m-inp-name', 'name'); bindInp('.m-inp-qty', 'qty'); bindInp('.m-inp-unit', 'unit'); bindInp('.m-inp-price', 'price');
-
-       panel.querySelectorAll('.m-btn-del-add').forEach(btn => {
-           btn.addEventListener('click', () => {
-               const delObj = addedItems.find(x => x.id === Number(btn.dataset.id));
-               if (delObj) billList.forEach(b => b.selectedItems.delete(delObj.name));
-               addedItems = addedItems.filter(x => x.id !== Number(btn.dataset.id));
-               renderAdjustPanel(); renderBillList();
-           });
-       });
-
-       const btnAdd = document.getElementById('mBtnAddNewItem');
-       if (btnAdd) {
-           btnAdd.addEventListener('click', () => {
-               addedCounter++;
-               addedItems.push({ id: addedCounter, name: '', qty: 1, unit: 'รายการ', price: '', note: 'เพิ่มรายการตอนส่งบิล' });
-               renderAdjustPanel();
-           });
-       }
-   };
-
-   const renderBillList = () => {
-       const container = document.getElementById('mBillCardsContainer');
-       if (!container) return;
-
-       const linkableItems = getActiveLinkableItems();
-
-       if (billList.length === 0) {
-           container.innerHTML = `
-             <div style="text-align:center; padding:18px 10px; color:#95a5a6; border:1px dashed #d5dbdb; border-radius:10px; background:#fafafa; font-size:0.82rem;">
-               <i class="fas fa-camera" style="font-size:1.6rem; margin-bottom:6px; color:#bdc3c7;"></i><br>
-               กดปุ่มด้านบนเพื่อเลือกรูปบิล (เลือกได้หลายใบ)
-             </div>`;
-           updateSummaryBar();
-           return;
-       }
-
-       container.innerHTML = billList.map((bill, idx) => {
-           const isPdf = !bill.file.type.startsWith('image/');
-           const thumbHtml = isPdf
-               ? `<div style="width:46px; height:46px; border-radius:8px; background:#fdedec; color:#e74c3c; display:flex; align-items:center; justify-content:center; font-size:1.3rem; flex-shrink:0;"><i class="fas fa-file-pdf"></i></div>`
-               : `<img src="${bill.previewUrl}" style="width:46px; height:46px; object-fit:cover; border-radius:8px; flex-shrink:0; border:1px solid #d5dbdb;">`;
-
-           let chipsHtml = '';
-           if (linkableItems.length === 0) {
-               chipsHtml = `<span style="font-size:0.75rem; color:#95a5a6;">ไม่มีรายการย่อย</span>`;
-           } else {
-               const allSelected = bill.selectedItems.size === linkableItems.length;
-               chipsHtml = `
-                 <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:5px;">
-                   <button type="button" class="m-chip-all" data-id="${bill.id}" style="padding:5px 10px; border-radius:16px; font-size:0.76rem; font-family:'Kanit'; border:1px solid #2980b9; background:${allSelected ? '#2980b9' : '#fff'}; color:${allSelected ? '#fff' : '#2980b9'}; font-weight:bold;">
-                     ${allSelected ? '✓ ทั้งหมด' : '+ ทั้งหมด'}
-                   </button>
-                   ${linkableItems.map((it) => {
-                       const active = bill.selectedItems.has(it.name);
-                       const isNew = !it.isOriginal;
-                       const borderCol = active ? '#8e44ad' : (isNew ? '#f39c12' : '#ccd1d1');
-                       return `<button type="button" class="m-chip-item" data-id="${bill.id}" data-item="${String(it.name).replace(/"/g, '&quot;')}" style="padding:5px 10px; border-radius:16px; font-size:0.76rem; font-family:'Kanit'; border:1px solid ${borderCol}; background:${active ? '#8e44ad' : (isNew ? '#fef9e7' : '#fff')}; color:${active ? '#fff' : '#2c3e50'};">
-                         ${active ? '✓ ' : (isNew ? '★ ' : '')}${it.name}
-                       </button>`;
-                   }).join('')}
-                 </div>`;
-           }
-
-           return `
-             <div style="border:1px solid #d5dbdb; border-radius:10px; padding:10px; margin-bottom:10px; background:#fff; text-align:left;">
-               <div style="display:flex; gap:8px; align-items:center;">
-                 ${thumbHtml}
-                 <div style="flex:1; min-width:0;">
-                   <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-                     <span style="font-weight:bold; color:#8e44ad; font-size:0.85rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">บิลที่ ${idx + 1}</span>
-                     <button type="button" class="m-btn-del-bill" data-id="${bill.id}" style="background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; border-radius:6px; padding:2px 8px; font-size:0.74rem;">ลบ</button>
-                   </div>
-                   <input type="number" inputmode="decimal" step="0.01" min="0" class="m-inp-bill-amt" data-id="${bill.id}" value="${bill.amount}" placeholder="ระบุยอดบิลนี้ (บาท)" style="width:100%; margin-top:5px; padding:6px 8px; border:1px solid #bdc3c7; border-radius:6px; font-family:'Kanit'; font-size:0.86rem; box-sizing:border-box;">
-                 </div>
-               </div>
-               <div style="margin-top:8px; padding-top:6px; border-top:1px dashed #eaeded;">
-                 <div style="font-size:0.74rem; color:#7f8c8d;">แตะเลือกรายการของบิลใบนี้:</div>
-                 ${chipsHtml}
-                 <div style="margin-top:8px;">
-                   <label style="display:block; font-size:0.73rem; font-weight:bold; color:#8e44ad; margin-bottom:3px;">
-                     <i class="fas fa-plus-circle"></i> รายการเพิ่มเติมที่ไม่ได้ขออนุมัติไว้ (ถ้ามี):
-                   </label>
-                   <input type="text" class="m-inp-bill-extra" data-id="${bill.id}" value="${String(bill.extraItems || '').replace(/"/g, '&quot;')}"
-                     placeholder="พิมพ์ชื่อรายการเพิ่ม (หลายรายการคั่นด้วย , )"
-                     style="width:100%; padding:6px 8px; border:1px dashed #bb8fce; border-radius:6px; background:#fbf6fd; font-family:'Kanit'; font-size:0.8rem; color:#4a235a; box-sizing:border-box;">
-                 </div>
-               </div>
-             </div>`;
-       }).join('');
-
-       container.querySelectorAll('.m-btn-del-bill').forEach(btn => {
-           btn.addEventListener('click', () => { billList = billList.filter(b => b.id !== Number(btn.dataset.id)); renderBillList(); });
-       });
-       container.querySelectorAll('.m-inp-bill-amt').forEach(inp => {
-           inp.addEventListener('input', () => {
-               const bill = billList.find(b => b.id === Number(inp.dataset.id));
-               if (bill) bill.amount = inp.value;
-               updateSummaryBar();
-           });
-       });
-       container.querySelectorAll('.m-inp-bill-extra').forEach(inp => {
-           inp.addEventListener('input', () => {
-               const bill = billList.find(b => b.id === Number(inp.dataset.id));
-               if (bill) bill.extraItems = inp.value;
-           });
-       });
-       container.querySelectorAll('.m-chip-all').forEach(btn => {
-           btn.addEventListener('click', () => {
-               const bill = billList.find(b => b.id === Number(btn.dataset.id));
-               if (!bill) return;
-               if (bill.selectedItems.size === linkableItems.length) bill.selectedItems.clear();
-               else linkableItems.forEach(it => bill.selectedItems.add(it.name));
-               renderBillList();
-           });
-       });
-       container.querySelectorAll('.m-chip-item').forEach(btn => {
-           btn.addEventListener('click', () => {
-               const bill = billList.find(b => b.id === Number(btn.dataset.id));
-               if (!bill) return;
-               const itemName = btn.dataset.item;
-               if (bill.selectedItems.has(itemName)) bill.selectedItems.delete(itemName);
-               else bill.selectedItems.add(itemName);
-               renderBillList();
-           });
-       });
-
-       updateSummaryBar();
-   };
-
-   Swal.fire({
-      title: isModifiedMode ? 'ปรับรายการ & แนบบิล' : 'แนบบิลเบิกจ่าย',
-      width: '96%',
-      padding: '14px',
-      html: `
-        <div style="font-size:0.9rem; color:#8e44ad; font-weight:bold; margin-bottom:2px; line-height:1.3;">${projectName}</div>
-<div style="display:inline-block; background:#fff3cd; color:#c0392b; border:2px solid #f39c12; border-radius:8px; padding:3px 14px; font-size:1.05rem; font-weight:bold; letter-spacing:1px; margin:4px 0 8px 0;">
-  📌 รหัสคำขอเบิก: ${reqId}
-</div>
-        <div id="mQuickSwitchAdjust" style="text-align:right; margin-bottom:6px; display:${isModifiedMode ? 'none' : 'block'};">
-          <button type="button" id="mBtnSwitchAdjust" style="background:none; border:none; color:#8e44ad; font-size:0.78rem; text-decoration:underline; font-family:'Kanit';">
-            ✏️ ต้องการปรับรายการ / แจงย่อย
-          </button>
-        </div>
-
-        <div id="mBillAdjustWrapper" style="border:2px solid #d2b4de; border-radius:10px; margin-bottom:10px; overflow:hidden; text-align:left; display:${isModifiedMode ? 'block' : 'none'};">
-          <div style="padding:7px 10px; background:#f5eef8; font-size:0.82rem; font-weight:bold; color:#6c3483;">
-            1. ปรับปรุงรายการจัดซื้อจริง
-          </div>
-          <div id="mBillAdjustBody" style="padding:8px; background:#fff; max-height:210px; overflow-y:auto;"></div>
-        </div>
-
-        <label for="mMultiBillFileInput" style="display:block; width:100%; padding:12px 8px; margin-bottom:8px; border:2px dashed #3498db; border-radius:10px; background:#ebf5fb; color:#2980b9; font-weight:bold; box-sizing:border-box; font-size:0.86rem;">
-          <i class="fas fa-cloud-upload-alt"></i> ${isModifiedMode ? '2. ' : ''}แตะเลือกรูปบิล / PDF (เลือกหลายใบได้)
-          <input type="file" id="mMultiBillFileInput" accept="image/*,.pdf" multiple style="display:none;">
-        </label>
-
-        <div style="background:#eafaf1; border:1px solid #a9dfbf; border-radius:8px; padding:7px 10px; margin-bottom:8px; display:flex; justify-content:space-between; font-size:0.78rem;">
-          <span>บิล: <b id="mBillTotalCount">0</b> ใบ</span>
-          <span>ขอไว้: <b>${Number(totalAmount).toLocaleString()}</b></span>
-          <span>รวม: <b id="mBillRunningSum" style="color:#27ae60;">0.00</b></span>
-        </div>
-        <div id="mBillOverageHint" style="display:none; background:#fff4e5; border:1px solid #f5b041; border-radius:8px; padding:6px 8px; margin-bottom:8px; font-size:0.74rem; color:#b95800; text-align:left;"></div>
-
-        <div id="mBillCardsContainer" style="max-height:42vh; overflow-y:auto;"></div>
-      `,
-      showCancelButton: true,
-      confirmButtonText: 'บันทึกบิลทั้งหมด',
-      cancelButtonText: 'ยกเลิก',
-      confirmButtonColor: '#27ae60',
-      customClass: { container: 'kanit-font' },
-      didOpen: () => {
-         renderAdjustPanel();
-         renderBillList();
-         const btnSw = document.getElementById('mBtnSwitchAdjust');
-         if (btnSw) btnSw.addEventListener('click', () => { isAdjustOpen = true; renderAdjustPanel(); });
-
-         const fileInput = document.getElementById('mMultiBillFileInput');
-         fileInput.addEventListener('change', (e) => {
-             Array.from(e.target.files || []).forEach(file => {
-                 uidCounter++;
-                 const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : '';
-                 billList.push({ id: uidCounter, file, previewUrl, amount: '', selectedItems: new Set(), extraItems: '' });
-             });
-             fileInput.value = '';
-             renderBillList();
-         });
-      },
-      preConfirm: () => {
-         for (let i = 0; i < addedItems.length; i++) {
-             const ad = addedItems[i];
-             if (!String(ad.name || '').trim()) {
-                 isAdjustOpen = true; renderAdjustPanel();
-                 Swal.showValidationMessage(`รายการที่เพิ่มแถวที่ ${i + 1}: กรุณากรอกชื่อรายการ`);
-                 return false;
-             }
-             if (ad.price === '' || isNaN(parseFloat(ad.price))) {
-                 isAdjustOpen = true; renderAdjustPanel();
-                 Swal.showValidationMessage(`รายการ "${ad.name}": กรุณาระบุราคา/หน่วย`);
-                 return false;
-             }
-         }
-
-         if (billList.length === 0) {
-             Swal.showValidationMessage('กรุณาเลือกรูปบิลอย่างน้อย 1 ใบ');
-             return false;
-         }
-
-         const parseExtraItems = (raw) => String(raw || '').split(',').map(s => s.trim()).filter(Boolean);
-         const activeItemsCount = getActiveLinkableItems().length;
-         for (let i = 0; i < billList.length; i++) {
-             const b = billList[i];
-             const amt = parseFloat(b.amount);
-             const extras = parseExtraItems(b.extraItems);
-             if (isNaN(amt) || amt <= 0) {
-                 Swal.showValidationMessage(`บิลที่ ${i + 1}: กรุณาระบุยอดเงินตามบิล`);
-                 return false;
-             }
-             if (activeItemsCount > 0 && b.selectedItems.size === 0 && extras.length === 0) {
-                 Swal.showValidationMessage(`บิลที่ ${i + 1}: กรุณาแตะเลือกรายการ หรือพิมพ์รายการเพิ่มเติมอย่างน้อย 1 รายการ`);
-                 return false;
-             }
-         }
-
-         const compressFileToBase64 = (file) => new Promise((resolve, reject) => {
-             const reader = new FileReader();
-             reader.onerror = () => reject(new Error("อ่านไฟล์ไม่สำเร็จ: " + file.name));
-             reader.onload = (e) => {
-                 if (!file.type.startsWith('image/')) {
-                     const splitBase = e.target.result.split(',');
-                     resolve({ base64: splitBase[1], mimeType: file.type || 'application/pdf', name: file.name });
-                     return;
-                 }
-                 const img = new Image();
-                 img.onerror = () => reject(new Error("แปลงรูปไม่สำเร็จ: " + file.name));
-                 img.onload = () => {
-                     const MAX_DIM = 1400;
-                     let w = img.width, h = img.height;
-                     if (w > MAX_DIM || h > MAX_DIM) {
-                         if (w > h) { h = Math.round(h * MAX_DIM / w); w = MAX_DIM; }
-                         else { w = Math.round(w * MAX_DIM / h); h = MAX_DIM; }
-                     }
-                     const canvas = document.createElement('canvas');
-                     canvas.width = w; canvas.height = h;
-                     canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-                     const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
-                     resolve({
-                         base64: dataUrl.split(',')[1],
-                         mimeType: 'image/jpeg',
-                         name: file.name.replace(/\.[^/.]+$/, '') + '.jpg'
-                     });
-                 };
-                 img.src = e.target.result;
-             };
-             reader.readAsDataURL(file);
-         });
-
-         const modifiedOriginals = originalItems
-           .filter(it => it.isOriginal)
-           .map(it => ({ name: it.name, status: it.status, note: it.note }));
-
-         return Promise.all(billList.map(b => {
-             const extrasTagged = parseExtraItems(b.extraItems).map(x => x.startsWith('[เพิ่มเติม]') ? x : `[เพิ่มเติม] ${x}`);
-             const combinedMatched = [...Array.from(b.selectedItems), ...extrasTagged];
-             return compressFileToBase64(b.file).then(fileObj => ({
-                 file: fileObj,
-                 actualAmount: parseFloat(b.amount),
-                 matchedItems: combinedMatched.length > 0 ? combinedMatched.join(', ') : "ไม่ได้ระบุ"
-             }));
-         })).then(bills => ({
-             bills,
-             itemUpdates: {
-                 hasChanges: originalItems.some(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว') || addedItems.length > 0,
-                 modifiedOriginals,
-                 addedItems
-             }
-         })).catch(err => {
-             Swal.showValidationMessage(err.message);
-             return false;
-         });
-      }
-   }).then(async (result) => {
-      if (result.isConfirmed) {
-          const { bills, itemUpdates } = result.value;
-          Swal.fire({
-              title: 'กำลังบันทึกข้อมูล...',
-              text: 'กำลังเตรียมอัปโหลดบิล...',
-              allowOutsideClick: false,
-              didOpen: () => Swal.showLoading()
-          });
-
-          const callGas = (fnName, ...args) => new Promise((resolve, reject) => {
-              google.script.run
-                .withSuccessHandler(res => (res && res.success) ? resolve(res) : reject(new Error(res?.message || 'บันทึกไม่สำเร็จ')))
-                .withFailureHandler(err => reject(err))
-                [fnName](...args);
-          });
-
-          try {
-              if (itemUpdates.hasChanges) {
-                  const textEl = Swal.getHtmlContainer();
-                  if (textEl) textEl.textContent = 'กำลังอัปเดตรายการพัสดุที่ปรับปรุง...';
-                  await callGas('updateDisbursementItemsForClearance', reqId, itemUpdates);
-              }
-
-              let lastRes = null;
-              for (let i = 0; i < bills.length; i++) {
-                  const textEl = Swal.getHtmlContainer();
-                  if (textEl) textEl.textContent = `กำลังส่งบิลใบที่ ${i + 1} จาก ${bills.length} ใบ...`;
-                  lastRes = await callGas('saveDisbursementBills', reqId, [bills[i]]);
-              }
-              Swal.fire({
-    icon: 'success',
-    title: 'บันทึกบิลเรียบร้อยแล้ว!',
-    html: `
-      <div style="margin:8px 0; padding:12px; background:#fff3cd; border:2px dashed #e67e22; border-radius:12px;">
-        <div style="font-size:0.85rem; color:#7f6000; margin-bottom:4px;">📌 กรุณาเขียนรหัสนี้ด้วยดินสอลงมุมขวาบนของบิลตัวจริง</div>
-        <div style="font-size:1.75rem; font-weight:bold; color:#c0392b; letter-spacing:2px; margin:4px 0;">${reqId}</div>
-        <div style="font-size:0.82rem; color:#566573;">ก่อนนำส่งงานพัสดุครับ</div>
-      </div>
-    `,
-    confirmButtonText: 'รับทราบ',
-    confirmButtonColor: '#27ae60',
-    customClass: { container: 'kanit-font' }
-}).then(() => {
-    if (typeof loadMobileDashboard === 'function') loadMobileDashboard();
-});
-          } catch (err) {
-              Swal.fire('ผิดพลาด', err.message || 'อัปโหลดไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'error');
-          }
-      }
-   });
+  setMobileBillWizardStep(isModifiedMode ? 1 : 2);
 }
+
+function getMobileBillLinkableItems_() {
+  const st = window._mobBillWizard;
+  if (!st) return [];
+  const activeOrig = st.originalItems.filter(it => it.status !== 'ยกเลิก' && it.status !== 'แจงย่อยแล้ว');
+  const activeAdded = st.addedItems.filter(it => String(it.name || '').trim() !== '');
+  return [...activeOrig, ...activeAdded];
+}
+
+function updateMobileBillBadgesAndSummary_() {
+  const st = window._mobBillWizard;
+  if (!st) return;
+
+  const changedCount = st.originalItems.filter(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว').length + st.addedItems.length;
+  const p1 = document.getElementById('bw-pill-step1');
+  if (p1) p1.textContent = changedCount > 0 ? `ปรับ ${changedCount}` : 'เดิม';
+
+  const p2 = document.getElementById('bw-pill-step2');
+  if (p2) p2.textContent = `${st.billList.length} ใบ`;
+
+  const countEl = document.getElementById('bw-bill-count');
+  const sumEl = document.getElementById('bw-running-sum');
+  const total = st.billList.reduce((acc, b) => acc + (parseFloat(b.amount) || 0), 0);
+  if (countEl) countEl.textContent = st.billList.length;
+  if (sumEl) {
+    sumEl.textContent = fmtMobMoney2_(total);
+    sumEl.style.color = total > st.totalAmount ? '#e74c3c' : '#27ae60';
+  }
+  const overHint = document.getElementById('bw-overage-hint');
+  if (overHint) {
+    if (total > st.totalAmount) {
+      const diff = total - st.totalAmount;
+      overHint.innerHTML = `<i class="fas fa-info-circle"></i> ยอดบิลรวมสูงกว่าที่ขอไว้ <b>+${fmtMobMoney2_(diff)} บ.</b> — บันทึกส่งได้ปกติ งานบัญชีจะหักส่วนต่างจากงบโครงการตอนกระทบยอดครับ`;
+      overHint.style.display = 'block';
+    } else {
+      overHint.style.display = 'none';
+    }
+  }
+}
+
+function setMobileBillWizardStep(stepNum) {
+  const st = window._mobBillWizard;
+  if (!st) return;
+  st.step = stepNum;
+
+  document.getElementById('bw-step-1').style.display = stepNum === 1 ? 'block' : 'none';
+  document.getElementById('bw-step-2').style.display = stepNum === 2 ? 'block' : 'none';
+  document.getElementById('bw-footer-step1').style.display = stepNum === 1 ? 'flex' : 'none';
+  document.getElementById('bw-footer-step2').style.display = stepNum === 2 ? 'flex' : 'none';
+
+  document.getElementById('bw-tab-step1').classList.toggle('active', stepNum === 1);
+  document.getElementById('bw-tab-step2').classList.toggle('active', stepNum === 2);
+
+  if (stepNum === 1) renderMobileBillStep1_();
+  else renderMobileBillStep2_();
+
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function renderMobileBillStep1_() {
+  const st = window._mobBillWizard;
+  if (!st) return;
+
+  const origCountEl = document.getElementById('bw-orig-count');
+  const addedCountEl = document.getElementById('bw-added-count');
+  const origListEl = document.getElementById('bw-orig-list');
+  const addedListEl = document.getElementById('bw-added-list');
+  if (origCountEl) origCountEl.textContent = st.originalItems.length;
+  if (addedCountEl) addedCountEl.textContent = st.addedItems.length;
+
+  if (st.originalItems.length === 0) {
+    origListEl.innerHTML = `<div class="mob-fs-card" style="text-align:center; color:#95a5a6; font-size:0.88rem;">ไม่มีรายการเดิม</div>`;
+  } else {
+    origListEl.innerHTML = st.originalItems.map((it, idx) => {
+      const isStrike = (it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว');
+      const statusBadge = it.status === 'ยกเลิก'
+        ? `<span style="background:#fdedec; color:#c0392b; font-size:0.74rem; font-weight:700; padding:2px 8px; border-radius:8px;">✕ ไม่ได้จัดซื้อ</span>`
+        : (it.status === 'แจงย่อยแล้ว'
+            ? `<span style="background:#ebf5fb; color:#2471a3; font-size:0.74rem; font-weight:700; padding:2px 8px; border-radius:8px;">↳ แจงย่อยแล้ว</span>`
+            : `<span style="background:#eafaf1; color:#1e8449; font-size:0.74rem; font-weight:700; padding:2px 8px; border-radius:8px;">✓ ปกติ</span>`);
+
+      const lineTotal = getMobItemTotal_(it);
+      return `
+        <div class="mob-fs-card" style="background:${isStrike ? '#f8f9fa' : '#fff'}; border-color:${isStrike ? '#d5dbdb' : '#e2e8f0'};">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:6px;">
+            <div style="font-weight:700; font-size:0.96rem; color:${isStrike ? '#95a5a6' : '#2c3e50'}; ${isStrike ? 'text-decoration:line-through;' : ''} line-height:1.35;">
+              ${idx + 1}. ${escMobAttr_(it.name)}
+            </div>
+            <div style="flex-shrink:0;">${statusBadge}</div>
+          </div>
+          <div style="font-size:0.82rem; color:#64748b; margin-bottom:10px;">
+            จำนวน ${it.qty} ${escMobAttr_(it.unit)} × ${fmtMobMoney_(it.price)} บ. = <b>${fmtMobMoney_(lineTotal)} บ.</b>
+          </div>
+          <div style="display:flex; gap:8px;">
+            ${!isStrike ? `
+              <button type="button" onclick="splitMobileOrigItem('${it.uid}')" style="flex:1; min-height:42px; background:#ebf5fb; color:#1f618d; border:1.5px solid #aed6f1; border-radius:10px; font-family:'Kanit'; font-size:0.86rem; font-weight:600; cursor:pointer;">
+                <i class="fas fa-sitemap"></i> แจงย่อย
+              </button>
+              <button type="button" onclick="cancelMobileOrigItem('${it.uid}')" style="flex:1; min-height:42px; background:#fdedec; color:#c0392b; border:1.5px solid #f5b7b1; border-radius:10px; font-family:'Kanit'; font-size:0.86rem; font-weight:600; cursor:pointer;">
+                <i class="fas fa-times"></i> ไม่ได้ซื้อ
+              </button>
+            ` : `
+              <button type="button" onclick="restoreMobileOrigItem('${it.uid}')" style="width:100%; min-height:42px; background:#eafaf1; color:#1e8449; border:1.5px solid #a9dfbf; border-radius:10px; font-family:'Kanit'; font-size:0.86rem; font-weight:600; cursor:pointer;">
+                <i class="fas fa-undo"></i> คืนค่ารายการเดิม
+              </button>
+            `}
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  if (st.addedItems.length === 0) {
+    addedListEl.innerHTML = `<div style="text-align:center; padding:14px; color:#94a3b8; font-size:0.84rem; background:#fff; border:1px dashed #cbd5e1; border-radius:12px; margin-bottom:8px;">ยังไม่มีรายการที่เพิ่มใหม่</div>`;
+  } else {
+    addedListEl.innerHTML = st.addedItems.map((ad, idx) => {
+      const sub = getMobItemTotal_(ad);
+      return `
+        <div class="mob-fs-card bw-added-card" data-add-id="${ad.id}" style="background:#fffdf2; border:1.5px solid #f7dc6f;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:0.82rem; font-weight:700; color:#b7950b;"><i class="fas fa-star"></i> รายการซื้อจริงที่ ${idx + 1}</span>
+            <button type="button" onclick="deleteMobileAddedItem(${ad.id})" style="background:#fdedec; color:#c0392b; border:1px solid #f5b7b1; border-radius:8px; padding:4px 10px; font-family:'Kanit'; font-size:0.78rem; font-weight:600; cursor:pointer;">
+              <i class="fas fa-trash-alt"></i> ลบ
+            </button>
+          </div>
+
+          <div style="margin-bottom:10px;">
+            <label class="mob-fs-label">ชื่อรายการที่จัดซื้อจริง <span style="color:#e74c3c;">*</span></label>
+            <input type="text" class="mob-fs-input" value="${escMobAttr_(ad.name)}" placeholder="เช่น กระดาษ A4, ค่าอาหารว่าง..."
+              oninput="updateMobileAddedField(${ad.id}, 'name', this.value)">
+          </div>
+
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:10px;">
+            <div>
+              <label class="mob-fs-label">จำนวน</label>
+              <input type="number" inputmode="decimal" step="any" min="0" class="mob-fs-input" value="${escMobAttr_(ad.qty)}" placeholder="1"
+                oninput="updateMobileAddedField(${ad.id}, 'qty', this.value)">
+            </div>
+            <div>
+              <label class="mob-fs-label">หน่วยนับ</label>
+              <input type="text" class="mob-fs-input" value="${escMobAttr_(ad.unit)}" placeholder="ชิ้น / ชุด / คน"
+                oninput="updateMobileAddedField(${ad.id}, 'unit', this.value)">
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: 1.3fr 1fr; gap:10px; align-items:end;">
+            <div>
+              <label class="mob-fs-label">ราคาต่อหน่วย (บาท) <span style="color:#e74c3c;">*</span></label>
+              <input type="number" inputmode="decimal" step="0.01" min="0" class="mob-fs-input" value="${escMobAttr_(ad.price)}" placeholder="0.00"
+                oninput="updateMobileAddedField(${ad.id}, 'price', this.value)">
+            </div>
+            <div style="background:#fef5e7; border:1px solid #f5cba7; border-radius:10px; min-height:44px; padding:6px 10px; display:flex; flex-direction:column; justify-content:center; text-align:right; box-sizing:border-box;">
+              <span style="font-size:0.7rem; color:#9a7d0a;">รวมเป็นเงิน</span>
+              <b id="bw-add-sub-${ad.id}" style="font-size:0.95rem; color:#c0392b;">${fmtMobMoney2_(sub)} ฿</b>
+            </div>
+          </div>
+
+          <div style="font-size:0.76rem; color:#9a7d0a; margin-top:8px; padding-top:6px; border-top:1px dashed #f9e79f;">
+            <i class="fas fa-tag"></i> ${escMobAttr_(ad.note)}
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  updateMobileBillBadgesAndSummary_();
+}
+
+function splitMobileOrigItem(uid) {
+  const st = window._mobBillWizard;
+  if (!st) return;
+  const it = st.originalItems.find(x => x.uid === uid);
+  if (!it) return;
+  it.status = 'แจงย่อยแล้ว';
+  it.note = 'แจงรายละเอียดรายการย่อยตอนส่งบิล';
+  st.billList.forEach(b => b.selectedItems.delete(it.name));
+  st.addedCounter++;
+  const newId = st.addedCounter;
+  st.addedItems.push({ id: newId, name: '', qty: 1, unit: 'ชิ้น', price: '', note: `แจงย่อยจาก: ${it.name}` });
+  renderMobileBillStep1_();
+  setTimeout(() => {
+    const el = document.querySelector(`.bw-added-card[data-add-id="${newId}"]`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 100);
+}
+
+function cancelMobileOrigItem(uid) {
+  const st = window._mobBillWizard;
+  if (!st) return;
+  const it = st.originalItems.find(x => x.uid === uid);
+  if (!it) return;
+  it.status = 'ยกเลิก';
+  it.note = 'ไม่ได้จัดซื้อ';
+  st.billList.forEach(b => b.selectedItems.delete(it.name));
+  renderMobileBillStep1_();
+}
+
+function restoreMobileOrigItem(uid) {
+  const st = window._mobBillWizard;
+  if (!st) return;
+  const it = st.originalItems.find(x => x.uid === uid);
+  if (!it) return;
+  it.status = 'ปกติ';
+  it.note = '';
+  renderMobileBillStep1_();
+}
+
+function addMobileBillActualItem() {
+  const st = window._mobBillWizard;
+  if (!st) return;
+  st.addedCounter++;
+  const newId = st.addedCounter;
+  st.addedItems.push({ id: newId, name: '', qty: 1, unit: 'รายการ', price: '', note: 'เพิ่มรายการตอนส่งบิล' });
+  renderMobileBillStep1_();
+  setTimeout(() => {
+    const el = document.querySelector(`.bw-added-card[data-add-id="${newId}"]`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 100);
+}
+
+function deleteMobileAddedItem(id) {
+  const st = window._mobBillWizard;
+  if (!st) return;
+  const delObj = st.addedItems.find(x => x.id === Number(id));
+  if (delObj) st.billList.forEach(b => b.selectedItems.delete(delObj.name));
+  st.addedItems = st.addedItems.filter(x => x.id !== Number(id));
+  renderMobileBillStep1_();
+}
+
+function updateMobileAddedField(id, field, val) {
+  const st = window._mobBillWizard;
+  if (!st) return;
+  const ad = st.addedItems.find(x => x.id === Number(id));
+  if (!ad) return;
+  ad[field] = val;
+  if (field === 'qty' || field === 'price') {
+    const sub = getMobItemTotal_(ad);
+    const subEl = document.getElementById('bw-add-sub-' + id);
+    if (subEl) subEl.textContent = fmtMobMoney2_(sub) + ' ฿';
+  }
+}
+
+function validateMobileBillAddedItems_() {
+  const st = window._mobBillWizard;
+  if (!st) return false;
+  for (let i = 0; i < st.addedItems.length; i++) {
+    const ad = st.addedItems[i];
+    if (!String(ad.name || '').trim()) {
+      Swal.fire({ icon: 'warning', title: 'ข้อมูลไม่ครบ', text: `รายการซื้อจริงที่ ${i + 1}: กรุณากรอกชื่อรายการ (หรือกดลบออก)`, customClass: { container: 'kanit-font' } });
+      return false;
+    }
+    if (ad.price === '' || isNaN(parseFloat(ad.price))) {
+      Swal.fire({ icon: 'warning', title: 'ข้อมูลไม่ครบ', text: `รายการ "${ad.name}": กรุณาระบุราคาต่อหน่วย`, customClass: { container: 'kanit-font' } });
+      return false;
+    }
+  }
+  return true;
+}
+
+function goToMobileBillStep2() {
+  if (!validateMobileBillAddedItems_()) return;
+  setMobileBillWizardStep(2);
+}
+
+function renderMobileBillStep2_() {
+  const st = window._mobBillWizard;
+  if (!st) return;
+  const container = document.getElementById('bw-bill-cards');
+  const linkableItems = getMobileBillLinkableItems_();
+
+  if (st.billList.length === 0) {
+    container.innerHTML = `
+      <div class="mob-fs-card" style="text-align:center; padding:28px 16px; color:#94a3b8; border:1.5px dashed #cbd5e1; background:#fff;">
+        <i class="fas fa-receipt" style="font-size:2.2rem; margin-bottom:8px; color:#cbd5e1;"></i>
+        <div style="font-size:0.92rem; font-weight:600; color:#64748b;">ยังไม่ได้เลือกรูปบิล</div>
+        <div style="font-size:0.8rem; margin-top:3px;">แตะปุ่มสีฟ้าด้านบนเพื่อถ่ายรูปหรือเลือกไฟล์บิลครับ</div>
+      </div>`;
+    updateMobileBillBadgesAndSummary_();
+    return;
+  }
+
+  // 🔒 สร้างแผนที่เจ้าของรายการ (1 รายการเลือกได้แค่ 1 บิลตามหลักการพัสดุ)
+  const itemOwnerMap = {};
+  st.billList.forEach((b, bIdx) => {
+    b.selectedItems.forEach(name => {
+      if (!itemOwnerMap[name]) itemOwnerMap[name] = bIdx + 1;
+    });
+  });
+
+  container.innerHTML = st.billList.map((bill, idx) => {
+    const billNo = idx + 1;
+    const isPdf = !bill.file.type.startsWith('image/');
+    const thumbHtml = isPdf
+      ? `<div style="width:58px; height:58px; border-radius:10px; background:#fdedec; color:#e74c3c; display:flex; align-items:center; justify-content:center; font-size:1.6rem; flex-shrink:0; border:1px solid #fadbd8;"><i class="fas fa-file-pdf"></i></div>`
+      : `<img src="${bill.previewUrl}" style="width:58px; height:58px; object-fit:cover; border-radius:10px; flex-shrink:0; border:1px solid #cbd5e1;">`;
+
+    let chipsHtml = '';
+    if (linkableItems.length === 0) {
+      chipsHtml = `<span style="font-size:0.8rem; color:#94a3b8;">ไม่มีรายการเดิม (สามารถพิมพ์รายการเพิ่มเติมด้านล่างได้)</span>`;
+    } else {
+      const availableItems = linkableItems.filter(it => !itemOwnerMap[it.name] || itemOwnerMap[it.name] === billNo);
+      const allAvailSelected = availableItems.length > 0 && availableItems.every(it => bill.selectedItems.has(it.name));
+      const noAvail = availableItems.length === 0;
+
+      chipsHtml = `
+        <div style="display:flex; flex-wrap:wrap; gap:7px; margin-top:6px;">
+          <button type="button" class="mob-touch-chip bw-chip-all" data-id="${bill.id}" ${noAvail ? 'disabled' : ''}
+            style="border:1.5px solid ${noAvail ? '#cbd5e1' : '#2980b9'}; background:${noAvail ? '#f1f5f9' : (allAvailSelected ? '#2980b9' : '#fff')}; color:${noAvail ? '#94a3b8' : (allAvailSelected ? '#fff' : '#2980b9')}; font-weight:700; ${noAvail ? 'cursor:not-allowed;' : ''}">
+            ${noAvail ? 'เลือกครบในบิลอื่นแล้ว' : (allAvailSelected ? '✓ เลือกทั้งหมด' : '+ เลือกที่เหลือทั้งหมด')}
+          </button>
+          ${linkableItems.map(it => {
+            const active = bill.selectedItems.has(it.name);
+            const ownerNo = itemOwnerMap[it.name];
+            const lockedByOther = !!ownerNo && ownerNo !== billNo;
+            const isNew = !it.isOriginal;
+            const amtTxt = fmtMobMoney_(getMobItemTotal_(it));
+
+            if (lockedByOther) {
+              return `<button type="button" disabled class="mob-touch-chip"
+                style="border:1.5px solid #dce1e7; background:#eef1f4; color:#94a3b8; cursor:not-allowed;">
+                🔒 ${escMobAttr_(it.name)} <span style="font-size:0.72rem; opacity:0.9;">(บิลที่ ${ownerNo})</span>
+              </button>`;
+            }
+
+            const borderCol = active ? '#8e44ad' : (isNew ? '#f39c12' : '#cbd5e1');
+            const bgCol = active ? '#8e44ad' : (isNew ? '#fef9e7' : '#fff');
+            const txtCol = active ? '#fff' : '#2c3e50';
+            const amtCol = active ? '#f3e5f5' : '#64748b';
+            return `<button type="button" class="mob-touch-chip bw-chip-item" data-id="${bill.id}" data-item="${escMobAttr_(it.name)}"
+              style="border:1.5px solid ${borderCol}; background:${bgCol}; color:${txtCol};">
+              <span>${active ? '✓ ' : (isNew ? '★ ' : '')}${escMobAttr_(it.name)}</span>
+              <span style="font-size:0.76rem; color:${amtCol}; font-weight:600;">(${amtTxt} บ.)</span>
+            </button>`;
+          }).join('')}
+        </div>`;
+    }
+
+    const compareHtml = buildMobBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraItems, st.reqVatAmount);
+
+    return `
+      <div class="mob-fs-card bw-bill-card">
+        <div style="display:flex; gap:12px; align-items:center; margin-bottom:12px;">
+          ${thumbHtml}
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <span style="font-weight:700; color:#8e44ad; font-size:0.96rem;">บิลใบที่ ${billNo}</span>
+              <button type="button" class="bw-del-bill" data-id="${bill.id}" style="background:#fdedec; color:#c0392b; border:1px solid #f5b7b1; border-radius:8px; padding:4px 10px; font-family:'Kanit'; font-size:0.78rem; font-weight:600; cursor:pointer;">
+                <i class="fas fa-trash-alt"></i> ลบ
+              </button>
+            </div>
+            <div style="font-size:0.76rem; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">${escMobAttr_(bill.file.name)}</div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label class="mob-fs-label">ยอดเงินตามบิลใบนี้ (บาท) <span style="color:#e74c3c;">*</span></label>
+          <input type="number" inputmode="decimal" step="0.01" min="0" class="mob-fs-input bw-inp-amt" data-id="${bill.id}" value="${escMobAttr_(bill.amount)}" placeholder="ระบุยอดเงินตามบิล เช่น 1500.00" style="font-weight:700; color:#c0392b;">
+          <div id="bw-cmp-${bill.id}">${compareHtml}</div>
+        </div>
+
+        <div style="padding-top:10px; border-top:1px dashed #e2e8f0;">
+          <label class="mob-fs-label" style="color:#475569;">แตะเลือกรายการที่อยู่ในบิลใบนี้ <span style="font-weight:400; color:#94a3b8;">(1 รายการต่อ 1 บิล)</span>:</label>
+          ${chipsHtml}
+
+          <div style="margin-top:12px;">
+            <label class="mob-fs-label" style="color:#8e44ad;">
+              <i class="fas fa-plus-circle"></i> รายการเพิ่มเติมที่ไม่ได้ขออนุมัติไว้ (ถ้ามี):
+            </label>
+            <input type="text" class="mob-fs-input bw-inp-extra" data-id="${bill.id}" value="${escMobAttr_(bill.extraItems || '')}"
+              placeholder="พิมพ์ชื่อรายการเพิ่ม (หลายรายการคั่นด้วย , )"
+              style="border:1.5px dashed #bb8fce; background:#fbf6fd; color:#4a235a;">
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  container.querySelectorAll('.bw-del-bill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      st.billList = st.billList.filter(b => b.id !== Number(btn.dataset.id));
+      renderMobileBillStep2_();
+    });
+  });
+  container.querySelectorAll('.bw-inp-amt').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const bill = st.billList.find(b => b.id === Number(inp.dataset.id));
+      if (!bill) return;
+      bill.amount = inp.value;
+      const cmpEl = document.getElementById('bw-cmp-' + bill.id);
+      if (cmpEl) cmpEl.innerHTML = buildMobBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraItems, st.reqVatAmount);
+      updateMobileBillBadgesAndSummary_();
+    });
+  });
+  container.querySelectorAll('.bw-inp-extra').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const bill = st.billList.find(b => b.id === Number(inp.dataset.id));
+      if (!bill) return;
+      bill.extraItems = inp.value;
+      const cmpEl = document.getElementById('bw-cmp-' + bill.id);
+      if (cmpEl) cmpEl.innerHTML = buildMobBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraItems, st.reqVatAmount);
+    });
+  });
+  container.querySelectorAll('.bw-chip-all').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const billIdx = st.billList.findIndex(b => b.id === Number(btn.dataset.id));
+      if (billIdx === -1) return;
+      const bill = st.billList[billIdx];
+      const billNo = billIdx + 1;
+      const avail = linkableItems.filter(it => !itemOwnerMap[it.name] || itemOwnerMap[it.name] === billNo);
+      const allSelected = avail.length > 0 && avail.every(it => bill.selectedItems.has(it.name));
+      if (allSelected) bill.selectedItems.clear();
+      else avail.forEach(it => bill.selectedItems.add(it.name));
+      renderMobileBillStep2_();
+    });
+  });
+  container.querySelectorAll('.bw-chip-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const billIdx = st.billList.findIndex(b => b.id === Number(btn.dataset.id));
+      if (billIdx === -1) return;
+      const bill = st.billList[billIdx];
+      const itemName = btn.dataset.item;
+      if (bill.selectedItems.has(itemName)) {
+        bill.selectedItems.delete(itemName);
+      } else {
+        const ownerNo = itemOwnerMap[itemName];
+        if (ownerNo && ownerNo !== (billIdx + 1)) return;
+        bill.selectedItems.add(itemName);
+      }
+      renderMobileBillStep2_();
+    });
+  });
+
+  updateMobileBillBadgesAndSummary_();
+}
+
+function closeMobileBillWizard(skipConfirm) {
+  const st = window._mobBillWizard;
+  const hasDraft = st && (
+    st.billList.length > 0 ||
+    st.addedItems.length > 0 ||
+    st.originalItems.some(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว')
+  );
+
+  const doClose = () => {
+    document.getElementById('bill-wizard-screen').style.display = 'none';
+    document.getElementById('main-content').style.display = 'block';
+    window._mobBillWizard = null;
+    const navItems = document.querySelectorAll('.nav-item');
+    switchTab('tab-myrequests', navItems[1]);
+  };
+
+  if (skipConfirm || !hasDraft) {
+    doClose();
+    return;
+  }
+
+  Swal.fire({
+    icon: 'question',
+    title: 'ออกจากหน้าแนบบิล?',
+    text: 'ข้อมูลที่กรอกไว้ในหน้านี้ยังไม่ถูกบันทึก ต้องการออกหรือไม่?',
+    showCancelButton: true,
+    confirmButtonText: 'ออกจากหน้านี้',
+    cancelButtonText: 'อยู่ทำต่อ',
+    confirmButtonColor: '#e74c3c',
+    cancelButtonColor: '#8e44ad',
+    customClass: { container: 'kanit-font' }
+  }).then(r => { if (r.isConfirmed) doClose(); });
+}
+
+async function submitMobileBillWizard() {
+  const st = window._mobBillWizard;
+  if (!st) return;
+
+  if (!validateMobileBillAddedItems_()) {
+    setMobileBillWizardStep(1);
+    return;
+  }
+
+  if (st.billList.length === 0) {
+    Swal.fire({ icon: 'warning', title: 'ยังไม่มีรูปบิล', text: 'กรุณาถ่ายรูปหรือเลือกไฟล์บิลอย่างน้อย 1 ใบครับ', customClass: { container: 'kanit-font' } });
+    return;
+  }
+
+  const parseExtraItems = (raw) => String(raw || '').split(',').map(s => s.trim()).filter(Boolean);
+  const activeItemsCount = getMobileBillLinkableItems_().length;
+  const usedItemsCheck = {};
+
+  for (let i = 0; i < st.billList.length; i++) {
+    const b = st.billList[i];
+    const amt = parseFloat(b.amount);
+    const extras = parseExtraItems(b.extraItems);
+    if (isNaN(amt) || amt <= 0) {
+      Swal.fire({ icon: 'warning', title: 'กรอกยอดบิลไม่ครบ', text: `บิลใบที่ ${i + 1}: กรุณาระบุยอดเงินตามบิลครับ`, customClass: { container: 'kanit-font' } });
+      return;
+    }
+    if (activeItemsCount > 0 && b.selectedItems.size === 0 && extras.length === 0) {
+      Swal.fire({ icon: 'warning', title: 'ยังไม่เลือกรายการ', text: `บิลใบที่ ${i + 1}: กรุณาแตะเลือกรายการ หรือพิมพ์รายการเพิ่มเติมอย่างน้อย 1 รายการครับ`, customClass: { container: 'kanit-font' } });
+      return;
+    }
+    for (const nm of b.selectedItems) {
+      if (usedItemsCheck[nm]) {
+        Swal.fire({ icon: 'warning', title: 'รายการซ้ำข้ามบิล', text: `รายการ "${nm}" ถูกเลือกซ้ำในบิลที่ ${usedItemsCheck[nm]} และบิลที่ ${i + 1} (ตามหลักการพัสดุ 1 รายการผูกได้ 1 บิลเท่านั้น)`, customClass: { container: 'kanit-font' } });
+        return;
+      }
+      usedItemsCheck[nm] = i + 1;
+    }
+  }
+
+  Swal.fire({
+    title: 'กำลังบันทึกข้อมูล...',
+    text: 'กำลังย่อขนาดรูปและเตรียมส่งบิล...',
+    allowOutsideClick: false,
+    didOpen: () => Swal.showLoading(),
+    customClass: { container: 'kanit-font' }
+  });
+
+  const compressFileToBase64 = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("อ่านไฟล์ไม่สำเร็จ: " + file.name));
+    reader.onload = (e) => {
+      if (!file.type.startsWith('image/')) {
+        const splitBase = e.target.result.split(',');
+        resolve({ base64: splitBase[1], mimeType: file.type || 'application/pdf', name: file.name });
+        return;
+      }
+      const img = new Image();
+      img.onerror = () => reject(new Error("แปลงรูปไม่สำเร็จ: " + file.name));
+      img.onload = () => {
+        const MAX_DIM = 1400;
+        let w = img.width, h = img.height;
+        if (w > MAX_DIM || h > MAX_DIM) {
+          if (w > h) { h = Math.round(h * MAX_DIM / w); w = MAX_DIM; }
+          else { w = Math.round(w * MAX_DIM / h); h = MAX_DIM; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+        resolve({
+          base64: dataUrl.split(',')[1],
+          mimeType: 'image/jpeg',
+          name: file.name.replace(/\.[^/.]+$/, '') + '.jpg'
+        });
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  const callGas = (fnName, ...args) => new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler(res => (res && res.success) ? resolve(res) : reject(new Error(res?.message || 'บันทึกไม่สำเร็จ')))
+      .withFailureHandler(err => reject(err))
+      [fnName](...args);
+  });
+
+  try {
+    const bills = await Promise.all(st.billList.map(b => {
+      const extrasTagged = parseExtraItems(b.extraItems).map(x => x.startsWith('[เพิ่มเติม]') ? x : `[เพิ่มเติม] ${x}`);
+      const combinedMatched = [...Array.from(b.selectedItems), ...extrasTagged];
+      return compressFileToBase64(b.file).then(fileObj => ({
+        file: fileObj,
+        actualAmount: parseFloat(b.amount),
+        matchedItems: combinedMatched.length > 0 ? combinedMatched.join(', ') : "ไม่ได้ระบุ"
+      }));
+    }));
+
+    const modifiedOriginals = st.originalItems
+      .filter(it => it.isOriginal)
+      .map(it => ({ name: it.name, status: it.status, note: it.note }));
+
+    const hasChanges = st.originalItems.some(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว') || st.addedItems.length > 0;
+
+    if (hasChanges) {
+      const textEl = Swal.getHtmlContainer();
+      if (textEl) textEl.textContent = 'กำลังอัปเดตรายการพัสดุที่ปรับปรุง...';
+      await callGas('updateDisbursementItemsForClearance', st.reqId, {
+        hasChanges: true,
+        modifiedOriginals: modifiedOriginals,
+        addedItems: st.addedItems
+      });
+    }
+
+    for (let i = 0; i < bills.length; i++) {
+      const textEl = Swal.getHtmlContainer();
+      if (textEl) textEl.textContent = `กำลังส่งบิลใบที่ ${i + 1} จาก ${bills.length} ใบ...`;
+      await callGas('saveDisbursementBills', st.reqId, [bills[i]]);
+    }
+
+    const doneReqId = st.reqId;
+    closeMobileBillWizard(true);
+
+    Swal.fire({
+      icon: 'success',
+      title: 'บันทึกบิลเรียบร้อยแล้ว!',
+      html: `
+        <div style="margin:8px 0; padding:12px; background:#fff3cd; border:2px dashed #e67e22; border-radius:12px;">
+          <div style="font-size:0.85rem; color:#7f6000; margin-bottom:4px;">📌 กรุณาเขียนรหัสนี้ด้วยดินสอลงมุมขวาบนของบิลตัวจริง</div>
+          <div style="font-size:1.75rem; font-weight:bold; color:#c0392b; letter-spacing:2px; margin:4px 0;">${doneReqId}</div>
+          <div style="font-size:0.82rem; color:#566573;">ก่อนนำส่งงานพัสดุครับ</div>
+        </div>
+      `,
+      confirmButtonText: 'รับทราบ',
+      confirmButtonColor: '#27ae60',
+      customClass: { container: 'kanit-font' }
+    }).then(() => {
+      if (typeof loadMobileDashboard === 'function') loadMobileDashboard();
+    });
+  } catch (err) {
+    Swal.fire('ผิดพลาด', err.message || 'อัปโหลดไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'error');
+  }
+}
+
+// ==========================================
+// 🌟 หน้าจอเต็มจอสำหรับ "แก้ไขบิลที่แนบไว้" (เทียบยอดรายบิล + ล็อก 1 รายการต่อ 1 บิล)
+// ==========================================
 function openEditBillsPopup(reqId, projectName, itemsJsonStr) {
   let parsedItems = [];
   try { parsedItems = JSON.parse(decodeURIComponent(itemsJsonStr)); } catch(e) { parsedItems = []; }
-  // กรองเฉพาะรายการที่จัดซื้อจริง (ตัด VAT, ค่าส่ง และรายการที่ยกเลิก/แจงย่อยแล้วออก)
+
+  const vatObj = parsedItems.find(it => it.name === '#SYS_VAT#');
+  const reqVatAmount = vatObj ? (Number(vatObj.price) || 0) : 0;
+
   const realItems = parsedItems.filter(it =>
     it.name !== '#SYS_VAT#' &&
     it.name !== '#SYS_SHIPPING#' &&
@@ -1333,124 +1934,249 @@ function openEditBillsPopup(reqId, projectName, itemsJsonStr) {
     it.status !== 'แจงย่อยแล้ว'
   );
 
-  Swal.fire({ title: 'กำลังโหลดรายการบิล...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+  Swal.fire({ title: 'กำลังโหลดรายการบิล...', allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { container: 'kanit-font' } });
 
   google.script.run
     .withSuccessHandler(bills => {
+      Swal.close();
       if (!bills || bills.length === 0) {
         Swal.fire('ไม่พบบิล', 'ยังไม่มีบิลที่แนบไว้สำหรับคำขอนี้ครับ', 'info');
         return;
       }
 
       const realItemNameSet = new Set(realItems.map(it => String(it.name || '').trim()));
-      let cardsHtml = bills.map((b, idx) => {
+      const editableBills = bills.map(b => {
         const matchedList = String(b.matchedItems || '').split(',').map(s => s.trim()).filter(Boolean);
-        const existingExtras = matchedList
+        const selected = new Set(matchedList.filter(m => realItemNameSet.has(m)));
+        const extras = matchedList
           .filter(m => m !== '-' && m !== 'ไม่ได้ระบุ' && !realItemNameSet.has(m))
           .map(m => m.replace(/^\[เพิ่มเติม\]\s*/, ''));
-
-        let chkHtml = '';
-        if (realItems.length > 0) {
-          chkHtml = `<div style="max-height:110px; overflow-y:auto; background:#fff; border:1px solid #e0e6ed; border-radius:6px; padding:8px; margin-top:6px;">`;
-          realItems.forEach((it, iIdx) => {
-            const checked = matchedList.includes(it.name) ? 'checked' : '';
-            chkHtml += `
-              <div style="margin-bottom:4px; text-align:left;">
-                <input type="checkbox" class="edit-bill-item-${idx}" value="${String(it.name).replace(/"/g, '&quot;')}" id="eb_${idx}_${iIdx}" ${checked} style="margin-right:6px;">
-                <label for="eb_${idx}_${iIdx}" style="font-size:0.85rem; color:#2c3e50; cursor:pointer;">${it.name}</label>
-              </div>`;
-          });
-          chkHtml += `</div>
-            <div style="margin-top:8px;">
-              <label style="display:block; font-size:0.78rem; font-weight:bold; color:#8e44ad; margin-bottom:3px;">
-                <i class="fas fa-plus-circle"></i> รายการเพิ่มเติมที่ไม่ได้ขออนุมัติไว้ (ถ้ามี):
-              </label>
-              <input type="text" id="edit-bill-extra-${idx}" value="${String(existingExtras.join(', ')).replace(/"/g, '&quot;')}"
-                placeholder="พิมพ์รายการเพิ่มเติม (หลายรายการคั่นด้วย , )"
-                style="width:100%; padding:6px 8px; border:1px dashed #bb8fce; border-radius:6px; background:#fbf6fd; font-family:'Kanit'; font-size:0.84rem; color:#4a235a; box-sizing:border-box;">
-            </div>`;
-        } else {
-          chkHtml = `<input type="text" id="edit-bill-text-${idx}" value="${String(b.matchedItems || '').replace(/"/g, '&quot;')}" style="width:100%; padding:6px 8px; border:1px solid #ccc; border-radius:6px; font-family:'Kanit'; margin-top:6px; box-sizing:border-box;">`;
-        }
-
-        return `
-          <div class="edit-bill-card" data-bill-id="${b.billId}" style="border:1px solid #d5d8dc; border-radius:10px; padding:12px; margin-bottom:12px; background:#f8f9fa; text-align:left;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
-              <a href="${b.url}" target="_blank" style="background:#2980b9; color:white; padding:4px 10px; border-radius:6px; text-decoration:none; font-size:0.82rem; font-weight:bold;">
-                <i class="fas fa-file-invoice"></i> ดูรูปบิลใบที่ ${idx + 1}
-              </a>
-              <label style="color:#e74c3c; font-size:0.82rem; font-weight:bold; cursor:pointer; display:flex; align-items:center; gap:5px;">
-                <input type="checkbox" id="edit-bill-del-${idx}"> ลบบิลใบนี้
-              </label>
-            </div>
-            <div style="font-size:0.85rem; font-weight:bold; color:#34495e;">ยอดเงินตามบิล (บาท):</div>
-            <input type="number" inputmode="decimal" id="edit-bill-amt-${idx}" value="${Number(b.actualAmount) || 0}" step="0.01" style="width:100%; padding:7px 10px; border:1px solid #bdc3c7; border-radius:6px; font-family:'Kanit'; font-size:0.95rem; margin:4px 0 8px 0; box-sizing:border-box;">
-            <div style="font-size:0.85rem; font-weight:bold; color:#34495e;">รายการสินค้าที่ตรงกับบิลใบนี้:</div>
-            ${chkHtml}
-          </div>`;
-      }).join('');
-
-      Swal.fire({
-        title: 'แก้ไขบิลที่แนบไว้',
-        html: `
-          <div style="font-size:0.95rem; color:#8e44ad; font-weight:bold; margin-bottom:4px;">${projectName}</div>
-          <div style="display:inline-block; background:#fff3cd; color:#c0392b; border:1.5px solid #f39c12; border-radius:8px; padding:2px 12px; font-size:0.95rem; font-weight:bold; letter-spacing:1px; margin:4px 0 12px 0;">
-            📌 รหัสคำขอเบิก: ${reqId}
-          </div>
-          <div style="max-height:55vh; overflow-y:auto; padding-right:4px;">${cardsHtml}</div>
-        `,
-        width: 560,
-        showCancelButton: true,
-        confirmButtonText: '<i class="fas fa-save"></i> บันทึกการแก้ไข',
-        cancelButtonText: 'ยกเลิก',
-        confirmButtonColor: '#8e44ad',
-        customClass: { container: 'kanit-font' },
-        preConfirm: () => {
-          const updates = [];
-          for (let idx = 0; idx < bills.length; idx++) {
-            const del = document.getElementById(`edit-bill-del-${idx}`).checked;
-            const amt = document.getElementById(`edit-bill-amt-${idx}`).value;
-            let matched = '';
-            if (realItems.length > 0) {
-              const checkedVals = Array.from(document.querySelectorAll(`.edit-bill-item-${idx}:checked`)).map(cb => cb.value);
-              const extraRaw = document.getElementById(`edit-bill-extra-${idx}`)?.value || '';
-              const extraVals = extraRaw.split(',').map(s => s.trim()).filter(Boolean).map(x => x.startsWith('[เพิ่มเติม]') ? x : `[เพิ่มเติม] ${x}`);
-              matched = [...checkedVals, ...extraVals].join(', ');
-              if (!del && !matched) {
-                Swal.showValidationMessage(`กรุณาเลือกรายการสินค้า หรือพิมพ์รายการเพิ่มเติมสำหรับบิลใบที่ ${idx + 1} อย่างน้อย 1 รายการ`);
-                return false;
-              }
-            } else {
-              const txtEl = document.getElementById(`edit-bill-text-${idx}`);
-              matched = txtEl ? txtEl.value.trim() : '-';
-            }
-            updates.push({
-              billId: bills[idx].billId,
-              actualAmount: Number(amt) || 0,
-              matchedItems: matched || '-',
-              _delete: del
-            });
-          }
-          return updates;
-        }
-      }).then(result => {
-        if (!result.isConfirmed) return;
-        Swal.fire({ title: 'กำลังบันทึกการแก้ไข...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-        google.script.run
-          .withSuccessHandler(res => {
-            Swal.fire('สำเร็จ', res.message, 'success').then(() => {
-              if (typeof loadDisbursementDashboardData === 'function') loadDisbursementDashboardData();
-              else if (typeof loadMobileDashboard === 'function') loadMobileDashboard();
-              else location.reload();
-            });
-          })
-          .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
-          .updateDisbursementBills(reqId, result.value);
+        return {
+          billId: b.billId,
+          url: b.url,
+          actualAmount: Number(b.actualAmount) || 0,
+          selectedItems: selected,
+          extraItems: extras.join(', '),
+          rawMatched: String(b.matchedItems || ''),
+          _delete: false
+        };
       });
+
+      window._mobEditBillsState = {
+        reqId: reqId,
+        projectName: projectName,
+        reqVatAmount: reqVatAmount,
+        realItems: realItems,
+        bills: editableBills
+      };
+
+      document.getElementById('be-subtitle').textContent = projectName || '-';
+      document.getElementById('be-reqid-pill').textContent = reqId;
+      document.getElementById('main-content').style.display = 'none';
+      document.getElementById('bill-wizard-screen').style.display = 'none';
+      document.getElementById('bill-edit-screen').style.display = 'block';
+
+      renderMobileEditBillsCards_();
+      window.scrollTo({ top: 0, behavior: 'instant' });
     })
     .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
     .getDisbursementBillsByReqId(reqId);
-}   
+}
+
+function renderMobileEditBillsCards_() {
+  const st = window._mobEditBillsState;
+  if (!st) return;
+  const container = document.getElementById('be-cards-container');
+
+  // 🔒 สร้างแผนที่เจ้าของรายการ (เฉพาะบิลที่ยังไม่ถูกติ๊กลบ)
+  const itemOwnerMap = {};
+  st.bills.forEach((b, bIdx) => {
+    if (b._delete) return;
+    b.selectedItems.forEach(name => {
+      if (!itemOwnerMap[name]) itemOwnerMap[name] = bIdx + 1;
+    });
+  });
+
+  container.innerHTML = st.bills.map((b, idx) => {
+    const billNo = idx + 1;
+    const isDel = !!b._delete;
+    let itemsSectionHtml = '';
+
+    if (st.realItems.length > 0) {
+      const chips = st.realItems.map(it => {
+        const active = b.selectedItems.has(it.name);
+        const ownerNo = itemOwnerMap[it.name];
+        const lockedByOther = !isDel && !!ownerNo && ownerNo !== billNo;
+        const amtTxt = fmtMobMoney_(getMobItemTotal_(it));
+
+        if (lockedByOther) {
+          return `<button type="button" disabled class="mob-touch-chip"
+            style="border:1.5px solid #dce1e7; background:#eef1f4; color:#94a3b8; cursor:not-allowed;">
+            🔒 ${escMobAttr_(it.name)} <span style="font-size:0.72rem;">(บิลที่ ${ownerNo})</span>
+          </button>`;
+        }
+
+        return `<button type="button" class="mob-touch-chip be-chip-item" data-idx="${idx}" data-item="${escMobAttr_(it.name)}"
+          style="border:1.5px solid ${active ? '#8e44ad' : '#cbd5e1'}; background:${active ? '#8e44ad' : '#fff'}; color:${active ? '#fff' : '#2c3e50'};">
+          <span>${active ? '✓ ' : ''}${escMobAttr_(it.name)}</span>
+          <span style="font-size:0.76rem; color:${active ? '#f3e5f5' : '#64748b'}; font-weight:600;">(${amtTxt} บ.)</span>
+        </button>`;
+      }).join('');
+
+      itemsSectionHtml = `
+        <div style="margin-top:10px;">
+          <label class="mob-fs-label">แตะเลือกรายการสินค้าที่ตรงกับบิลใบนี้ <span style="font-weight:400; color:#94a3b8;">(1 รายการต่อ 1 บิล)</span>:</label>
+          <div style="display:flex; flex-wrap:wrap; gap:7px; margin-top:4px;">${chips}</div>
+        </div>
+        <div style="margin-top:12px;">
+          <label class="mob-fs-label" style="color:#8e44ad;"><i class="fas fa-plus-circle"></i> รายการเพิ่มเติมที่ไม่ได้ขออนุมัติไว้ (ถ้ามี):</label>
+          <input type="text" class="mob-fs-input be-inp-extra" data-idx="${idx}" value="${escMobAttr_(b.extraItems)}"
+            placeholder="พิมพ์รายการเพิ่มเติม (หลายรายการคั่นด้วย , )"
+            style="border:1.5px dashed #bb8fce; background:#fbf6fd; color:#4a235a;">
+        </div>`;
+    } else {
+      itemsSectionHtml = `
+        <div style="margin-top:10px;">
+          <label class="mob-fs-label">รายการสินค้าที่ตรงกับบิลใบนี้:</label>
+          <input type="text" class="mob-fs-input be-inp-raw" data-idx="${idx}" value="${escMobAttr_(b.rawMatched)}">
+        </div>`;
+    }
+
+    const compareHtml = st.realItems.length > 0
+      ? buildMobBillCompareHtml_(b.selectedItems, st.realItems, b.actualAmount, b.extraItems, st.reqVatAmount)
+      : '';
+
+    return `
+      <div class="mob-fs-card" style="opacity:${isDel ? '0.6' : '1'}; border-color:${isDel ? '#f5b7b1' : '#e2e8f0'}; background:${isDel ? '#fdf2f2' : '#fff'};">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+          <a href="${escMobAttr_(b.url)}" target="_blank" style="background:#2980b9; color:#fff; padding:8px 12px; border-radius:10px; text-decoration:none; font-size:0.86rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+            <i class="fas fa-file-invoice"></i> ดูรูปบิลใบที่ ${billNo}
+          </a>
+          <button type="button" class="be-toggle-del" data-idx="${idx}" style="min-height:38px; padding:6px 12px; border-radius:10px; font-family:'Kanit'; font-size:0.82rem; font-weight:700; cursor:pointer; border:1.5px solid ${isDel ? '#27ae60' : '#f5b7b1'}; background:${isDel ? '#eafaf1' : '#fdedec'}; color:${isDel ? '#1e8449' : '#c0392b'};">
+            ${isDel ? '<i class="fas fa-undo"></i> ยกเลิกการลบ' : '<i class="fas fa-trash-alt"></i> ลบบิลใบนี้'}
+          </button>
+        </div>
+
+        <div style="${isDel ? 'pointer-events:none; filter:grayscale(0.5);' : ''}">
+          <label class="mob-fs-label">ยอดเงินตามบิล (บาท)</label>
+          <input type="number" inputmode="decimal" step="0.01" class="mob-fs-input be-inp-amt" data-idx="${idx}" value="${escMobAttr_(b.actualAmount)}" style="font-weight:700; color:#c0392b;">
+          <div id="be-cmp-${idx}">${compareHtml}</div>
+          ${itemsSectionHtml}
+        </div>
+      </div>`;
+  }).join('');
+
+  container.querySelectorAll('.be-toggle-del').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const b = st.bills[Number(btn.dataset.idx)];
+      if (b) { b._delete = !b._delete; renderMobileEditBillsCards_(); }
+    });
+  });
+  container.querySelectorAll('.be-inp-amt').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const idx = Number(inp.dataset.idx);
+      const b = st.bills[idx];
+      if (!b) return;
+      b.actualAmount = inp.value;
+      const cmpEl = document.getElementById('be-cmp-' + idx);
+      if (cmpEl && st.realItems.length > 0) {
+        cmpEl.innerHTML = buildMobBillCompareHtml_(b.selectedItems, st.realItems, b.actualAmount, b.extraItems, st.reqVatAmount);
+      }
+    });
+  });
+  container.querySelectorAll('.be-inp-extra').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const idx = Number(inp.dataset.idx);
+      const b = st.bills[idx];
+      if (!b) return;
+      b.extraItems = inp.value;
+      const cmpEl = document.getElementById('be-cmp-' + idx);
+      if (cmpEl && st.realItems.length > 0) {
+        cmpEl.innerHTML = buildMobBillCompareHtml_(b.selectedItems, st.realItems, b.actualAmount, b.extraItems, st.reqVatAmount);
+      }
+    });
+  });
+  container.querySelectorAll('.be-inp-raw').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const b = st.bills[Number(inp.dataset.idx)];
+      if (b) b.rawMatched = inp.value;
+    });
+  });
+  container.querySelectorAll('.be-chip-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.idx);
+      const b = st.bills[idx];
+      if (!b || b._delete) return;
+      const itemName = btn.dataset.item;
+      if (b.selectedItems.has(itemName)) {
+        b.selectedItems.delete(itemName);
+      } else {
+        const ownerNo = itemOwnerMap[itemName];
+        if (ownerNo && ownerNo !== (idx + 1)) return;
+        b.selectedItems.add(itemName);
+      }
+      renderMobileEditBillsCards_();
+    });
+  });
+}
+
+function closeMobileEditBillsScreen() {
+  document.getElementById('bill-edit-screen').style.display = 'none';
+  document.getElementById('main-content').style.display = 'block';
+  window._mobEditBillsState = null;
+  const navItems = document.querySelectorAll('.nav-item');
+  switchTab('tab-myrequests', navItems[1]);
+}
+
+function submitMobileEditBills() {
+  const st = window._mobEditBillsState;
+  if (!st) return;
+
+  const updates = [];
+  const usedItemsCheck = {};
+  for (let idx = 0; idx < st.bills.length; idx++) {
+    const b = st.bills[idx];
+    let matched = '';
+    if (st.realItems.length > 0) {
+      const checkedVals = Array.from(b.selectedItems);
+      const extraVals = String(b.extraItems || '').split(',').map(s => s.trim()).filter(Boolean)
+        .map(x => x.startsWith('[เพิ่มเติม]') ? x : `[เพิ่มเติม] ${x}`);
+      matched = [...checkedVals, ...extraVals].join(', ');
+      if (!b._delete && !matched) {
+        Swal.fire({ icon: 'warning', title: 'ข้อมูลไม่ครบ', text: `บิลใบที่ ${idx + 1}: กรุณาแตะเลือกรายการสินค้า หรือพิมพ์รายการเพิ่มเติมอย่างน้อย 1 รายการครับ`, customClass: { container: 'kanit-font' } });
+        return;
+      }
+      if (!b._delete) {
+        for (const nm of checkedVals) {
+          if (usedItemsCheck[nm]) {
+            Swal.fire({ icon: 'warning', title: 'รายการซ้ำข้ามบิล', text: `รายการ "${nm}" ถูกเลือกซ้ำในบิลที่ ${usedItemsCheck[nm]} และบิลที่ ${idx + 1} (ตามหลักการพัสดุ 1 รายการผูกได้ 1 บิลเท่านั้น)`, customClass: { container: 'kanit-font' } });
+            return;
+          }
+          usedItemsCheck[nm] = idx + 1;
+        }
+      }
+    } else {
+      matched = String(b.rawMatched || '').trim() || '-';
+    }
+    updates.push({
+      billId: b.billId,
+      actualAmount: Number(b.actualAmount) || 0,
+      matchedItems: matched || '-',
+      _delete: !!b._delete
+    });
+  }
+
+  Swal.fire({ title: 'กำลังบันทึกการแก้ไข...', allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { container: 'kanit-font' } });
+  google.script.run
+    .withSuccessHandler(res => {
+      closeMobileEditBillsScreen();
+      Swal.fire({ icon: 'success', title: 'สำเร็จ', text: res.message, customClass: { container: 'kanit-font' } }).then(() => {
+        if (typeof loadMobileDashboard === 'function') loadMobileDashboard();
+      });
+    })
+    .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
+    .updateDisbursementBills(st.reqId, updates);
+}
 
 function toggleSelectAll(selectAllCheckbox) {
     document.querySelectorAll('.item-checkbox').forEach(cb => { cb.checked = selectAllCheckbox.checked; });
@@ -1920,9 +2646,7 @@ function setMobileSelectSafe_(selectId, val, fallback) {
         document.getElementById('mob-items-container').innerHTML = '';
 
         const vatInput = document.getElementById('mob-vat-amount');
-        const shipInput = document.getElementById('mob-ship-amount');
         if (vatInput) vatInput.value = 0;
-        if (shipInput) shipInput.value = 0;
 
         addMobileItemRow();
         calcMobileTotal();
@@ -1992,9 +2716,7 @@ function setMobileSelectSafe_(selectId, val, fallback) {
         document.getElementById('mob-comm3').value = data.comm3 || "";
 
         const vatInput = document.getElementById('mob-vat-amount');
-        const shipInput = document.getElementById('mob-ship-amount');
         if (vatInput) vatInput.value = 0;
-        if (shipInput) shipInput.value = 0;
 
         const tbody = document.getElementById('mob-items-container');
         tbody.innerHTML = '';
@@ -2003,7 +2725,7 @@ function setMobileSelectSafe_(selectId, val, fallback) {
             let realItems = [];
             data.items.forEach(it => {
                 if (it.name === '#SYS_VAT#') { if (vatInput) vatInput.value = it.price; }
-                else if (it.name === '#SYS_SHIPPING#') { if (shipInput) shipInput.value = it.price; }
+                else if (it.name === '#SYS_SHIPPING#') { /* ไม่เบิกค่าจัดส่ง */ }
                 else { realItems.push(it); }
             });
 
@@ -2072,15 +2794,12 @@ function setMobileSelectSafe_(selectId, val, fallback) {
             total += (qty * price);
         });
         
-        // 2. ดึงค่า VAT และค่าจัดส่ง (เช็คให้ชัวร์ว่ามีช่องนี้อยู่)
+        // 2. ดึงค่า VAT
         const vatInput = document.getElementById('mob-vat-amount');
-        const shipInput = document.getElementById('mob-ship-amount');
-        
         let vat = vatInput ? (Number(vatInput.value) || 0) : 0;
-        let ship = shipInput ? (Number(shipInput.value) || 0) : 0;
-        
+
         // 3. จับบวกกันเป็น Grand Total
-        let grandTotal = total + vat + ship;
+        let grandTotal = total + vat;
         
         // อัปเดตกลับลงไปในช่องยอดรวม
         document.getElementById('mob-grand-total').value = grandTotal;
@@ -2096,12 +2815,10 @@ function setMobileSelectSafe_(selectId, val, fallback) {
             if (name && price > 0) items.push({ name: name, qty: qty, unit: unit, price: price });
         });
         
-        // 🌟 แทรก VAT และค่าส่ง เป็นรายการพัสดุพิเศษ ส่งไปให้ระบบหลังบ้านรับรู้
-        let vat = Number(document.getElementById('mob-vat-amount').value) || 0;
-        let ship = Number(document.getElementById('mob-ship-amount').value) || 0;
-        
+        // 🌟 แทรก VAT เป็นรายการพิเศษส่งไปให้ระบบหลังบ้านรับรู้
+        const vatEl = document.getElementById('mob-vat-amount');
+        let vat = vatEl ? (Number(vatEl.value) || 0) : 0;
         if (vat > 0) items.push({ name: '#SYS_VAT#', qty: 1, unit: 'ระบบ', price: vat });
-        if (ship > 0) items.push({ name: '#SYS_SHIPPING#', qty: 1, unit: 'ระบบ', price: ship });
         
         return items;
     }
