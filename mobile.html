@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js?v=20261209-7"></script>
+  <script src="./gas-bridge.js?v=20261209-8"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
@@ -1019,37 +1019,77 @@
              } else {
                 let remainingColor = a.budgetRemaining < 0 ? '#e74c3c' : '#27ae60';
                 let itemsHtml = '';
-                
+                let planSplitBoxHtml = '';
+                const isPlanUser = (window.mobileUserRole || '').includes('admin') || (window.mobileUserRole || '').includes('แผน');
+                const isPlanStage = String(a.status || '').includes('รอตรวจสอบ (งานแผน') || String(a.status || '').trim() === 'รอตรวจสอบ';
+                const canEditItemSource = isPlanUser && isPlanStage;
+                const safeCardId = String(a.reqId || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+
+                // แกะรายชื่อแหล่งงบประมาณทั้งหมดของโครงการ (รูปแบบเดียวกับหน้าคอมฯ)
+                const projSources = parseMobProjectSources_(a.fundingSource, a.items);
+
                 if (a.items && a.items.length > 0) {
                    let realItems = [];
                    let vatAmt = 0, shipAmt = 0, sumTotal = 0;
-                   
+
                    a.items.forEach(it => {
                        if (it.name === '#SYS_VAT#') vatAmt = Number(it.price);
                        else if (it.name === '#SYS_SHIPPING#') shipAmt = Number(it.price);
                        else { realItems.push(it); sumTotal += Number(it.qty) * Number(it.price); }
                    });
 
-                   const mobRawProjSrc = String(a.fundingSource || '').trim();
-                   const mobFallbackSrc = (mobRawProjSrc && !mobRawProjSrc.includes(',')) ? mobRawProjSrc.split('=')[0].trim() : '';
+                   const mobFallbackSrc = projSources[0] || '';
                    itemsHtml = `<ul style="margin: 5px 0 0 0; padding-left: 18px; color: #34495e;">`;
-                   realItems.forEach(it => {
+                   realItems.forEach((it, itemIdx) => {
                       let lineSum = Number(it.qty) * Number(it.price);
-                      let lockedItemSrc = String(it.fundingSource || '').trim() || mobFallbackSrc || 'ยังไม่ระบุแหล่งงบ';
-                      itemsHtml += `<li style="margin-bottom:6px;">
-                        <div>${it.name} <span style="color:#7f8c8d;">(${it.qty} ${it.unit})</span> = <b>${lineSum.toLocaleString()} ฿</b></div>
-                        <div style="margin-top:2px;"><span style="display:inline-block; background:#e9ecef; color:#6c757d; border:1px solid #ced4da; border-radius:4px; padding:1px 7px; font-size:0.72rem; user-select:none;"><i class="fas fa-lock" style="font-size:0.62rem;"></i> ใช้เงิน: ${lockedItemSrc}</span></div>
+                      let selectedSrc = String(it.fundingSource || '').trim() || mobFallbackSrc || 'ยังไม่ระบุแหล่งงบ';
+
+                      let sourceControlHtml = '';
+                      if (canEditItemSource) {
+                        const opts = projSources.map(s => `<option value="${escMobAttr_(s)}" ${s === selectedSrc ? 'selected' : ''}>${escMobAttr_(s)}</option>`).join('');
+                        sourceControlHtml = `
+                          <div style="margin-top:5px;">
+                            <select class="mob-item-funding-select"
+                              data-req-id="${escMobAttr_(a.reqId)}"
+                              data-index="${itemIdx}"
+                              data-name="${escMobAttr_(it.name)}"
+                              data-amount="${lineSum}"
+                              onchange="updateMobileItemSourceSummary('${escMobAttr_(a.reqId)}')"
+                              style="width:100%; padding:7px 9px; font-size:0.82rem; border:1.5px solid #3498db; border-radius:7px; background:#eaf2f8; color:#1f618d; font-family:'Kanit'; font-weight:600; box-sizing:border-box;">
+                              ${opts}
+                            </select>
+                          </div>`;
+                      } else {
+                        sourceControlHtml = `
+                          <div style="margin-top:2px;">
+                            <span style="display:inline-block; background:#e9ecef; color:#6c757d; border:1px solid #ced4da; border-radius:4px; padding:1px 7px; font-size:0.72rem; user-select:none;">
+                              <i class="fas fa-lock" style="font-size:0.62rem;"></i> ใช้เงิน: ${escMobAttr_(selectedSrc)}
+                            </span>
+                          </div>`;
+                      }
+
+                      itemsHtml += `<li style="margin-bottom:9px;">
+                        <div>${escMobAttr_(it.name)} <span style="color:#7f8c8d;">(${it.qty} ${escMobAttr_(it.unit)})</span> = <b>${lineSum.toLocaleString()} ฿</b></div>
+                        ${sourceControlHtml}
                       </li>`;
                    });
                    itemsHtml += `</ul>`;
-                   
+
                    itemsHtml += `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed #bdc3c7; font-size: 0.85rem;">`;
                    itemsHtml += `  <div style="display:flex; justify-content:space-between; color:#7f8c8d;"><span>รวมมูลค่าสินค้า:</span> <b>${sumTotal.toLocaleString()} ฿</b></div>`;
                    if (vatAmt > 0) itemsHtml += `  <div style="display:flex; justify-content:space-between; color:#e67e22;"><span>ภาษีมูลค่าเพิ่ม (VAT):</span> <b>${vatAmt.toLocaleString()} ฿</b></div>`;
                    if (shipAmt > 0) itemsHtml += `  <div style="display:flex; justify-content:space-between; color:#e67e22;"><span>ค่าจัดส่ง:</span> <b>${shipAmt.toLocaleString()} ฿</b></div>`;
-                   
+
                    itemsHtml += `  <div style="display:flex; justify-content:space-between; color:#c0392b; font-size: 1rem; font-weight: bold; margin-top: 5px; border-top: 2px solid #e74c3c; padding-top: 5px;"><span>รวมเป็นเงินทั้งสิ้น:</span> <b>${Number(a.total || 0).toLocaleString()} ฿</b></div>`;
                    itemsHtml += `</div>`;
+
+                   if (canEditItemSource && realItems.length > 0) {
+                     const initSummary = computeMobItemSourcePlan_(a.reqId, realItems, Number(a.total || 0), projSources[0]);
+                     planSplitBoxHtml = `
+                       <div id="mob-plan-split-${safeCardId}" style="margin-top:10px; padding:10px 12px; background:#eaf2f8; border-left:4px solid #2980b9; border-radius:7px; font-size:0.82rem;">
+                         ${buildMobItemSourceSummaryHtml_(initSummary.totals)}
+                       </div>`;
+                   }
                 } else {
                    itemsHtml = `<div style="color: #e74c3c; font-size: 0.8rem; margin-top: 5px;">ไม่พบรายการพัสดุ</div>`;
                 }
@@ -1060,9 +1100,9 @@
                   </div>
 
                   <div style="background: #f4f6f8; border: 1px solid #d9e2ec; padding: 12px; border-radius: 6px; margin-top: 10px; font-size: 0.85rem;">
-                     <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #ccc; padding-bottom: 5px; margin-bottom: 5px;">
-                        <span style="color: #7f8c8d;">แหล่งเงิน</span>
-                        <b style="color: #8e44ad;">${a.fundingSource}</b>
+                     <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #ccc; padding-bottom: 5px; margin-bottom: 5px; gap:8px;">
+                        <span style="color: #7f8c8d; flex-shrink:0;">แหล่งเงิน</span>
+                        <b style="color: #8e44ad; text-align:right;">${a.fundingSource}</b>
                      </div>
                      <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
                         <span style="color: #7f8c8d;">งบจัดสรร</span>
@@ -1077,11 +1117,15 @@
                         <b style="color: ${remainingColor}; font-size: 1.05rem;">${(a.budgetRemaining || 0).toLocaleString()}</b>
                      </div>
                   </div>
-                  
-                  <details style="margin-top: 10px; background: white; border: 1px solid #e0e6ed; border-radius: 6px; font-size: 0.85rem;">
-                     <summary style="padding: 10px; font-weight: bold; color: #c0392b; cursor: pointer; outline: none; background: #fdfefe;"><i class="fas fa-box-open" style="color:#2980b9;"></i> ยอดขอเบิกครั้งนี้: <span style="font-size:1rem;">${Number(a.total || 0).toLocaleString()} ฿</span></summary>
-                     <div style="padding: 0 10px 10px 10px; border-top: 1px dashed #eee;">
+
+                  <details ${canEditItemSource ? 'open' : ''} style="margin-top: 10px; background: white; border: 1px solid ${canEditItemSource ? '#aed6f1' : '#e0e6ed'}; border-radius: 6px; font-size: 0.85rem;">
+                     <summary style="padding: 10px; font-weight: bold; color: #c0392b; cursor: pointer; outline: none; background: ${canEditItemSource ? '#f4f9fd' : '#fdfefe'};">
+                       <i class="fas fa-box-open" style="color:#2980b9;"></i> ยอดขอเบิกครั้งนี้: <span style="font-size:1rem;">${Number(a.total || 0).toLocaleString()} ฿</span>
+                       ${canEditItemSource ? '<span style="display:block; font-size:0.74rem; color:#2471a3; font-weight:500; margin-top:2px;"><i class="fas fa-sliders-h"></i> แตะเปลี่ยนแหล่งงบรายบรรทัดด้านล่างก่อนกดอนุมัติได้</span>' : ''}
+                     </summary>
+                     <div style="padding: 6px 10px 10px 10px; border-top: 1px dashed #eee;">
                         ${itemsHtml}
+                        ${planSplitBoxHtml}
                      </div>
                   </details>
                 `;
@@ -2570,22 +2614,160 @@ function toggleSelectAll(selectAllCheckbox) {
     }
 
     // ==========================================
-    // 🌟 2. ระบบกดอนุมัติ / ตีกลับ ผง.2 (เบิกจ่าย)
+    // 🌟 ตัวช่วยเลือกแหล่งงบรายบรรทัดสำหรับด่านงานแผนงานบนมือถือ
+    // ==========================================
+    function parseMobProjectSources_(rawSourceStr, itemsArr) {
+      const sources = [];
+      const rawSrc = String(rawSourceStr || '').trim();
+      if (rawSrc.includes('=')) {
+        rawSrc.split(',').forEach(s => {
+          const nm = s.split('=')[0].trim();
+          if (nm && nm !== '-' && nm !== 'ไม่ระบุ' && nm !== 'ไม่ระบุแหล่งงบ' && !sources.includes(nm)) {
+            sources.push(nm);
+          }
+        });
+      } else if (rawSrc && rawSrc !== '-' && rawSrc !== 'ไม่ระบุ' && rawSrc !== 'ไม่ระบุแหล่งงบ') {
+        sources.push(rawSrc);
+      }
+      // เผื่อมีรายการที่เคยระบุแหล่งงบไว้แล้วแต่ไม่อยู่ใน string ตั้งต้น
+      (itemsArr || []).forEach(it => {
+        if (!it || it.name === '#SYS_VAT#' || it.name === '#SYS_SHIPPING#') return;
+        const s = String(it.fundingSource || '').trim();
+        if (s && s !== '-' && s !== 'ไม่ระบุ' && !sources.includes(s)) sources.push(s);
+      });
+      if (sources.length === 0) sources.push('ไม่ระบุแหล่งงบ');
+      return sources;
+    }
+
+    function computeMobItemSourcePlan_(reqId, realItems, reqTotalAmt, fallbackSrc) {
+      const totals = {};
+      const itemSources = [];
+      let sumItems = 0;
+
+      (realItems || []).forEach(it => {
+        const src = String(it.fundingSource || '').trim() || fallbackSrc || 'ไม่ระบุแหล่งงบ';
+        const amt = (Number(it.qty) || 0) * (Number(it.price) || 0);
+        itemSources.push({ name: it.name, source: src });
+        totals[src] = (totals[src] || 0) + amt;
+        sumItems += amt;
+      });
+
+      const extraDiff = Number(((Number(reqTotalAmt) || 0) - sumItems).toFixed(2));
+      const keys = Object.keys(totals);
+      if (extraDiff > 0 && keys.length > 0) {
+        totals[keys[0]] += extraDiff;
+      }
+      return { itemSources, totals };
+    }
+
+    function collectMobItemSourceSelection_(reqId) {
+      const reqObj = (window.mobilePendingApprovals || []).find(x => x.type === 'disbursement' && x.reqId === reqId) || {};
+      const reqTotal = Number(reqObj.total) || 0;
+      const selects = Array.from(document.querySelectorAll('.mob-item-funding-select')).filter(el => el.dataset.reqId === reqId);
+
+      const totals = {};
+      const itemSources = [];
+      let sumItems = 0;
+
+      if (selects.length > 0) {
+        selects.forEach(sel => {
+          const src = sel.value;
+          const name = sel.dataset.name || '';
+          const amt = Number(sel.dataset.amount) || 0;
+          itemSources.push({ name: name, source: src });
+          totals[src] = (totals[src] || 0) + amt;
+          sumItems += amt;
+        });
+        const extraDiff = Number((reqTotal - sumItems).toFixed(2));
+        const keys = Object.keys(totals);
+        if (extraDiff > 0 && keys.length > 0) {
+          totals[keys[0]] += extraDiff;
+        }
+        return { itemSources, totals };
+      }
+
+      // Fallback อ่านจากข้อมูลเดิมกรณีไม่มี select ใน DOM
+      const realItems = (reqObj.items || []).filter(it => it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#');
+      const projSources = parseMobProjectSources_(reqObj.fundingSource, reqObj.items);
+      return computeMobItemSourcePlan_(reqId, realItems, reqTotal, projSources[0]);
+    }
+
+    function buildMobItemSourceSummaryHtml_(totals) {
+      const keys = Object.keys(totals || {});
+      if (keys.length === 0) return '';
+      let html = `<div style="font-weight:700; color:#1f618d; margin-bottom:4px;"><i class="fas fa-tags"></i> สรุปยอดตัดงบแยกตามแหล่งเงิน:</div>`;
+      keys.forEach(k => {
+        html += `<div style="display:flex; justify-content:space-between; gap:8px; color:#2c3e50; padding:2px 0; border-bottom:1px dashed #d6eaf8;">
+          <span>• ${escMobAttr_(k)}</span>
+          <b style="white-space:nowrap;">${Number(totals[k] || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บ.</b>
+        </div>`;
+      });
+      html += `<div style="font-size:0.72rem; color:#1e8449; margin-top:4px;">✓ ระบบจะบันทึกแหล่งงบรายบรรทัดและส่งแผนการตัดงบนี้ต่อให้ด่านถัดไปอัตโนมัติ</div>`;
+      return html;
+    }
+
+    function updateMobileItemSourceSummary(reqId) {
+      const safeCardId = String(reqId || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const box = document.getElementById('mob-plan-split-' + safeCardId);
+      if (!box) return;
+      const plan = collectMobItemSourceSelection_(reqId);
+      box.innerHTML = buildMobItemSourceSummaryHtml_(plan.totals);
+    }
+
+    // ==========================================
+    // 🌟 2. ระบบกดอนุมัติ / ตีกลับ ผง.2 (เบิกจ่าย) — รองรับเลือกแหล่งงบรายบรรทัด & งบสมทบด่านแผนงาน
     // ==========================================
     function handleApproval(reqId, action) {
-      let swalTitle = action === 'approve' ? '<span style="color:#27ae60;"><i class="fas fa-check-circle"></i> ยืนยันการอนุมัติ</span>' : '<span style="color:#e74c3c;"><i class="fas fa-undo"></i> ตีกลับแก้ไข?</span>';
+      const reqObj = (window.mobilePendingApprovals || []).find(x => x.type === 'disbursement' && x.reqId === reqId) || {};
+      const isPlanUser = (window.mobileUserRole || '').includes('admin') || (window.mobileUserRole || '').includes('แผน');
+      const isPlanStage = String(reqObj.status || '').includes('รอตรวจสอบ (งานแผน') || String(reqObj.status || '').trim() === 'รอตรวจสอบ';
+      const isPlanApprove = (action === 'approve' && isPlanUser && isPlanStage);
+
+      let swalTitle = action === 'approve'
+        ? '<span style="color:#27ae60;"><i class="fas fa-check-circle"></i> ยืนยันการอนุมัติ</span>'
+        : '<span style="color:#e74c3c;"><i class="fas fa-undo"></i> ตีกลับแก้ไข?</span>';
       let btnColor = action === 'approve' ? '#27ae60' : '#e74c3c';
       let btnText = action === 'approve' ? 'บันทึกและอนุมัติ' : 'ตีกลับ';
-      
+
       let defaultCommentsHtml = getRoleBasedCheckboxes(action);
-      
+      let planPreviewHtml = '';
+      let planSelection = { itemSources: [], totals: {} };
+
+      if (isPlanApprove) {
+        planSelection = collectMobItemSourceSelection_(reqId);
+        const balBefore = Number(reqObj.budgetRemaining) || 0;
+        const reqAmt = Number(reqObj.total) || 0;
+        const needTopup = (balBefore - reqAmt) < 0;
+        const suggestedTopup = needTopup
+          ? Number((balBefore <= 0 ? reqAmt : (reqAmt - balBefore)).toFixed(2))
+          : 0;
+
+        planPreviewHtml = `
+          <div style="text-align:left; background:#eaf2f8; border:1px solid #aed6f1; border-left:4px solid #2980b9; border-radius:8px; padding:10px 12px; margin-bottom:10px; font-size:0.83rem;">
+            ${buildMobItemSourceSummaryHtml_(planSelection.totals)}
+          </div>
+          <div style="text-align:left; background:${needTopup ? '#fdf2e9' : '#f8f9fa'}; border:1px solid ${needTopup ? '#f5b041' : '#e0e6ed'}; border-radius:8px; padding:10px 12px; margin-bottom:10px; font-size:0.84rem;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; color:${needTopup ? '#c0392b' : '#2c3e50'};">
+              <input type="checkbox" id="mob-plan-need-topup" ${needTopup ? 'checked' : ''} style="width:18px; height:18px; accent-color:#e67e22;">
+              <span>งบโครงการไม่เพียงพอ (เสนอสมทบงบอำนวยการกลาง)</span>
+            </label>
+            <div id="mob-plan-topup-wrap" style="display:${needTopup ? 'flex' : 'none'}; align-items:center; gap:8px; margin-top:8px;">
+              <span style="font-size:0.82rem; color:#c0392b; font-weight:600;">ยอดสมทบ:</span>
+              <input type="number" id="mob-plan-topup-amt" step="0.01" min="0" value="${suggestedTopup}" style="flex:1; padding:6px 8px; border:1.5px solid #e67e22; border-radius:6px; font-family:'Kanit'; font-size:0.95rem; font-weight:bold; text-align:right; color:#c0392b;">
+              <span style="font-size:0.82rem; color:#7f8c8d;">บาท</span>
+            </div>
+          </div>`;
+      }
+
       Swal.fire({
         title: swalTitle,
+        width: '94%',
         html: `
-            <div style="font-size:0.9rem; color:#7f8c8d; margin-bottom:10px;">รหัสรายการ: ${reqId}</div>
+            <div style="font-size:0.9rem; color:#7f8c8d; margin-bottom:10px;">รหัสรายการ: <b>${escMobAttr_(reqId)}</b></div>
+            ${planPreviewHtml}
             ${defaultCommentsHtml}
             <div style="text-align:left; font-weight:bold; color:#2c3e50; font-size:0.95rem; margin-bottom:5px;">พิมพ์ข้อความเพิ่มเติม ${action === 'approve' ? '(ถ้ามี)' : '<span style="color:red;">*</span>'}:</div>
-            <textarea id="swal-comment" class="swal2-textarea" style="margin:0; width:100%; font-family:'Kanit'; font-size:0.95rem;" placeholder="พิมพ์รายละเอียดเพิ่มเติม..."></textarea>
+            <textarea id="swal-comment" class="swal2-textarea" style="margin:0; width:100%; font-family:'Kanit'; font-size:0.95rem; box-sizing:border-box;" placeholder="พิมพ์รายละเอียดเพิ่มเติม..."></textarea>
         `,
         showCancelButton: true,
         confirmButtonColor: btnColor,
@@ -2593,22 +2775,61 @@ function toggleSelectAll(selectAllCheckbox) {
         cancelButtonText: 'ยกเลิก',
         confirmButtonText: btnText,
         customClass: { container: 'kanit-font' },
+        didOpen: () => {
+          if (isPlanApprove) {
+            const chkTopup = document.getElementById('mob-plan-need-topup');
+            const wrapTopup = document.getElementById('mob-plan-topup-wrap');
+            if (chkTopup && wrapTopup) {
+              chkTopup.addEventListener('change', () => {
+                wrapTopup.style.display = chkTopup.checked ? 'flex' : 'none';
+              });
+            }
+          }
+        },
         preConfirm: () => {
-          // กวาดข้อความที่โดนติ๊ก
           const selectedCbs = Array.from(document.querySelectorAll('.quick-comment-cb:checked')).map(cb => cb.value);
           const typedComment = document.getElementById('swal-comment').value.trim();
-          
-          // รวมข้อความ (รวมไว้ในตัวแปรเดียว เพื่อส่งไปเก็บที่ Excel)
+
           let finalComment = selectedCbs.join(', ');
           if (typedComment) {
-              finalComment = finalComment ? (finalComment + "\n(เพิ่มเติม: " + typedComment + ")") : typedComment;
+            finalComment = finalComment ? (finalComment + "\n(เพิ่มเติม: " + typedComment + ")") : typedComment;
           }
 
           if (action === 'return' && !finalComment) {
-             Swal.showValidationMessage('กรุณาเลือกข้อความด่วน หรือพิมพ์เหตุผลด้วยครับ!');
-             return false;
+            Swal.showValidationMessage('กรุณาเลือกข้อความด่วน หรือพิมพ์เหตุผลด้วยครับ!');
+            return false;
           }
-          return finalComment || "-";
+
+          let topupAmount = 0;
+          let itemSources = [];
+
+          if (isPlanApprove) {
+            itemSources = planSelection.itemSources || [];
+            const keys = Object.keys(planSelection.totals || {});
+            let planOpinion = "[บันทึกความเห็นจากงานแผนงาน] \n";
+            if (keys.length > 0) {
+              const splitParts = keys.map(k => `${k}=${Number((planSelection.totals[k] || 0).toFixed(2))}`);
+              planOpinion += `[แผนการตัดงบ: ${splitParts.join(', ')}] \n`;
+            }
+            const chkTopup = document.getElementById('mob-plan-need-topup');
+            if (chkTopup && chkTopup.checked) {
+              topupAmount = Number(document.getElementById('mob-plan-topup-amt')?.value) || 0;
+              if (topupAmount <= 0) {
+                Swal.showValidationMessage('กรุณาระบุยอดงบอำนวยการสมทบให้มากกว่า 0 บาทครับ');
+                return false;
+              }
+              planOpinion += `⚠ งบประมาณไม่เพียงพอ (เสนอขอใช้งบอำนวยการสมทบ ${topupAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บาท) \n`;
+            } else {
+              planOpinion += "✓ มีโครงการในแผนปฏิบัติการ / งบประมาณเพียงพอ \n";
+            }
+            finalComment = planOpinion + (finalComment ? "\nหมายเหตุเพิ่มเติม: " + finalComment : "");
+          }
+
+          return {
+            comment: finalComment || "-",
+            topupAmount: topupAmount,
+            itemSources: itemSources
+          };
         }
       }).then((result) => {
         if (result.isConfirmed) {
@@ -2616,7 +2837,14 @@ function toggleSelectAll(selectAllCheckbox) {
           google.script.run
             .withSuccessHandler(res => { Swal.fire('สำเร็จ', res.message, 'success').then(loadMobileDashboard); })
             .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
-            .processDisbursementReview({ reqId: reqId, action: action, comment: result.value, topupAmount: 0, authKey: getActiveAuthKey() });
+            .processDisbursementReview({
+              reqId: reqId,
+              action: action,
+              comment: result.value.comment,
+              topupAmount: result.value.topupAmount,
+              itemSources: result.value.itemSources,
+              authKey: getActiveAuthKey()
+            });
         }
       });
     }
