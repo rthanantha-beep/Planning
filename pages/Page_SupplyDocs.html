@@ -251,6 +251,7 @@
   if (!window._SupplyDocsCache) window._SupplyDocsCache = {};
   window.supplyDocsDataCache = { actionNeeded: [], waitingMoreBills: [], completed: [] };
   window.supplyDocsCurrentTab = 'action';
+  window.supplyCompletedExpandedSet = window.supplyCompletedExpandedSet || new Set();
   let isSupplyFetching = false;
 
   function escHtml(str) {
@@ -565,13 +566,34 @@
         </button>`;
     }
 
+    const billCount = (item.bills && item.bills.length) ? item.bills.length : 0;
+    const safeDomId = String(item.reqId || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const isExpanded = !isDone || window.supplyCompletedExpandedSet.has(item.reqId);
+    const doneBillCountTag = isDone
+      ? `<span style="background:#f4f6f7; color:#2c3e50; border:1px solid #d5dbdb; padding:3px 9px; border-radius:20px; font-size:0.78rem; font-weight:600;"><i class="fas fa-receipt" style="color:#7f8c8d;"></i> ${billCount} บิล</span>`
+      : '';
+    const toggleBtnHtml = isDone
+      ? `<div style="margin-top:8px;">
+           <button type="button" id="sup-toggle-btn-${safeDomId}"
+             onclick="event.stopPropagation(); toggleSupplyCompletedCard('${escHtml(item.reqId)}')"
+             style="background:${isExpanded ? '#f4f6f7' : '#eafaf1'}; color:${isExpanded ? '#34495e' : '#1e8449'}; border:1px solid ${isExpanded ? '#bdc3c7' : '#82e0aa'}; padding:5px 12px; border-radius:20px; cursor:pointer; font-family:'Kanit'; font-size:0.8rem; font-weight:600; display:inline-flex; align-items:center; gap:6px;">
+             <i class="fas ${isExpanded ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>
+             ${isExpanded ? 'ย่อการ์ด' : `กางดูบิล (${billCount} ใบ)`}
+           </button>
+         </div>`
+      : '';
+    const headerClickAttr = isDone
+      ? `onclick="toggleSupplyCompletedCard('${escHtml(item.reqId)}')" title="คลิกเพื่อย่อ/กางการ์ด" style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; cursor:pointer; user-select:none;"`
+      : `style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;"`;
+
     return `
-      <div style="${borderStyle} border-radius:10px; padding:16px 18px; margin-bottom:14px; box-shadow:0 2px 8px rgba(0,0,0,0.06);">
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
-          <div>
+      <div data-sup-card="${escHtml(item.reqId)}" style="${borderStyle} border-radius:10px; padding:${isDone ? '14px 18px' : '16px 18px'}; margin-bottom:${isDone ? '10px' : '14px'}; box-shadow:0 2px 8px rgba(0,0,0,0.06);">
+        <div ${headerClickAttr}>
+          <div style="flex:1; min-width:260px;">
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:5px;">
               <span style="background:#4a235a; color:#fff; padding:2px 9px; border-radius:6px; font-size:0.8rem; font-weight:600;">${escHtml(item.reqId)}</span>
               ${statusTag}
+              ${doneBillCountTag}
               ${itemProgressBadge}
             </div>
             <div style="font-size:1.06rem; font-weight:600; color:#1c2833;">[${escHtml(item.projectId)}] ${escHtml(item.projectName)}</div>
@@ -588,14 +610,17 @@
               <span style="color:${billColor};">${billedTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })} บ.</span>
             </div>
             ${diffBadgeHtml}
+            ${toggleBtnHtml}
           </div>
         </div>
 
-        ${billsHtml}
-        ${missingHtml}
+        <div id="sup-card-body-${safeDomId}" style="display:${isExpanded ? 'block' : 'none'};">
+          ${billsHtml}
+          ${missingHtml}
 
-        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px; padding-top:10px; border-top:1px dashed #d5dbdb; flex-wrap:wrap;">
-          ${footerBtns}
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px; padding-top:10px; border-top:1px dashed #d5dbdb; flex-wrap:wrap;">
+            ${footerBtns}
+          </div>
         </div>
       </div>`;
   }
@@ -649,8 +674,75 @@
     if (compList.length === 0) {
       container.innerHTML = `<div style="text-align:center; padding:40px; background:#fff; border-radius:10px; color:#566573;">ยังไม่มีรายการที่เบิกจ่ายแล้ว</div>`;
     } else {
-      container.innerHTML = compList.map(it => buildCardHtml(it, 'completed')).join('');
+      const expandedCount = compList.filter(it => window.supplyCompletedExpandedSet.has(it.reqId)).length;
+      const toolbarHtml = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#f8f9fa; border:1px solid #d5dbdb; border-radius:10px; padding:10px 14px; margin-bottom:12px;">
+          <div style="font-size:0.86rem; color:#34495e;">
+            <i class="fas fa-layer-group" style="color:#27ae60;"></i>
+            แสดง <b>${compList.length}</b> รายการ (กางอยู่ <b id="sup-comp-expanded-cnt">${expandedCount}</b>/${compList.length})
+            <span style="color:#7f8c8d;">• คลิกที่หัวการ์ดหรือปุ่มเพื่อย่อ/กางดูรายการบิล</span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" onclick="toggleAllSupplyCompletedCards(true)" style="background:#eafaf1; color:#1e8449; border:1px solid #82e0aa; padding:6px 13px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-size:0.82rem; font-weight:600;">
+              <i class="fas fa-expand-arrows-alt"></i> กางทั้งหมด
+            </button>
+            <button type="button" onclick="toggleAllSupplyCompletedCards(false)" style="background:#ffffff; color:#34495e; border:1px solid #bdc3c7; padding:6px 13px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-size:0.82rem; font-weight:600;">
+              <i class="fas fa-compress-arrows-alt"></i> ย่อทั้งหมด
+            </button>
+          </div>
+        </div>`;
+      container.innerHTML = toolbarHtml + compList.map(it => buildCardHtml(it, 'completed')).join('');
     }
+  };
+
+  window.toggleSupplyCompletedCard = function(reqId) {
+    if (!window.supplyCompletedExpandedSet) window.supplyCompletedExpandedSet = new Set();
+    const safeDomId = String(reqId || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const bodyEl = document.getElementById('sup-card-body-' + safeDomId);
+    const btnEl = document.getElementById('sup-toggle-btn-' + safeDomId);
+
+    let nowExpanded = false;
+    if (window.supplyCompletedExpandedSet.has(reqId)) {
+      window.supplyCompletedExpandedSet.delete(reqId);
+      nowExpanded = false;
+    } else {
+      window.supplyCompletedExpandedSet.add(reqId);
+      nowExpanded = true;
+    }
+
+    if (bodyEl) bodyEl.style.display = nowExpanded ? 'block' : 'none';
+    if (btnEl) {
+      const found = findRecordInCache(reqId);
+      const billCount = (found && found.item && found.item.bills) ? found.item.bills.length : 0;
+      btnEl.style.background = nowExpanded ? '#f4f6f7' : '#eafaf1';
+      btnEl.style.color = nowExpanded ? '#34495e' : '#1e8449';
+      btnEl.style.borderColor = nowExpanded ? '#bdc3c7' : '#82e0aa';
+      btnEl.innerHTML = nowExpanded
+        ? `<i class="fas fa-chevron-up"></i> ย่อการ์ด`
+        : `<i class="fas fa-chevron-down"></i> กางดูบิล (${billCount} ใบ)`;
+    }
+
+    const cntEl = document.getElementById('sup-comp-expanded-cnt');
+    if (cntEl) {
+      const data = window.supplyDocsDataCache || { completed: [] };
+      const kw = (document.getElementById('supply-search-input')?.value || '').trim().toLowerCase();
+      const visibleComp = filterList(data.completed || [], kw);
+      cntEl.textContent = visibleComp.filter(it => window.supplyCompletedExpandedSet.has(it.reqId)).length;
+    }
+  };
+
+  window.toggleAllSupplyCompletedCards = function(expandAll) {
+    if (!window.supplyCompletedExpandedSet) window.supplyCompletedExpandedSet = new Set();
+    const data = window.supplyDocsDataCache || { completed: [] };
+    const kw = (document.getElementById('supply-search-input')?.value || '').trim().toLowerCase();
+    const visibleComp = filterList(data.completed || [], kw);
+
+    if (expandAll) {
+      visibleComp.forEach(it => window.supplyCompletedExpandedSet.add(it.reqId));
+    } else {
+      visibleComp.forEach(it => window.supplyCompletedExpandedSet.delete(it.reqId));
+    }
+    window.renderSupplyDocsView();
   };
 
   window.handleSupplyExportExcel = function(reqId) {
