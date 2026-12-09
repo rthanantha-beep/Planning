@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js?v=20261208-1"></script>
+  <script src="./gas-bridge.js?v=20261209-1"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
@@ -877,6 +877,16 @@ function openMobileBillUploadModal_(reqId, projectName, totalAmount, parsedItems
            sumEl.textContent = total.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
            sumEl.style.color = total > totalAmount ? '#e74c3c' : '#27ae60';
        }
+       const overHint = document.getElementById('mBillOverageHint');
+       if (overHint) {
+           if (total > totalAmount) {
+               const diff = total - totalAmount;
+               overHint.innerHTML = `<i class="fas fa-info-circle"></i> ยอดบิลสูงกว่าที่ขอไว้ <b>+${diff.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.</b> — ส่งได้ปกติ บัญชีจะหักส่วนต่างจากงบโครงการตอนกระทบยอด`;
+               overHint.style.display = 'block';
+           } else {
+               overHint.style.display = 'none';
+           }
+       }
    };
 
    const renderAdjustPanel = () => {
@@ -1121,6 +1131,7 @@ function openMobileBillUploadModal_(reqId, projectName, totalAmount, parsedItems
           <span>ขอไว้: <b>${Number(totalAmount).toLocaleString()}</b></span>
           <span>รวม: <b id="mBillRunningSum" style="color:#27ae60;">0.00</b></span>
         </div>
+        <div id="mBillOverageHint" style="display:none; background:#fff4e5; border:1px solid #f5b041; border-radius:8px; padding:6px 8px; margin-bottom:8px; font-size:0.74rem; color:#b95800; text-align:left;"></div>
 
         <div id="mBillCardsContainer" style="max-height:42vh; overflow-y:auto;"></div>
       `,

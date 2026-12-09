@@ -1228,6 +1228,16 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
            sumEl.textContent = total.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
            sumEl.style.color = total > totalAmount ? '#e74c3c' : '#27ae60';
        }
+       const overHint = document.getElementById('billOverageHint');
+       if (overHint) {
+           if (total > totalAmount) {
+               const diff = total - totalAmount;
+               overHint.innerHTML = `<i class="fas fa-info-circle"></i> ยอดบิลสูงกว่าที่ขออนุมัติไว้ <b>+${diff.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.</b> — บันทึกส่งได้ปกติ งานบัญชีจะหักส่วนต่างจากงบโครงการตอนกระทบยอดครับ`;
+               overHint.style.display = 'block';
+           } else {
+               overHint.style.display = 'none';
+           }
+       }
    };
 
    const renderAdjustPanel = () => {
@@ -1502,6 +1512,7 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, isMo
           <span>ขอเบิกไว้: <b>${Number(totalAmount).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</b> บ.</span>
           <span>รวมยอดบิล: <b id="billRunningSum" style="color:#27ae60;">0.00</b> บ.</span>
         </div>
+        <div id="billOverageHint" style="display:none; background:#fff4e5; border:1px solid #f5b041; border-radius:8px; padding:7px 10px; margin-bottom:10px; font-size:0.8rem; color:#b95800; text-align:left;"></div>
 
         <div id="billCardsContainer" style="max-height:42vh; overflow-y:auto; padding-right:4px;"></div>
       `,

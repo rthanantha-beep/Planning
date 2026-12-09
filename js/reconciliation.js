@@ -425,11 +425,15 @@ function renderReconInbox(res) {
 // =========================================================================
 function renderReconPendingTable(data) {
   const tbody = document.getElementById('tbody-recon-pending');
+  window.globalReconPendingMap = {};
   if(data.length === 0) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:#95a5a6;">ไม่มีรายการรอตรวจสอบ หรือรายการค้างส่งบิล</td></tr>'; return; }
 
   let html = '';
   data.forEach(r => {
+    window.globalReconPendingMap[r.reqId] = r;
+
     let cleanRequestedTotal = Number(String(r.total || "0").replace(/,/g, '')) || 0;
+    let projRemain = Number(r.projectRemaining) || 0;
     let defaultActual = 0;
     let billsHtml = '';
 
@@ -442,7 +446,9 @@ function renderReconPendingTable(data) {
        billsHtml = `<span style="color:#e74c3c; font-size:0.8rem;"><i class="fas fa-times-circle"></i> ไม่มีบิล</span>`;
     }
 
-    let prefillActual = defaultActual > 0 ? defaultActual : cleanRequestedTotal;
+    let prefillActual = defaultActual > 0 ? Number(defaultActual.toFixed(2)) : cleanRequestedTotal;
+    let isOverBudget = prefillActual > cleanRequestedTotal;
+    let overDiff = Number((prefillActual - cleanRequestedTotal).toFixed(2));
     let actionHtml = '';
     let actualInputHtml = '';
     let sourceBadge = `<span style="background:#8e44ad; color:white; padding:4px 8px; border-radius:12px; font-size:0.8rem; white-space:nowrap;">${r.fundingSource}</span>`;
@@ -454,11 +460,19 @@ function renderReconPendingTable(data) {
        displayDate = !isNaN(dt.getTime()) ? dt.toLocaleDateString('th-TH', { year: '2-digit', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : r.timestamp;
     }
 
+    const remainBadgeColor = projRemain > 0 ? '#1e8449' : '#c0392b';
+    const remainBadgeBg = projRemain > 0 ? '#eafaf1' : '#fdedec';
+    const remainBadgeHtml = `<span style="font-size:0.76rem; color:${remainBadgeColor}; background:${remainBadgeBg}; padding:2px 7px; border-radius:4px; margin-left:5px; font-weight:bold;">งบโครงการคงเหลือ: ${projRemain.toLocaleString('en-US', { minimumFractionDigits: 2 })} ฿</span>`;
+
     if (r.reconStatus === 'รอกระทบยอด') {
-       actualInputHtml = `<input type="number" id="actual-amt-${r.reqId}" value="${prefillActual}" style="width:90px; padding:6px; text-align:right; border:2px solid #27ae60; border-radius:6px; font-family:'Kanit'; font-weight:bold; color:#2c3e50; font-size:1rem; outline:none; box-shadow:inset 0 1px 3px rgba(0,0,0,0.1);">`;
+       const borderColor = isOverBudget ? '#e67e22' : '#27ae60';
+       const overTag = isOverBudget
+         ? `<div style="font-size:0.72rem; color:#d35400; font-weight:bold; margin-top:3px;"><i class="fas fa-arrow-up"></i> เกินขอเบิก +${overDiff.toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>`
+         : '';
+       actualInputHtml = `<input type="number" step="0.01" id="actual-amt-${r.reqId}" value="${prefillActual}" style="width:96px; padding:6px; text-align:right; border:2px solid ${borderColor}; border-radius:6px; font-family:'Kanit'; font-weight:bold; color:#2c3e50; font-size:1rem; outline:none; box-shadow:inset 0 1px 3px rgba(0,0,0,0.1);">${overTag}`;
        actionHtml = `
          <div style="display:flex; gap:5px; justify-content:center;">
-           <button onclick="inlineReconAction('${r.reqId}', ${cleanRequestedTotal}, 'approve')" style="background:#27ae60; color:white; border:none; padding:6px 10px; border-radius:4px; cursor:pointer; font-size:0.9rem;" title="กระทบยอดปกติ: บิลถูกต้อง ตัดยอดเงินตามจริง (คืนเงินทอน/สมทบงบ)"><i class="fas fa-check"></i></button>
+           <button onclick="inlineReconAction('${r.reqId}', ${cleanRequestedTotal}, 'approve')" style="background:#27ae60; color:white; border:none; padding:6px 10px; border-radius:4px; cursor:pointer; font-size:0.9rem;" title="กระทบยอดปกติ: บิลถูกต้อง ตัดยอดเงินตามจริง (คืนเงินทอน/หักส่วนเกิน)"><i class="fas fa-check"></i></button>
            <button onclick="inlineReconAction('${r.reqId}', ${cleanRequestedTotal}, 'change_source')" style="background:#f39c12; color:white; border:none; padding:6px 10px; border-radius:4px; cursor:pointer; font-size:0.9rem;" title="เปลี่ยนแหล่งเงิน: คืนเงินแหล่งเดิม แล้วดึงงบกลางมาจ่ายชดเชยแทน"><i class="fas fa-sync-alt"></i></button>
            <button onclick="inlineReconAction('${r.reqId}', ${cleanRequestedTotal}, 'cancel_or_reject')" style="background:#e74c3c; color:white; border:none; padding:6px 10px; border-radius:4px; cursor:pointer; font-size:0.9rem;" title="พบปัญหา: ตีกลับให้ส่งบิลใหม่ หรือ ยกเลิกบิลทิ้งเพื่อคืนเงิน"><i class="fas fa-times"></i></button>
          </div>
@@ -473,6 +487,7 @@ function renderReconPendingTable(data) {
         <td style="padding:12px;">
            <b style="color:#2c3e50; font-size:1.1rem; line-height:1.3; display:block; margin-bottom:4px;">${r.projectName}</b>
            <span style="font-size:0.8rem; color:#7f8c8d; background:#f4f6f8; padding:2px 6px; border-radius:4px;">รหัส: ${r.reqId}</span>
+           ${remainBadgeHtml}
            <div style="font-size:0.8rem; color:#95a5a6; margin-top:4px;"><i class="far fa-calendar-alt"></i> ขอเบิกเมื่อ: ${displayDate}</div>
         </td>
         <td style="padding:12px; text-align:center;">${sourceBadge}</td>
@@ -587,40 +602,120 @@ function inlineReconAction(reqId, requestedTotal, actionType) {
   }
 
   // ✅ กรณีปุ่มสีเขียว: อนุมัติกระทบยอดปกติ
-  let topupAmount = 0;
-  let confirmTitle = 'ยืนยันการกระทบยอด?';
-  let confirmText = `ยอดใช้จ่ายจริงคือ <b>${actualAmount.toLocaleString()}</b> บาท ใช่หรือไม่?`;
-  let btnColor = '#27ae60';
-  let btnText = 'ใช่, กระทบยอดเลย';
+  if (isNaN(actualAmount) || actualAmount <= 0) {
+      Swal.fire({ icon: 'warning', title: 'ยอดเงินไม่ถูกต้อง', text: 'กรุณาระบุยอดจ่ายจริงตามบิลให้มากกว่า 0 บาทครับ', customClass: { container: 'kanit-font' } });
+      return;
+  }
 
+  // 🌟 กรณีพิเศษ: ยอดจ่ายจริงสูงกว่าที่ขออนุมัติไว้ -> แสดงหน้าต่างเลือกวิธีหักส่วนเกิน (แนวทาง 1 + 2)
   if (actualAmount > requestedTotal) {
-      topupAmount = actualAmount - requestedTotal;
-      confirmTitle = '⚠️ ยอดใช้จริงสูงกว่าที่ขอเบิก!';
-      confirmText = `ยอดจ่ายจริงแพงกว่าที่ขอเบิกไว้ <br><br>ระบบจะดึง <b>"งบอำนวยการกลาง" มาสมทบส่วนต่าง ${topupAmount.toLocaleString()} บาท</b> ให้โครงการอัตโนมัติ`;
-      btnColor = '#f39c12';
-      btnText = 'ใช่, สมทบและกระทบยอด';
-  } else if (actualAmount < requestedTotal) {
-      let refundAmount = requestedTotal - actualAmount;
-      confirmText += `<br><br><span style="color:#27ae60;"><i class="fas fa-coins"></i> ระบบจะคืนเงินทอน <b>${refundAmount.toLocaleString()} บาท</b> กลับเข้าโครงการอัตโนมัติ</span>`;
+      const recItem = (window.globalReconPendingMap && window.globalReconPendingMap[reqId]) || {};
+      const overage = Number((actualAmount - requestedTotal).toFixed(2));
+      const projRemain = Number(recItem.projectRemaining) || 0;
+      const fmt2 = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      const wfFromProj = Number(Math.min(Math.max(projRemain, 0), overage).toFixed(2));
+      const wfFromCentral = Number((overage - wfFromProj).toFixed(2));
+      const canProjectOnly = projRemain >= overage;
+      const projAfterFull = Number((projRemain - overage).toFixed(2));
+
+      const wfDetailText = wfFromCentral === 0
+        ? `หักจากงบโครงการทั้งหมด <b>${fmt2(wfFromProj)} บ.</b> (โครงการจะเหลือ <b>${fmt2(projRemain - wfFromProj)} บ.</b>)`
+        : (wfFromProj > 0
+            ? `หักจากงบโครงการ <b>${fmt2(wfFromProj)} บ.</b> + สมทบจากงบอำนวยการกลาง <b>${fmt2(wfFromCentral)} บ.</b>`
+            : `งบโครงการเหลือ 0 บ. — ดึงสมทบจากงบอำนวยการกลาง <b>${fmt2(wfFromCentral)} บ.</b>`);
+
+      Swal.fire({
+          title: '<span style="color:#d35400;"><i class="fas fa-exclamation-triangle"></i> ยอดจ่ายจริงสูงกว่าที่ขออนุมัติ</span>',
+          width: 600,
+          html: `
+            <div style="text-align:left; font-size:0.9rem; background:#fdf2e9; border:1px solid #f5b041; border-radius:8px; padding:12px; margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>ขออนุมัติเดิม (ตัดยอดแล้ว):</span><b>${fmt2(requestedTotal)} บาท</b></div>
+              <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>ยอดจ่ายจริงตามบิล:</span><b style="color:#c0392b;">${fmt2(actualAmount)} บาท</b></div>
+              <div style="display:flex; justify-content:space-between; border-top:1px dashed #e67e22; padding-top:5px; margin-top:4px;">
+                <span style="font-weight:bold; color:#c0392b;">ส่วนเกินที่ต้องหักเพิ่ม:</span>
+                <b style="color:#c0392b; font-size:1.05rem;">+${fmt2(overage)} บาท</b>
+              </div>
+              <div style="display:flex; justify-content:space-between; margin-top:4px; color:${projRemain >= overage ? '#1e8449' : '#c0392b'};">
+                <span>งบคงเหลือในโครงการปัจจุบัน:</span>
+                <b>${fmt2(projRemain)} บาท</b>
+              </div>
+            </div>
+
+            <div style="text-align:left; font-weight:bold; color:#2c3e50; font-size:0.9rem; margin-bottom:6px;">เลือกวิธีลงบัญชีหักยอดส่วนเกิน:</div>
+            <div style="text-align:left; background:#f8f9fa; border:1px solid #dce1e7; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
+              <label style="display:block; margin-bottom:10px; cursor:pointer;">
+                <input type="radio" name="swal-overage-mode" value="waterfall" checked style="transform:scale(1.2); margin-right:8px;">
+                <b style="color:#1e8449;">1. หักจากงบโครงการก่อน (Waterfall — แนะนำ)</b>
+                <div style="margin-left:24px; font-size:0.82rem; color:#555; margin-top:2px;">${wfDetailText}</div>
+              </label>
+
+              <label style="display:block; margin-bottom:10px; cursor:${canProjectOnly ? 'pointer' : 'not-allowed'}; opacity:${canProjectOnly ? '1' : '0.55'};">
+                <input type="radio" name="swal-overage-mode" value="project_only" ${canProjectOnly ? '' : 'disabled'} style="transform:scale(1.2); margin-right:8px;">
+                <b style="color:#2980b9;">2. หักจากงบโครงการทั้งหมด</b>
+                <div style="margin-left:24px; font-size:0.82rem; color:${canProjectOnly ? '#555' : '#c0392b'}; margin-top:2px;">
+                  ${canProjectOnly ? `หักเพิ่มจากโครงการ ${fmt2(overage)} บ. (คงเหลือหลังหัก ${fmt2(projAfterFull)} บ.)` : 'ไม่สามารถเลือกได้ เนื่องจากงบคงเหลือในโครงการไม่พอหักเต็มจำนวน'}
+                </div>
+              </label>
+
+              <label style="display:block; cursor:pointer;">
+                <input type="radio" name="swal-overage-mode" value="central_only" style="transform:scale(1.2); margin-right:8px;">
+                <b style="color:#8e44ad;">3. สมทบจากงบอำนวยการกลางทั้งหมด</b>
+                <div style="margin-left:24px; font-size:0.82rem; color:#555; margin-top:2px;">ดึงงบอำนวยการกลางสมทบส่วนเกินทั้งจำนวน <b>${fmt2(overage)} บ.</b> (ไม่หักโครงการเพิ่ม)</div>
+              </label>
+            </div>
+
+            <div style="text-align:left; font-weight:bold; color:#2c3e50; font-size:0.88rem; margin-bottom:4px;">เหตุผลที่จ่ายจริงเกินวงเงิน <span style="color:red;">*</span> (บันทึกเข้า Audit Log):</div>
+            <textarea id="swal-overage-reason" class="swal2-textarea" placeholder="เช่น ราคาวัสดุปรับขึ้น / จัดซื้ออุปกรณ์เพิ่มเติมหน้างาน / ค่าขนส่งเพิ่ม..." style="width:100%; height:72px; margin:0; font-family:'Kanit'; font-size:0.9rem; box-sizing:border-box;"></textarea>
+          `,
+          showCancelButton: true,
+          confirmButtonColor: '#e67e22',
+          cancelButtonColor: '#bdc3c7',
+          confirmButtonText: '<i class="fas fa-check-circle"></i> ยืนยันหักส่วนเกินและกระทบยอด',
+          cancelButtonText: 'ยกเลิก',
+          customClass: { container: 'kanit-font' },
+          preConfirm: () => {
+              const mode = document.querySelector('input[name="swal-overage-mode"]:checked')?.value || 'waterfall';
+              const reason = (document.getElementById('swal-overage-reason')?.value || '').trim();
+              if (!reason) {
+                  Swal.showValidationMessage('กรุณาระบุเหตุผลที่จ่ายจริงเกินวงเงินเพื่อเก็บเป็นหลักฐานใน Audit Log ครับ');
+                  return false;
+              }
+              return { mode, reason };
+          }
+      }).then((result) => {
+          if (result.isConfirmed) {
+              executeReconBackend(reqId, 'approve', actualAmount, result.value.reason, overage, "", result.value.mode);
+          }
+      });
+      return;
+  }
+
+  let confirmTitle = 'ยืนยันการกระทบยอด?';
+  let confirmText = `ยอดใช้จ่ายจริงคือ <b>${actualAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</b> บาท ใช่หรือไม่?`;
+
+  if (actualAmount < requestedTotal) {
+      let refundAmount = Number((requestedTotal - actualAmount).toFixed(2));
+      confirmText += `<br><br><span style="color:#27ae60;"><i class="fas fa-coins"></i> ระบบจะคืนเงินทอน <b>${refundAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })} บาท</b> กลับเข้าโครงการอัตโนมัติ</span>`;
   }
 
   Swal.fire({
       title: confirmTitle,
       html: confirmText,
-      icon: topupAmount > 0 ? 'warning' : 'question',
+      icon: 'question',
       showCancelButton: true,
-      confirmButtonColor: btnColor,
+      confirmButtonColor: '#27ae60',
       cancelButtonColor: '#bdc3c7',
-      confirmButtonText: btnText,
+      confirmButtonText: 'ใช่, กระทบยอดเลย',
       cancelButtonText: 'ยกเลิก',
       customClass: { container: 'kanit-font' }
   }).then((result) => {
-      if (result.isConfirmed) executeReconBackend(reqId, 'approve', actualAmount, "กระทบยอดปกติสำเร็จ", topupAmount, "");
+      if (result.isConfirmed) executeReconBackend(reqId, 'approve', actualAmount, "กระทบยอดปกติสำเร็จ", 0, "", "waterfall");
   });
 }
 
 
-function executeReconBackend(reqId, action, actualAmount, comment, topupAmount, newSource) {
+function executeReconBackend(reqId, action, actualAmount, comment, topupAmount, newSource, overageMode = 'waterfall') {
     const tbody = document.getElementById('tbody-recon-pending');
     if (tbody) tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 40px; color:#27ae60;"><i class="fas fa-spinner fa-spin fa-2x"></i><br>กำลังปรับปรุงบัญชี...</td></tr>`;
 
@@ -633,7 +728,7 @@ function executeReconBackend(reqId, action, actualAmount, comment, topupAmount, 
           Swal.fire({ icon: 'error', title: 'ผิดพลาด', text: err.message, customClass: { container: 'kanit-font' } });
           loadReconInbox(true);
       })
-      .processReconciliationDecision(reqId, action, actualAmount, comment, topupAmount, newSource);
+      .processReconciliationDecision(reqId, action, actualAmount, comment, topupAmount, newSource, overageMode);
 }
 
 // ==========================================
