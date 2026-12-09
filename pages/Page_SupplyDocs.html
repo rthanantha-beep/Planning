@@ -543,8 +543,8 @@
         </details>`;
     }
 
-    // 🌟 ปุ่มครบทุกตัว: Excel, จัดซื้อ, จัดจ้าง, พิมพ์ ผง.2, ปิดจ๊อบ
-    const excelBtn = `<button onclick="handleSupplyExportExcel('${escHtml(item.reqId)}')" style="background:#1e8449; color:#fff; border:none; padding:7px 13px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.83rem; font-weight:600;"><i class="fas fa-file-excel"></i> Excel</button>`;
+    // 🌟 ปุ่มครบทุกตัว: Excel / e-GP (รวมก๊อปวาง B1-B7 + โหลด Excel), จัดซื้อ, จัดจ้าง, พิมพ์ ผง.2, ปิดจ๊อบ
+    const excelBtn = `<button onclick="handleSupplyExportExcel('${escHtml(item.reqId)}')" style="background:#1e8449; color:#fff; border:none; padding:7px 13px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.83rem; font-weight:600;"><i class="fas fa-file-excel"></i> Excel / e-GP</button>`;
     const buyBtn = `<button onclick="openSupplyDocModal('${escHtml(item.reqId)}', 'จัดซื้อ')" style="background:#2980b9; color:#fff; border:none; padding:7px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.83rem; font-weight:600;"><i class="fas fa-file-word"></i> จัดซื้อ</button>`;
     const hireBtn = `<button onclick="openSupplyDocModal('${escHtml(item.reqId)}', 'จัดจ้าง')" style="background:#8e44ad; color:#fff; border:none; padding:7px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.83rem; font-weight:600;"><i class="fas fa-file-word"></i> จัดจ้าง</button>`;
     const printBtn = (typeof printDisbursementDocument === 'function')
