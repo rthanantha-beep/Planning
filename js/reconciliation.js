@@ -440,7 +440,12 @@ function renderReconPendingTable(data) {
     if (r.bills && r.bills.length > 0) {
        r.bills.forEach((b, idx) => {
            defaultActual += (Number(b.amount) || 0);
-           billsHtml += `<a href="${b.url}" target="_blank" title="ใบที่ ${idx + 1}" style="display:inline-block; background:#3498db; color:white; border-radius:4px; padding:4px 8px; margin:2px; text-decoration:none; font-size:0.8rem; box-shadow:0 1px 3px rgba(0,0,0,0.1);"><i class="fas fa-file-invoice"></i> ใบที่ ${idx+1}</a>`;
+           const isNoBill = !b.url || b.url === 'NO_BILL' || !String(b.url).startsWith('http');
+           if (isNoBill) {
+               billsHtml += `<span title="งานจ้างไม่มีบิลร้านค้า (ออกใบสำคัญรับเงิน)" style="display:inline-block; background:#e8f8f5; color:#117864; border:1px solid #a3e4d7; border-radius:4px; padding:4px 8px; margin:2px; font-size:0.78rem; font-weight:600;"><i class="fas fa-file-signature"></i> ไม่มีบิล (${idx+1})</span>`;
+           } else {
+               billsHtml += `<a href="${b.url}" target="_blank" title="ใบที่ ${idx + 1}" style="display:inline-block; background:#3498db; color:white; border-radius:4px; padding:4px 8px; margin:2px; text-decoration:none; font-size:0.8rem; box-shadow:0 1px 3px rgba(0,0,0,0.1);"><i class="fas fa-file-invoice"></i> ใบที่ ${idx+1}</a>`;
+           }
        });
     } else {
        billsHtml = `<span style="color:#e74c3c; font-size:0.8rem;"><i class="fas fa-times-circle"></i> ไม่มีบิล</span>`;

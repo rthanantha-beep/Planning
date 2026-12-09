@@ -748,19 +748,87 @@ function sendToPhaenDee() {
 // ==========================================
 // 🌟 ฟังก์ชันแปลงไฟล์หลายไฟล์ให้อยู่ในรูปแบบที่ส่งไป Google Drive ได้
 // ==========================================
-function getMultipleFilesBase64(files) {
-    return Promise.all(Array.from(files).map(file => {
-        return new Promise((resolve, reject) => {
+// 🌟 ตัวช่วยตรวจสอบและแปลงรูป iPhone (HEIC/HEIF) เป็น JPEG อัตโนมัติ (รองรับ MacBook + Chrome/Edge/Firefox)
+window.isHeicFile_ = function(file) {
+    if (!file) return false;
+    const name = String(file.name || '').toLowerCase();
+    const type = String(file.type || '').toLowerCase();
+    return type.includes('heic') || type.includes('heif') || /\.(heic|heif)$/i.test(name);
+};
+
+window.isImageLikeFile_ = function(file) {
+    if (!file) return false;
+    const type = String(file.type || '').toLowerCase();
+    const name = String(file.name || '').toLowerCase();
+    return type.startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp|heic|heif)$/i.test(name);
+};
+
+window.normalizeUploadFile_ = async function(file) {
+    if (!file) return file;
+    if (!window.isHeicFile_(file)) return file;
+
+    const jpgName = String(file.name || 'photo.heic').replace(/\.(heic|heif)$/i, '') + '.jpg';
+
+    // 1. แปลงผ่าน heic2any (ทำงานได้ทุกเบราว์เซอร์รวมถึง Chrome/Edge บน MacBook และ Windows)
+    if (typeof window.heic2any === 'function') {
+        try {
+            const converted = await window.heic2any({
+                blob: file,
+                toType: 'image/jpeg',
+                quality: 0.82
+            });
+            const jpgBlob = Array.isArray(converted) ? converted[0] : converted;
+            return new File([jpgBlob], jpgName, { type: 'image/jpeg', lastModified: Date.now() });
+        } catch (heicErr) {
+            console.warn('heic2any conversion failed, trying native fallback:', heicErr);
+        }
+    }
+
+    // 2. Fallback: ลองให้เบราว์เซอร์ที่รองรับ HEIC (เช่น Safari บน macOS/iOS) แปลงผ่าน Canvas
+    try {
+        const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('อ่านไฟล์ไม่สำเร็จ'));
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onerror = () => reject(new Error('เบราว์เซอร์ไม่รองรับการถอดรหัส HEIC'));
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    canvas.getContext('2d').drawImage(img, 0, 0);
+                    resolve(canvas.toDataURL('image/jpeg', 0.82));
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        return new File([blob], jpgName, { type: 'image/jpeg', lastModified: Date.now() });
+    } catch (fallbackErr) {
+        throw new Error(`ไม่สามารถแปลงรูป iPhone (${file.name}) ได้อัตโนมัติ กรุณาคลิกขวาที่ไฟล์บน MacBook -> การทำงานด่วน -> แปลงภาพเป็น JPEG แล้วลองแนบใหม่ครับ`);
+    }
+};
+
+async function getMultipleFilesBase64(files) {
+    const fileArr = Array.from(files || []);
+    const results = [];
+    for (let i = 0; i < fileArr.length; i++) {
+        const normalized = await window.normalizeUploadFile_(fileArr[i]);
+        const b64Obj = await new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = e => {
                 resolve({
-                    name: file.name,
-                    mimeType: file.type,
+                    name: normalized.name,
+                    mimeType: normalized.type || (window.isImageLikeFile_(normalized) ? 'image/jpeg' : 'application/pdf'),
                     base64: e.target.result.split(',')[1]
                 });
             };
             reader.onerror = err => reject(err);
-            reader.readAsDataURL(file);
+            reader.readAsDataURL(normalized);
         });
-    }));
+        results.push(b64Obj);
+    }
+    return results;
 }

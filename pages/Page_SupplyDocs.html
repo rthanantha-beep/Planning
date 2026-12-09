@@ -480,15 +480,23 @@
         const rowBorder = b.isChecked ? '#ccd1d1' : '#f5cba7';
         const textStyle = b.isChecked ? 'color:#2c3e50;' : 'color:#1c2833;';
         const amtNum = Number(b.amount) || 0;
-        const billTitle = amtNum > 0
-          ? `บิลใบที่ ${idx + 1} (${amtNum.toLocaleString('en-US', { minimumFractionDigits: 2 })} บ.)`
-          : `รูปประกอบเพิ่มเติม (ใบที่ ${idx + 1})`;
-        const extraTag = amtNum === 0
-          ? `<span style="background:#ebf5fb; color:#1b4f72; border:1px solid #aed6f1; padding:1px 7px; border-radius:10px; font-size:0.72rem; font-weight:600;">รูปแนบ/หน้าต่อ</span>`
-          : '';
+        const isNoBill = !b.url || b.url === 'NO_BILL' || !String(b.url).startsWith('http');
+        const billTitle = isNoBill
+          ? `งานจ้าง/ไม่มีบิล ชุดที่ ${idx + 1} (${amtNum.toLocaleString('en-US', { minimumFractionDigits: 2 })} บ.)`
+          : (amtNum > 0
+              ? `บิลใบที่ ${idx + 1} (${amtNum.toLocaleString('en-US', { minimumFractionDigits: 2 })} บ.)`
+              : `รูปประกอบเพิ่มเติม (ใบที่ ${idx + 1})`);
+        const extraTag = isNoBill
+          ? `<span style="background:#e8f8f5; color:#117864; border:1px solid #a3e4d7; padding:1px 8px; border-radius:10px; font-size:0.72rem; font-weight:600;"><i class="fas fa-file-signature"></i> ไม่มีบิลร้านค้า</span>`
+          : (amtNum === 0
+              ? `<span style="background:#ebf5fb; color:#1b4f72; border:1px solid #aed6f1; padding:1px 7px; border-radius:10px; font-size:0.72rem; font-weight:600;">รูปแนบ/หน้าต่อ</span>`
+              : '');
         const newTag = b.isChecked
           ? `<span style="background:#d5f5e3; color:#1e8449; padding:1px 7px; border-radius:10px; font-size:0.72rem; font-weight:600;">✓ ทำเอกสารแล้ว</span>`
-          : `<span style="background:#e67e22; color:#fff; padding:1px 7px; border-radius:10px; font-size:0.72rem; font-weight:600;">บิลใหม่</span>`;
+          : `<span style="background:#e67e22; color:#fff; padding:1px 7px; border-radius:10px; font-size:0.72rem; font-weight:600;">${isNoBill ? 'แจ้งผลใหม่' : 'บิลใหม่'}</span>`;
+        const billActionEl = isNoBill
+          ? `<span style="display:inline-flex; align-items:center; gap:5px; background:#ebf5fb; color:#1f618d; border:1px solid #aed6f1; padding:6px 12px; border-radius:6px; font-size:0.8rem; font-weight:600;"><i class="fas fa-file-signature"></i> ออกใบสำคัญรับเงิน</span>`
+          : `<a href="${escHtml(b.url)}" target="_blank" style="display:inline-flex; align-items:center; gap:5px; background:#2980b9; color:#fff; text-decoration:none; padding:6px 12px; border-radius:6px; font-size:0.82rem; font-weight:500;"><i class="fas fa-file-invoice"></i> ดูรูปบิล</a>`;
 
         billsHtml += `
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 12px; background:${rowBg}; border:1px solid ${rowBorder}; border-radius:8px; ${textStyle}">
@@ -497,7 +505,7 @@
                 <input type="checkbox" ${b.isChecked ? 'checked' : ''}
                   onchange="handleToggleSupplyBill('${escHtml(item.reqId)}', '${escHtml(b.billId)}', this.checked)"
                   style="width:20px; height:20px; margin-top:2px; accent-color:#27ae60; cursor:pointer; flex-shrink:0;"
-                  title="ติ๊กเมื่อจัดทำเอกสารของบิลใบนี้เสร็จแล้ว">
+                  title="ติ๊กเมื่อจัดทำเอกสารของรายการนี้เสร็จแล้ว">
               ` : `<i class="fas fa-check-square" style="color:#27ae60; font-size:1.1rem; margin-top:2px;"></i>`}
               <div>
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -512,9 +520,7 @@
               </div>
             </div>
             <div>
-              <a href="${escHtml(b.url)}" target="_blank" style="display:inline-flex; align-items:center; gap:5px; background:#2980b9; color:#fff; text-decoration:none; padding:6px 12px; border-radius:6px; font-size:0.82rem; font-weight:500;">
-                <i class="fas fa-file-invoice"></i> ดูรูปบิล
-              </a>
+              ${billActionEl}
             </div>
           </div>`;
       });
