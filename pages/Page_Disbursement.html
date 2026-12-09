@@ -795,6 +795,7 @@ function openEditDisbursementForm(reqId, projectId, encodedName, budget, remaini
            realItems.forEach(it => {
                addDisbursementItemRow();
                const lastRow = tbody.lastElementChild;
+               lastRow.dataset.fundingSource = it.fundingSource || "";
                lastRow.querySelector('.item-name').value = it.name || "";
                lastRow.querySelector('.item-qty').value = it.qty || 1;
                lastRow.querySelector('.item-unit').value = it.unit || "";
@@ -937,7 +938,14 @@ function submitDisbursement(actionType) {
   
   for(let i=0; i<itemNames.length; i++) {
     if(itemNames[i].value.trim()) { 
-      items.push({ name: itemNames[i].value.trim(), qty: Number(itemQtys[i].value)||0, unit: itemUnits[i].value.trim(), price: Number(itemPrices[i].value)||0 }); 
+      const trEl = itemNames[i].closest('tr');
+      items.push({
+        name: itemNames[i].value.trim(),
+        qty: Number(itemQtys[i].value)||0,
+        unit: itemUnits[i].value.trim(),
+        price: Number(itemPrices[i].value)||0,
+        fundingSource: (trEl && trEl.dataset && trEl.dataset.fundingSource) ? trEl.dataset.fundingSource : ""
+      }); 
     }
   }
   

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js?v=20261209-6"></script>
+  <script src="./gas-bridge.js?v=20261209-7"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
@@ -3052,6 +3052,7 @@ function setMobileSelectSafe_(selectId, val, fallback) {
                 realItems.forEach(it => {
                     addMobileItemRow();
                     const lastRow = tbody.lastElementChild;
+                    lastRow.dataset.fundingSource = it.fundingSource || "";
                     lastRow.querySelector('.m-item-name').value = it.name || "";
                     lastRow.querySelector('.m-item-qty').value = it.qty || 1;
                     lastRow.querySelector('.m-item-unit').value = it.unit || "";
@@ -3131,7 +3132,7 @@ function setMobileSelectSafe_(selectId, val, fallback) {
             let qty = Number(row.querySelector('.m-item-qty').value) || 0;
             let unit = row.querySelector('.m-item-unit').value.trim();
             let price = Number(row.querySelector('.m-item-price').value) || 0;
-            if (name && price > 0) items.push({ name: name, qty: qty, unit: unit, price: price });
+            if (name && price > 0) items.push({ name: name, qty: qty, unit: unit, price: price, fundingSource: (row.dataset && row.dataset.fundingSource) ? row.dataset.fundingSource : "" });
         });
         
         // 🌟 แทรก VAT เป็นรายการพิเศษส่งไปให้ระบบหลังบ้านรับรู้
