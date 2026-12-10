@@ -679,75 +679,122 @@ window.onload = async function() {
 
 
 // ==========================================
-// 🌟 สคริปต์ควบคุมแชท น้องแผนดี
+// 🌟 สคริปต์ควบคุมคู่มือการใช้งานแบบ Floating (น้องแผนดี)
 // ==========================================
-function togglePhaenDeeChat() {
-  const box = document.getElementById('phaendee-chat-box');
-  const btn = document.getElementById('phaendee-btn');
-  if (box.style.display === 'none') {
-    box.style.display = 'flex';
-    btn.style.transform = 'scale(0.9)';
-  } else {
-    box.style.display = 'none';
-    btn.style.transform = 'scale(1)';
+window._floatingHelpTopic = 'home';
+window._floatingHelpExpanded = false;
+
+function detectContextHelpTopic_() {
+  const isShown = (id) => {
+    const el = document.getElementById(id);
+    if (!el) return false;
+    const disp = el.style.display;
+    return disp && disp !== 'none';
+  };
+  if (isShown('amendmentModal') || isShown('amendReviewModal') || isShown('page-amendment-docs')) {
+    return 'amend';
+  }
+  if (isShown('reportModal')) {
+    return 'report';
+  }
+  if (isShown('page-disbursement') || isShown('page-supply-docs') || isShown('page-reconciliation') || isShown('attachBillModal')) {
+    return 'bills';
+  }
+  return 'home';
+}
+
+function styleFloatingHelpTabs_(activeTopic) {
+  window._floatingHelpTopic = activeTopic || 'home';
+  document.querySelectorAll('#floating-help-tabs .fh-tab-btn').forEach(btn => {
+    const isAct = btn.dataset.topic === window._floatingHelpTopic;
+    btn.style.background = isAct ? '#8e44ad' : '#ffffff';
+    btn.style.color = isAct ? '#ffffff' : '#4a235a';
+    btn.style.borderColor = isAct ? '#8e44ad' : '#d2b4de';
+  });
+  const extLink = document.getElementById('floating-help-ext-link');
+  if (extLink) {
+    extLink.href = (window._floatingHelpTopic && window._floatingHelpTopic !== 'home')
+      ? `help.html?topic=${encodeURIComponent(window._floatingHelpTopic)}`
+      : 'help.html';
   }
 }
 
+function switchFloatingHelpTopic(topic) {
+  const target = topic || 'home';
+  styleFloatingHelpTabs_(target);
 
-function sendToPhaenDee() {
-  const input = document.getElementById('phaendee-input');
-  const message = input.value.trim();
-  if (!message) return;
+  const iframe = document.getElementById('floating-help-iframe');
+  if (!iframe) return;
 
-  const msgContainer = document.getElementById('phaendee-messages');
-  const phaenDeeImgUrl = "https://raw.githubusercontent.com/rthanantha-beep/school-assets/refs/heads/main/chathead.png";
-  
-  // 1. วาดข้อความฝั่งผู้ใช้ (คุณครู)
-  msgContainer.innerHTML += `
-    <div style="align-self:flex-end; background:#8e44ad; color:white; padding:10px 15px; border-radius:15px 15px 0 15px; max-width:80%; box-shadow:0 2px 4px rgba(0,0,0,0.1);">
-      ${message}
-    </div>
-  `;
-  input.value = '';
-  msgContainer.scrollTop = msgContainer.scrollHeight;
-  
-  // 2. วาดไอคอน Loading
-  const typingId = "typing-" + Date.now();
-  msgContainer.innerHTML += `
-    <div id="${typingId}" style="display:flex; gap:10px; align-items:flex-end; align-self:flex-start;">
-      <img src="${phaenDeeImgUrl}" style="width:40px; height:40px; object-fit:contain; filter:drop-shadow(0 2px 3px rgba(0,0,0,0.2));">
-      <div style="background:white; border:1px solid #e0e6ed; color:#7f8c8d; padding:10px 15px; border-radius:15px 15px 15px 0; font-size:0.85rem; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
-        <i class="fas fa-spinner fa-spin"></i> น้องแผนดีกำลังคิด...
-      </div>
-    </div>
-  `;
-  msgContainer.scrollTop = msgContainer.scrollHeight;
+  const ver = (typeof APP_VERSION !== 'undefined') ? APP_VERSION : '1';
+  const baseUrl = `./help.html?topic=${encodeURIComponent(target)}&embed=1&v=${encodeURIComponent(ver)}`;
 
-  // 3. ส่งข้อมูลไปหา AI หลังบ้าน
-  google.script.run
-    .withSuccessHandler(res => {
-      const typingEl = document.getElementById(typingId);
-      if(typingEl) typingEl.remove();
-      
-      let formattedReply = res.reply.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
-      
-      msgContainer.innerHTML += `
-        <div style="display:flex; gap:10px; align-items:flex-end; align-self:flex-start;">
-          <img src="${phaenDeeImgUrl}" style="width:40px; height:40px; object-fit:contain; filter:drop-shadow(0 2px 3px rgba(0,0,0,0.2));">
-          <div style="background:white; border:1px solid #e0e6ed; color:#2c3e50; padding:12px 15px; border-radius:15px 15px 15px 0; max-width:85%; line-height:1.5; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
-            ${formattedReply}
-          </div>
-        </div>
-      `;
-      msgContainer.scrollTop = msgContainer.scrollHeight;
-    })
-    .withFailureHandler(err => {
-      const typingEl = document.getElementById(typingId);
-      if(typingEl) typingEl.remove();
-      msgContainer.innerHTML += `<div style="align-self:flex-start; background:#fadbd8; color:#c0392b; padding:10px; border-radius:15px; font-size:0.85rem;">ระบบขัดข้อง: ${err.message}</div>`;
-      msgContainer.scrollTop = msgContainer.scrollHeight;
-    })
-    .chatWithNongPhaenDee(message);
+  if (!iframe.dataset.loaded) {
+    iframe.src = baseUrl;
+    iframe.dataset.loaded = '1';
+    return;
+  }
+
+  try {
+    if (iframe.contentWindow && typeof iframe.contentWindow.openView === 'function') {
+      iframe.contentWindow.openView(target, false);
+      return;
+    }
+  } catch (e) {}
+
+  iframe.src = baseUrl;
+}
+
+function toggleFloatingHelp(forceTopic) {
+  const box = document.getElementById('floating-help-box');
+  const btn = document.getElementById('floating-help-btn');
+  if (!box) return;
+
+  const isOpening = (box.style.display === 'none' || box.style.display === '' || !!forceTopic);
+  if (isOpening) {
+    box.style.display = 'flex';
+    if (btn) btn.style.transform = 'scale(0.92)';
+
+    const iframe = document.getElementById('floating-help-iframe');
+    const topicToOpen = forceTopic || (!iframe?.dataset.loaded ? detectContextHelpTopic_() : window._floatingHelpTopic);
+    switchFloatingHelpTopic(topicToOpen);
+  } else {
+    box.style.display = 'none';
+    if (btn) btn.style.transform = 'scale(1)';
+  }
+}
+
+function toggleFloatingHelpExpand() {
+  const box = document.getElementById('floating-help-box');
+  const expBtn = document.getElementById('floating-help-expand-btn');
+  if (!box) return;
+
+  window._floatingHelpExpanded = !window._floatingHelpExpanded;
+  if (window._floatingHelpExpanded) {
+    box.style.width = '720px';
+    box.style.height = '82vh';
+    box.style.maxHeight = '86vh';
+    box.style.bottom = '20px';
+    if (expBtn) expBtn.innerHTML = '<i class="fas fa-compress-alt"></i>';
+  } else {
+    box.style.width = '430px';
+    box.style.height = '580px';
+    box.style.maxHeight = '80vh';
+    box.style.bottom = '115px';
+    if (expBtn) expBtn.innerHTML = '<i class="fas fa-expand-alt"></i>';
+  }
+}
+
+// รับข้อความซิงก์หัวข้อเมื่อผู้ใช้กดการ์ดสารบัญภายใน iframe คู่มือ
+window.addEventListener('message', function(ev) {
+  if (ev && ev.data && ev.data.type === 'soponHelpTopicChanged' && ev.data.topic) {
+    styleFloatingHelpTabs_(ev.data.topic);
+  }
+});
+
+// เผื่อโค้ดเดิมยังเรียกชื่อฟังก์ชันเก่า
+function togglePhaenDeeChat() {
+  toggleFloatingHelp();
 }
 
 // ==========================================

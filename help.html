@@ -939,6 +939,10 @@
         label.textContent = TOPIC_TITLES[targetId] || '';
       }
 
+      if (window.parent && window.parent !== window) {
+        try { window.parent.postMessage({ type: 'soponHelpTopicChanged', topic: targetId }, '*'); } catch (e) {}
+      }
+
       if (!skipScroll) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
