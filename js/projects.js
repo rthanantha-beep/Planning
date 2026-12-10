@@ -2772,7 +2772,7 @@ function submitReportReview(action) {
         .withFailureHandler(err => {
           Swal.fire({icon: 'error', title: 'ผิดพลาด', text: err.message, customClass: {container: 'kanit-font'}});
         })
-        .processReportReview(projectId, action, comment, 'admin');
+        .processReportApproval({ reqId: projectId, action: action, comment: comment });
     }
   });
 }

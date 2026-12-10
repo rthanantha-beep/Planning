@@ -1200,9 +1200,9 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
           <button type="button" id="desk-choice-nobill" style="width:100%; padding:11px 14px; border:none; border-radius:8px; background:#148f77; color:#fff; font-family:'Kanit'; font-size:0.94rem; font-weight:bold; cursor:pointer; box-shadow:0 2px 6px rgba(20,143,119,0.25);">
             📄 ไม่มีบิลร้านค้า — งานจ้างซ่อม / จ้างเหมา (ยืนยันยอดดำเนินการจริง)
           </button>
-          <a href="help.html?topic=bills" target="_blank" style="display:block; text-align:center; padding:8px 12px; border-radius:8px; background:#eafaf1; border:1px solid #a9dfbf; color:#1e8449; font-family:'Kanit'; font-size:0.84rem; font-weight:600; text-decoration:none; margin-top:2px;">
-            <i class="fas fa-book-open"></i> อ่านคู่มือการแนบบิล / งานจ้างไม่มีบิล (เปิดแท็บใหม่)
-          </a>
+          <button type="button" onclick="openHelpTopicFloating('bills')" style="width:100%; text-align:center; padding:8px 12px; border-radius:8px; background:#eafaf1; border:1px solid #a9dfbf; color:#1e8449; font-family:'Kanit'; font-size:0.84rem; font-weight:600; cursor:pointer; margin-top:2px;">
+            <i class="fas fa-book-open"></i> อ่านคู่มือการแนบบิล / งานจ้างไม่มีบิล (เปิดคู่มือลอย)
+          </button>
           <button type="button" id="desk-choice-cancel" style="width:100%; padding:8px 14px; border:1px solid #d5dbdb; border-radius:8px; background:#f8f9fa; color:#566573; font-family:'Kanit'; font-size:0.88rem; cursor:pointer; margin-top:2px;">
             ยกเลิก
           </button>
@@ -1815,9 +1815,9 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
-          <a href="help.html?topic=bills" target="_blank" style="font-size:0.78rem; color:#1e8449; background:#eafaf1; border:1px solid #a9dfbf; padding:3px 10px; border-radius:14px; text-decoration:none; font-weight:600;">
+          <button type="button" onclick="openHelpTopicFloating('bills')" style="font-size:0.78rem; color:#1e8449; background:#eafaf1; border:1px solid #a9dfbf; padding:3px 10px; border-radius:14px; font-family:'Kanit'; font-weight:600; cursor:pointer;">
             <i class="fas fa-question-circle"></i> คู่มือการแนบบิล
-          </a>
+          </button>
           <div id="quickSwitchToAdjust" style="display:${isModifiedMode ? 'none' : 'block'};">
             <button type="button" id="btnSwitchToAdjust" style="background:none; border:none; color:#8e44ad; font-size:0.8rem; cursor:pointer; text-decoration:underline; font-family:'Kanit';">
               ✏️ ต้องการปรับปรุงรายการ / แจงรายการย่อย

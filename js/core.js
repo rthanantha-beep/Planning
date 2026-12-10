@@ -318,6 +318,7 @@ function showPage(pageId) {
     else if (pageId === 'page-admin') { 
         loadSettings(); 
         if (typeof loadMenuPermissionsTable === 'function') loadMenuPermissionsTable(); 
+        if (typeof ensureAdminHealthCheckPanel === 'function') ensureAdminHealthCheckPanel();
     }
     else if (pageId === 'page-allprojects') loadAllProjects();
     else if (pageId === 'page-disbursement') loadDisbursementDashboardData(); 
@@ -796,6 +797,258 @@ window.addEventListener('message', function(ev) {
 function togglePhaenDeeChat() {
   toggleFloatingHelp();
 }
+
+// ==========================================
+// 🩺 แผงตรวจสุขภาพข้อมูลบัญชีและงบประมาณ (ฉีดอัตโนมัติในหน้า จัดการระบบ Admin)
+// ==========================================
+function openHelpTopicFloating(topic) {
+  const t = topic || 'home';
+  if (typeof toggleFloatingHelp === 'function' && document.getElementById('floating-help-box')) {
+    toggleFloatingHelp(t);
+  } else {
+    window.open('help.html?topic=' + encodeURIComponent(t), '_blank');
+  }
+}
+
+function ensureAdminHealthCheckPanel() {
+  const pageAdmin = document.getElementById('page-admin');
+  if (!pageAdmin || document.getElementById('admin-health-check-card')) return;
+
+  const defYr = (typeof getDefaultYear === 'function') ? getDefaultYear() : '70';
+  const baseYr = parseInt('25' + defYr, 10) || 2570;
+  let yrOpts = '';
+  for (let y = baseYr + 1; y >= baseYr - 2; y--) {
+    const sy = String(y).substring(2);
+    yrOpts += `<option value="${sy}" ${sy === defYr ? 'selected' : ''}>ปีงบประมาณ 25${sy}</option>`;
+  }
+
+  const card = document.createElement('div');
+  card.id = 'admin-health-check-card';
+  card.style.cssText = "background:#fff; border:1px solid #d5dbdb; border-top:4px solid #16a085; border-radius:10px; padding:18px 20px; margin:0 20px 20px 20px; box-shadow:0 3px 10px rgba(0,0,0,0.05); font-family:'Kanit', sans-serif;";
+  card.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div>
+        <h3 style="margin:0; color:#0e6251; font-size:1.15rem; display:flex; align-items:center; gap:8px;">
+          <i class="fas fa-stethoscope" style="color:#16a085;"></i> ตรวจสุขภาพข้อมูลบัญชีและงบประมาณ (Data Health Check)
+        </h3>
+        <div style="font-size:0.84rem; color:#566573; margin-top:3px;">
+          สแกนหาโครงการที่งบไม่ตรงสัดส่วน, แถว Budget ที่ว่างแหล่งงบ, กองเงินติดลบ, ลายเซ็น/LINE และสถานะเคลียร์บิลในคลิกเดียว
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <select id="hc-year-select" style="padding:8px 12px; border:1px solid #a3e4d7; border-radius:8px; font-family:'Kanit'; font-size:0.88rem; color:#0e6251; background:#f4fcfb; font-weight:600;">
+          ${yrOpts}
+        </select>
+        <button type="button" id="btn-run-health-check" onclick="runAdminSystemHealthCheck()" style="background:linear-gradient(135deg, #16a085, #148f77); color:#fff; border:none; padding:9px 16px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-size:0.9rem; font-weight:600; box-shadow:0 2px 6px rgba(22,160,133,0.25);">
+          <i class="fas fa-search-plus"></i> ตรวจสุขภาพข้อมูลตอนนี้
+        </button>
+      </div>
+    </div>
+    <div id="admin-health-check-result" style="margin-top:14px;"></div>
+  `;
+
+  pageAdmin.insertBefore(card, pageAdmin.firstChild);
+}
+
+function escHealthHtml_(str) {
+  return String(str === undefined || str === null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function runAdminSystemHealthCheck() {
+  const resEl = document.getElementById('admin-health-check-result');
+  const btn = document.getElementById('btn-run-health-check');
+  const yr = document.getElementById('hc-year-select')?.value || (typeof getDefaultYear === 'function' ? getDefaultYear() : '70');
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังสแกนข้อมูลทั้งระบบ...';
+  }
+  if (resEl) {
+    resEl.innerHTML = `<div style="text-align:center; padding:26px; color:#148f77; background:#f4fcfb; border:1px dashed #a3e4d7; border-radius:8px;">
+      <i class="fas fa-spinner fa-spin fa-2x"></i>
+      <div style="margin-top:8px; font-size:0.9rem;">กำลังตรวจสอบ Projects_${escHealthHtml_(yr)}, Budget_${escHealthHtml_(yr)}, คำขอเบิกจ่าย และรายชื่อผู้ใช้...</div>
+    </div>`;
+  }
+
+  google.script.run
+    .withSuccessHandler(function(data) {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-search-plus"></i> ตรวจสุขภาพข้อมูลตอนนี้';
+      }
+      if (!resEl || !data) return;
+
+      const fmt = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const crit = Number(data.totalCriticalIssues) || 0;
+
+      let html = `
+        <div style="padding:12px 16px; border-radius:8px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:${crit === 0 ? '#eafaf1' : '#fdedec'}; border:1.5px solid ${crit === 0 ? '#82e0aa' : '#f5b7b1'};">
+          <div style="font-weight:700; font-size:0.98rem; color:${crit === 0 ? '#1e8449' : '#c0392b'};">
+            <i class="fas ${crit === 0 ? 'fa-check-circle' : 'fa-exclamation-triangle'}"></i>
+            ${crit === 0
+              ? `ยอดเยี่ยม! ข้อมูลบัญชีและงบประมาณปี 25${escHealthHtml_(data.fiscalYear)} สมบูรณ์ ไม่พบจุดผิดปกติ`
+              : `พบจุดผิดปกติทางบัญชี/งบประมาณ ${crit} รายการ (ปีงบประมาณ 25${escHealthHtml_(data.fiscalYear)})`}
+          </div>
+          <span style="font-size:0.78rem; color:#566573;">ตรวจเมื่อ: ${escHealthHtml_(data.checkedAt || '-')}</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:14px;">
+          <div style="background:#f8f9fa; border:1px solid #e5e8e8; border-left:4px solid ${data.budgetMismatches.length ? '#e74c3c' : '#27ae60'}; border-radius:8px; padding:10px 12px;">
+            <div style="font-size:0.76rem; color:#566573;">งบโครงการไม่ตรงสัดส่วน</div>
+            <div style="font-size:1.35rem; font-weight:700; color:${data.budgetMismatches.length ? '#c0392b' : '#27ae60'};">${data.budgetMismatches.length}</div>
+          </div>
+          <div style="background:#f8f9fa; border:1px solid #e5e8e8; border-left:4px solid ${data.blankBudgetSources.length ? '#e74c3c' : '#27ae60'}; border-radius:8px; padding:10px 12px;">
+            <div style="font-size:0.76rem; color:#566573;">แถว Budget ว่างแหล่งงบ</div>
+            <div style="font-size:1.35rem; font-weight:700; color:${data.blankBudgetSources.length ? '#c0392b' : '#27ae60'};">${data.blankBudgetSources.length}</div>
+          </div>
+          <div style="background:#f8f9fa; border:1px solid #e5e8e8; border-left:4px solid ${data.negativeBalances.length ? '#e74c3c' : '#27ae60'}; border-radius:8px; padding:10px 12px;">
+            <div style="font-size:0.76rem; color:#566573;">กองเงินคงเหลือติดลบ</div>
+            <div style="font-size:1.35rem; font-weight:700; color:${data.negativeBalances.length ? '#c0392b' : '#27ae60'};">${data.negativeBalances.length}</div>
+          </div>
+          <div style="background:#f8f9fa; border:1px solid #e5e8e8; border-left:4px solid #e67e22; border-radius:8px; padding:10px 12px;">
+            <div style="font-size:0.76rem; color:#566573;">ผง.2 รอกระทบยอด / รอบิล</div>
+            <div style="font-size:1.15rem; font-weight:700; color:#d35400;">${data.disbSummary.waitingRecon} / ${data.disbSummary.waitingBill}</div>
+          </div>
+          <div style="background:#f8f9fa; border:1px solid #e5e8e8; border-left:4px solid #8e44ad; border-radius:8px; padding:10px 12px;">
+            <div style="font-size:0.76rem; color:#566573;">ผู้ใช้ขาดลายเซ็น / LINE</div>
+            <div style="font-size:1.15rem; font-weight:700; color:#6c3483;">${data.usersMissingSig.length} / ${data.usersMissingLine.length} <span style="font-size:0.74rem; color:#7f8c8d; font-weight:400;">(จาก ${data.totalUsers})</span></div>
+          </div>
+        </div>
+      `;
+
+      // ตาราง 1: โครงการที่ BudgetReceived ไม่ตรง FundingSourceAllocated
+      if (data.budgetMismatches.length > 0) {
+        html += `
+          <div style="margin-bottom:12px; border:1px solid #f5b7b1; border-radius:8px; overflow:hidden;">
+            <div style="background:#fdedec; color:#922b21; padding:8px 12px; font-weight:700; font-size:0.88rem;">
+              <i class="fas fa-balance-scale"></i> 1. โครงการใน ${escHealthHtml_(data.projSheetName)} ที่ BudgetReceived ไม่ตรงกับผลรวม FundingSourceAllocated
+            </div>
+            <div style="overflow-x:auto;">
+              <table style="width:100%; border-collapse:collapse; font-size:0.82rem;">
+                <thead><tr style="background:#fafbfc; border-bottom:1px solid #e5e8e8;">
+                  <th style="padding:6px 8px;">แถว</th><th style="padding:6px 8px; text-align:left;">รหัส / โครงการ</th>
+                  <th style="padding:6px 8px; text-align:right;">BudgetReceived</th><th style="padding:6px 8px; text-align:right;">ผลรวมสัดส่วน</th>
+                  <th style="padding:6px 8px; text-align:left;">FundingSourceAllocated ปัจจุบัน</th>
+                </tr></thead>
+                <tbody>
+                  ${data.budgetMismatches.map(m => `
+                    <tr style="border-bottom:1px solid #f2f3f4;">
+                      <td style="padding:6px 8px; text-align:center; font-weight:700; color:#c0392b;">${m.row}</td>
+                      <td style="padding:6px 8px;"><b>${escHealthHtml_(m.projectId)}</b> ${escHealthHtml_(m.projectName)}</td>
+                      <td style="padding:6px 8px; text-align:right; font-weight:700;">${fmt(m.budgetReceived)}</td>
+                      <td style="padding:6px 8px; text-align:right; color:#c0392b; font-weight:700;">${fmt(m.allocatedSum)}</td>
+                      <td style="padding:6px 8px; color:#566573;">${escHealthHtml_(m.fundingSourceAllocated)}</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+      }
+
+      // ตาราง 2: แถวใน Budget_XX ที่ว่าง FundingSource
+      if (data.blankBudgetSources.length > 0) {
+        html += `
+          <div style="margin-bottom:12px; border:1px solid #f5b7b1; border-radius:8px; overflow:hidden;">
+            <div style="background:#fdedec; color:#922b21; padding:8px 12px; font-weight:700; font-size:0.88rem;">
+              <i class="fas fa-tag"></i> 2. รายการใน ${escHealthHtml_(data.budgetSheetName)} ที่คอลัมน์ FundingSource เป็นค่าว่าง
+            </div>
+            <div style="overflow-x:auto;">
+              <table style="width:100%; border-collapse:collapse; font-size:0.82rem;">
+                <thead><tr style="background:#fafbfc; border-bottom:1px solid #e5e8e8;">
+                  <th style="padding:6px 8px;">แถว</th><th style="padding:6px 8px; text-align:left;">ProjectID</th>
+                  <th style="padding:6px 8px; text-align:left;">ประเภท / รายละเอียด</th><th style="padding:6px 8px; text-align:right;">ยอดเงิน</th>
+                </tr></thead>
+                <tbody>
+                  ${data.blankBudgetSources.map(b => `
+                    <tr style="border-bottom:1px solid #f2f3f4;">
+                      <td style="padding:6px 8px; text-align:center; font-weight:700; color:#c0392b;">${b.row}</td>
+                      <td style="padding:6px 8px; font-weight:600;">${escHealthHtml_(b.projectId)}</td>
+                      <td style="padding:6px 8px;"><b>${escHealthHtml_(b.txType)}</b> — ${escHealthHtml_(b.description)}</td>
+                      <td style="padding:6px 8px; text-align:right; font-weight:700; color:${b.amount < 0 ? '#c0392b' : '#27ae60'};">${fmt(b.amount)}</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+      }
+
+      // ตาราง 3: กองเงินที่คงเหลือสุทธิติดลบ
+      if (data.negativeBalances.length > 0) {
+        html += `
+          <div style="margin-bottom:12px; border:1px solid #f5b7b1; border-radius:8px; overflow:hidden;">
+            <div style="background:#fdedec; color:#922b21; padding:8px 12px; font-weight:700; font-size:0.88rem;">
+              <i class="fas fa-minus-circle"></i> 3. กองงบประมาณที่ยอดคงเหลือสุทธิติดลบใน ${escHealthHtml_(data.budgetSheetName)}
+            </div>
+            <div style="overflow-x:auto;">
+              <table style="width:100%; border-collapse:collapse; font-size:0.82rem;">
+                <thead><tr style="background:#fafbfc; border-bottom:1px solid #e5e8e8;">
+                  <th style="padding:6px 8px; text-align:left;">รหัส / โครงการ</th><th style="padding:6px 8px; text-align:left;">แหล่งงบประมาณ</th>
+                  <th style="padding:6px 8px; text-align:right;">คงเหลือสุทธิ (บาท)</th>
+                </tr></thead>
+                <tbody>
+                  ${data.negativeBalances.map(n => `
+                    <tr style="border-bottom:1px solid #f2f3f4;">
+                      <td style="padding:6px 8px;"><b>${escHealthHtml_(n.projectId)}</b> ${escHealthHtml_(n.projectName)}</td>
+                      <td style="padding:6px 8px;">${escHealthHtml_(n.fundingSource)}</td>
+                      <td style="padding:6px 8px; text-align:right; font-weight:700; color:#c0392b;">${fmt(n.finalBalance)}</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+      }
+
+      // ตาราง 4: รายการพัสดุที่ผ่านงานแผนแล้วแต่ไม่มีแหล่งงบ
+      if (data.itemsMissingSource.length > 0) {
+        html += `
+          <div style="margin-bottom:12px; border:1px solid #f8c471; border-radius:8px; overflow:hidden;">
+            <div style="background:#fef5e7; color:#9c640c; padding:8px 12px; font-weight:700; font-size:0.88rem;">
+              <i class="fas fa-box-open"></i> 4. รายการใน Disbursement_Items ที่ผ่านงานแผนแล้วแต่ยังไม่มี FundingSource (${data.itemsMissingSource.length} รายการ)
+            </div>
+            <div style="padding:8px 12px; font-size:0.82rem; color:#2c3e50;">
+              ${data.itemsMissingSource.map(it => `<div>• แถว ${it.row} [<b>${escHealthHtml_(it.reqId)}</b>] ${escHealthHtml_(it.itemName)} (${fmt(it.amount)} บ.)</div>`).join('')}
+            </div>
+          </div>`;
+      }
+
+      // กล่อง 5: รายชื่อบุคลากรที่ยังขาดลายเซ็น / LINE (กางดูได้)
+      if (data.usersMissingSig.length > 0 || data.usersMissingLine.length > 0) {
+        html += `
+          <details style="background:#fafbfc; border:1px solid #d5dbdb; border-radius:8px; padding:9px 12px; font-size:0.84rem;">
+            <summary style="cursor:pointer; font-weight:600; color:#4a235a;">
+              <i class="fas fa-users"></i> ดูรายชื่อบุคลากรที่ยังไม่ได้ตั้งค่าลายเซ็น (${data.usersMissingSig.length} คน) หรือยังไม่ผูก LINE (${data.usersMissingLine.length} คน)
+            </summary>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-top:10px;">
+              <div style="background:#fff; border:1px solid #e5e8e8; border-radius:6px; padding:10px;">
+                <div style="font-weight:700; color:#c0392b; margin-bottom:5px;">ยังไม่มีลายเซ็นดิจิทัล (${data.usersMissingSig.length} คน):</div>
+                <div style="font-size:0.8rem; color:#34495e; line-height:1.55;">${data.usersMissingSig.length ? data.usersMissingSig.map(n => `• ${escHealthHtml_(n)}`).join('<br>') : '<span style="color:#27ae60;">ครบทุกคนแล้ว</span>'}</div>
+              </div>
+              <div style="background:#fff; border:1px solid #e5e8e8; border-radius:6px; padding:10px;">
+                <div style="font-weight:700; color:#2980b9; margin-bottom:5px;">ยังไม่ผูก LINE น้องแผนดี (${data.usersMissingLine.length} คน):</div>
+                <div style="font-size:0.8rem; color:#34495e; line-height:1.55;">${data.usersMissingLine.length ? data.usersMissingLine.map(n => `• ${escHealthHtml_(n)}`).join('<br>') : '<span style="color:#27ae60;">ครบทุกคนแล้ว</span>'}</div>
+              </div>
+            </div>
+          </details>`;
+      }
+
+      resEl.innerHTML = html;
+    })
+    .withFailureHandler(function(err) {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-search-plus"></i> ตรวจสุขภาพข้อมูลตอนนี้';
+      }
+      if (resEl) {
+        resEl.innerHTML = `<div style="padding:12px; background:#fdedec; color:#c0392b; border-radius:8px; font-size:0.88rem;">เกิดข้อผิดพลาด: ${escHealthHtml_(err.message)}</div>`;
+      }
+    })
+    .runSystemHealthCheck(yr);
+}
+
 
 // ==========================================
 // 🌟 ฟังก์ชันแปลงไฟล์หลายไฟล์ให้อยู่ในรูปแบบที่ส่งไป Google Drive ได้
