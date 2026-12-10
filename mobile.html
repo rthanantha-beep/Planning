@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js?v=20261209-10"></script>
+  <script src="./gas-bridge.js?v=20261209-13"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
@@ -472,9 +472,18 @@
                      <i class="fas fa-info-circle"></i> <b>หมายเหตุจากงานพัสดุ:</b> ควรระบุชื่อบุคคลอื่น ที่ไม่ใช่ผู้ขอเบิก
                   </div>
 
-                  <input type="text" id="mob-comm1" placeholder="ประธานกรรมการ" style="width:100%; padding:10px; border-radius:8px; border:1px solid #bdc3c7; font-family:'Kanit'; font-size:0.9rem; margin-top:5px; box-sizing: border-box;">
-                  <input type="text" id="mob-comm2" placeholder="กรรมการคนที่ 1" style="width:100%; padding:10px; border-radius:8px; border:1px solid #bdc3c7; font-family:'Kanit'; font-size:0.9rem; margin-top:5px; box-sizing: border-box;">
-                  <input type="text" id="mob-comm3" placeholder="กรรมการคนที่ 2" style="width:100%; padding:10px; border-radius:8px; border:1px solid #bdc3c7; font-family:'Kanit'; font-size:0.9rem; margin-top:5px; box-sizing: border-box;">
+                  <div style="position:relative; margin-top:6px;">
+                    <input type="text" id="mob-comm1" autocomplete="off" placeholder="ประธานกรรมการ (พิมพ์ชื่อเพื่อค้นหา...)" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #bdc3c7; font-family:'Kanit'; font-size:0.95rem; box-sizing: border-box;">
+                    <div id="mob-comm1-suggest" style="display:none; position:absolute; top:100%; left:0; right:0; margin-top:3px; z-index:500; background:#fff; border:1.5px solid #8e44ad; border-radius:10px; box-shadow:0 8px 20px rgba(0,0,0,0.16); max-height:210px; overflow-y:auto;"></div>
+                  </div>
+                  <div style="position:relative; margin-top:8px;">
+                    <input type="text" id="mob-comm2" autocomplete="off" placeholder="กรรมการคนที่ 1 (พิมพ์ชื่อเพื่อค้นหา...)" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #bdc3c7; font-family:'Kanit'; font-size:0.95rem; box-sizing: border-box;">
+                    <div id="mob-comm2-suggest" style="display:none; position:absolute; top:100%; left:0; right:0; margin-top:3px; z-index:500; background:#fff; border:1.5px solid #8e44ad; border-radius:10px; box-shadow:0 8px 20px rgba(0,0,0,0.16); max-height:210px; overflow-y:auto;"></div>
+                  </div>
+                  <div style="position:relative; margin-top:8px;">
+                    <input type="text" id="mob-comm3" autocomplete="off" placeholder="กรรมการคนที่ 2 (พิมพ์ชื่อเพื่อค้นหา...)" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #bdc3c7; font-family:'Kanit'; font-size:0.95rem; box-sizing: border-box;">
+                    <div id="mob-comm3-suggest" style="display:none; position:absolute; top:100%; left:0; right:0; margin-top:3px; z-index:500; background:#fff; border:1.5px solid #8e44ad; border-radius:10px; box-shadow:0 8px 20px rgba(0,0,0,0.16); max-height:210px; overflow-y:auto;"></div>
+                  </div>
                </div>
 
                <div style="margin-bottom: 20px;">
@@ -753,7 +762,7 @@
         window.open('help.html?topic=' + encodeURIComponent(t) + '&from=mobile', '_blank');
         return;
       }
-      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261209-10';
+      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261209-13';
       if (iframe.dataset.loadedUrl !== embedUrl) {
         iframe.src = embedUrl;
         iframe.dataset.loadedUrl = embedUrl;
@@ -791,7 +800,10 @@
       document.getElementById('user-name').innerText = res.userName || "ผู้ใช้งานระบบ";
 
       window.mobileUserRole = String(res.userRole || "").trim().toLowerCase();
+      window.mobileCurrentUserName = String(res.userName || "").trim();
+      window.mobileStaffNames = Array.isArray(res.staffNames) ? res.staffNames : [];
       window.mobilePendingApprovals = Array.isArray(res.pendingApprovals) ? res.pendingApprovals : [];
+      if (typeof initMobileCommitteeAutocomplete === 'function') initMobileCommitteeAutocomplete();
 
       let rawRole = window.mobileUserRole;
       let roleThai = "ครูผู้รับผิดชอบโครงการ";
@@ -3569,6 +3581,111 @@ function openMobileRecallModal(reqId) {
       .recallOrCancelDisbursement(reqId, action, reason, getActiveAuthKey());
   });
 }
+
+    // ==========================================
+    // 🌟 ระบบค้นหาและเลือกรายชื่อกรรมการตรวจรับอัตโนมัติบนมือถือ
+    // ==========================================
+    function initMobileCommitteeAutocomplete() {
+      const fieldIds = ['mob-comm1', 'mob-comm2', 'mob-comm3'];
+      const escRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const stripThaiTitle = (s) => String(s || '').replace(/^(ว่าที่\s*ร\.ต\.\s*|นางสาว|นาง|นาย|ดร\.|ผศ\.|ครู)\s*/i, '').trim();
+
+      fieldIds.forEach(inputId => {
+        const inp = document.getElementById(inputId);
+        const box = document.getElementById(inputId + '-suggest');
+        if (!inp || !box || inp.dataset.acBound === '1') return;
+        inp.dataset.acBound = '1';
+
+        const closeBox = () => { box.style.display = 'none'; };
+
+        const renderList = () => {
+          const staff = Array.isArray(window.mobileStaffNames) ? window.mobileStaffNames : [];
+          if (staff.length === 0) { closeBox(); return; }
+
+          const qRaw = inp.value.trim();
+          const qTokens = qRaw.toLowerCase().split(/\s+/).filter(Boolean);
+          const myName = String(window.mobileCurrentUserName || '').trim();
+
+          const chosenElsewhere = new Set();
+          fieldIds.forEach(otherId => {
+            if (otherId === inputId) return;
+            const val = (document.getElementById(otherId)?.value || '').trim();
+            if (val) chosenElsewhere.add(val);
+          });
+
+          let matched = staff.filter(name => {
+            if (qTokens.length === 0) return true;
+            const lower = name.toLowerCase();
+            return qTokens.every(t => lower.includes(t));
+          });
+
+          matched.sort((a, b) => {
+            const aSelf = myName && a === myName ? 1 : 0;
+            const bSelf = myName && b === myName ? 1 : 0;
+            if (aSelf !== bSelf) return aSelf - bSelf;
+            if (qTokens.length > 0) {
+              const q0 = qTokens[0];
+              const aStart = stripThaiTitle(a).toLowerCase().startsWith(q0) || a.toLowerCase().startsWith(q0) ? 0 : 1;
+              const bStart = stripThaiTitle(b).toLowerCase().startsWith(q0) || b.toLowerCase().startsWith(q0) ? 0 : 1;
+              if (aStart !== bStart) return aStart - bStart;
+            }
+            return a.localeCompare(b, 'th');
+          });
+
+          const list = matched.slice(0, 25);
+          if (list.length === 0) {
+            box.innerHTML = `<div style="padding:10px 12px; font-size:0.82rem; color:#7f8c8d; text-align:center;">ไม่พบในรายชื่อระบบ (สามารถพิมพ์ชื่อเองได้)</div>`;
+            box.style.display = 'block';
+            return;
+          }
+
+          const highlightName = (name) => {
+            let html = escMobAttr_(name);
+            if (qTokens.length > 0) {
+              const re = new RegExp('(' + qTokens.map(escRegex).join('|') + ')', 'gi');
+              html = html.replace(re, '<mark style="background:#f9e79f; color:#4a235a; padding:0 2px; border-radius:3px; font-weight:700;">$1</mark>');
+            }
+            return html;
+          };
+
+          box.innerHTML = list.map((name, idx) => {
+            const isDup = chosenElsewhere.has(name);
+            const isSelf = myName && name === myName;
+            const tag = isDup
+              ? `<span style="background:#ebedef; color:#7f8c8d; font-size:0.7rem; padding:2px 7px; border-radius:10px; margin-left:6px; flex-shrink:0;">เลือกแล้ว</span>`
+              : (isSelf
+                  ? `<span style="background:#fef5e7; color:#d35400; border:1px solid #f5cba7; font-size:0.7rem; padding:2px 7px; border-radius:10px; margin-left:6px; flex-shrink:0;">ผู้ขอเบิก</span>`
+                  : '');
+
+            return `<div class="mob-comm-ac-item" data-idx="${idx}" data-dup="${isDup ? '1' : '0'}"
+              style="padding:11px 12px; font-size:0.9rem; border-bottom:1px solid #f2f3f4; display:flex; justify-content:space-between; align-items:center; color:${isDup ? '#95a5a6' : '#2c3e50'}; background:#fff; cursor:${isDup ? 'not-allowed' : 'pointer'};">
+              <span>${highlightName(name)}</span>
+              ${tag}
+            </div>`;
+          }).join('');
+
+          box.querySelectorAll('.mob-comm-ac-item').forEach(row => {
+            const pick = (e) => {
+              e.preventDefault();
+              if (row.dataset.dup === '1') return;
+              const val = list[Number(row.dataset.idx)];
+              if (val) {
+                inp.value = val;
+                closeBox();
+              }
+            };
+            row.addEventListener('mousedown', pick);
+            row.addEventListener('touchstart', pick, { passive: false });
+          });
+
+          box.style.display = 'block';
+        };
+
+        inp.addEventListener('focus', renderList);
+        inp.addEventListener('input', renderList);
+        inp.addEventListener('blur', () => { setTimeout(closeBox, 200); });
+      });
+    }
   </script>
 </body>
 </html>

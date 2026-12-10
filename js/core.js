@@ -429,6 +429,7 @@ window.onload = async function() {
     }
     setLoaderStep('กำลังโหลดสิทธิ์การใช้งาน...', 'จัดเตรียมเมนูตามบทบาทของคุณครู');
     document.getElementById('user-fullname-display').innerText = userInfo.fullName;
+    window.currentUserFullName = String(userInfo.fullName || '').trim();
     window.userRole = String(userInfo.role).toLowerCase();
     
     // 🌟 1. ดักจับสิทธิ์ทั้งหมดรวมถึง QA
@@ -486,6 +487,10 @@ window.onload = async function() {
 
     window.AppCache = window.AppCache || {};
     window._lastBadgeFetchTime = Date.now();
+    window.allStaffNames = Array.isArray(bundle.staffNames) ? bundle.staffNames : [];
+    if (typeof window.initCommitteeAutocomplete === 'function') {
+      window.initCommitteeAutocomplete();
+    }
 
     if (preloadedSupplyRes) {
        if (Array.isArray(preloadedSupplyRes.actionNeeded)) {

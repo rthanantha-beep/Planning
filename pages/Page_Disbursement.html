@@ -209,19 +209,21 @@
             </div>
             
             <p id="committee-warning" style="color:#e74c3c; font-size:0.85rem; margin-top:5px; display:none;"><i class="fas fa-exclamation-circle"></i> ยอดรวมเกิน 10,000 บาท ต้องระบุกรรมการ 3 ท่าน</p>
-            <div class="committee-box" style="display:flex; gap:15px; margin-top:15px;">
-              <div style="flex:1;">
+            <div class="committee-box" style="display:flex; gap:15px; margin-top:15px; flex-wrap:wrap;">
+              <div style="flex:1; min-width:200px; position:relative;">
                 <label style="font-weight:bold;">1. ประธานกรรมการ <span style="color:red;">*</span></label>
-                <input type="text" id="comm-1" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; margin-top:5px;">
-                <!-- 🌟 ซ่อนปุ่มใส่ชื่อตัวเองทิ้งไป ป้องกันการกดผิด -->
+                <input type="text" id="comm-1" autocomplete="off" placeholder="พิมพ์ชื่อบางส่วนเพื่อค้นหา..." style="width:100%; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font-family:'Kanit'; margin-top:5px; box-sizing:border-box;">
+                <div id="comm-1-suggest" class="comm-ac-dropdown" style="display:none; position:absolute; left:0; right:0; z-index:2500; background:#fff; border:1.5px solid #8e44ad; border-radius:8px; box-shadow:0 8px 22px rgba(0,0,0,0.16); max-height:210px; overflow-y:auto;"></div>
               </div>
-              <div style="flex:1; display:none;" id="comm-2-container">
+              <div style="flex:1; min-width:200px; display:none; position:relative;" id="comm-2-container">
                 <label style="font-weight:bold;">2. กรรมการ <span style="color:red;">*</span></label>
-                <input type="text" id="comm-2" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; margin-top:5px;">
+                <input type="text" id="comm-2" autocomplete="off" placeholder="พิมพ์ชื่อบางส่วนเพื่อค้นหา..." style="width:100%; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font-family:'Kanit'; margin-top:5px; box-sizing:border-box;">
+                <div id="comm-2-suggest" class="comm-ac-dropdown" style="display:none; position:absolute; left:0; right:0; z-index:2500; background:#fff; border:1.5px solid #8e44ad; border-radius:8px; box-shadow:0 8px 22px rgba(0,0,0,0.16); max-height:210px; overflow-y:auto;"></div>
               </div>
-              <div style="flex:1; display:none;" id="comm-3-container">
+              <div style="flex:1; min-width:200px; display:none; position:relative;" id="comm-3-container">
                 <label style="font-weight:bold;">3. กรรมการ <span style="color:red;">*</span></label>
-                <input type="text" id="comm-3" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; margin-top:5px;">
+                <input type="text" id="comm-3" autocomplete="off" placeholder="พิมพ์ชื่อบางส่วนเพื่อค้นหา..." style="width:100%; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font-family:'Kanit'; margin-top:5px; box-sizing:border-box;">
+                <div id="comm-3-suggest" class="comm-ac-dropdown" style="display:none; position:absolute; left:0; right:0; z-index:2500; background:#fff; border:1.5px solid #8e44ad; border-radius:8px; box-shadow:0 8px 22px rgba(0,0,0,0.16); max-height:210px; overflow-y:auto;"></div>
               </div>
             </div>
           </div>
@@ -1368,4 +1370,178 @@ function openRecallDisbModal(reqId) {
       .recallOrCancelDisbursement(reqId, action, reason);
   });
 }
+
+// ==========================================
+// 🌟 ระบบค้นหาและเลือกรายชื่อกรรมการตรวจรับอัตโนมัติ (Autocomplete)
+// ==========================================
+function initCommitteeAutocomplete() {
+  const fieldIds = ['comm-1', 'comm-2', 'comm-3'];
+  const escText = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const escRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const stripThaiTitle = (s) => String(s || '').replace(/^(ว่าที่\s*ร\.ต\.\s*|นางสาว|นาง|นาย|ดร\.|ผศ\.|ครู)\s*/i, '').trim();
+
+  fieldIds.forEach(inputId => {
+    const inp = document.getElementById(inputId);
+    const box = document.getElementById(inputId + '-suggest');
+    if (!inp || !box || inp.dataset.acBound === '1') return;
+    inp.dataset.acBound = '1';
+
+    let activeIdx = -1;
+    let currentOptions = [];
+
+    const closeBox = () => {
+      box.style.display = 'none';
+      activeIdx = -1;
+    };
+
+    const positionBox = () => {
+      const rect = inp.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      if (spaceBelow < 230 && rect.top > 230) {
+        box.style.top = 'auto';
+        box.style.bottom = '100%';
+        box.style.marginTop = '0';
+        box.style.marginBottom = '4px';
+      } else {
+        box.style.top = '100%';
+        box.style.bottom = 'auto';
+        box.style.marginTop = '4px';
+        box.style.marginBottom = '0';
+      }
+    };
+
+    const renderList = () => {
+      const staff = Array.isArray(window.allStaffNames) ? window.allStaffNames : [];
+      if (staff.length === 0) {
+        closeBox();
+        return;
+      }
+
+      const qRaw = inp.value.trim();
+      const qTokens = qRaw.toLowerCase().split(/\s+/).filter(Boolean);
+      const myName = String(window.currentUserFullName || document.getElementById('user-fullname-display')?.innerText || '').trim();
+
+      const chosenElsewhere = new Set();
+      fieldIds.forEach(otherId => {
+        if (otherId === inputId) return;
+        const val = (document.getElementById(otherId)?.value || '').trim();
+        if (val) chosenElsewhere.add(val);
+      });
+
+      let matched = staff.filter(name => {
+        if (qTokens.length === 0) return true;
+        const lower = name.toLowerCase();
+        return qTokens.every(t => lower.includes(t));
+      });
+
+      // จัดลำดับ: ชื่อที่ขึ้นต้นตรงคำค้นก่อน, และดันชื่อผู้ขอเบิกไว้ท้ายรายการ
+      matched.sort((a, b) => {
+        const aSelf = myName && a === myName ? 1 : 0;
+        const bSelf = myName && b === myName ? 1 : 0;
+        if (aSelf !== bSelf) return aSelf - bSelf;
+
+        if (qTokens.length > 0) {
+          const q0 = qTokens[0];
+          const aStart = stripThaiTitle(a).toLowerCase().startsWith(q0) || a.toLowerCase().startsWith(q0) ? 0 : 1;
+          const bStart = stripThaiTitle(b).toLowerCase().startsWith(q0) || b.toLowerCase().startsWith(q0) ? 0 : 1;
+          if (aStart !== bStart) return aStart - bStart;
+        }
+        return a.localeCompare(b, 'th');
+      });
+
+      currentOptions = matched.slice(0, 30);
+      activeIdx = -1;
+      positionBox();
+
+      if (currentOptions.length === 0) {
+        box.innerHTML = `<div style="padding:10px 12px; font-size:0.82rem; color:#7f8c8d; text-align:center;">
+          <i class="fas fa-info-circle"></i> ไม่พบชื่อนี้ในระบบ (สามารถพิมพ์ชื่อเองได้)
+        </div>`;
+        box.style.display = 'block';
+        return;
+      }
+
+      const highlightName = (name) => {
+        let html = escText(name);
+        if (qTokens.length > 0) {
+          const re = new RegExp('(' + qTokens.map(escRegex).join('|') + ')', 'gi');
+          html = html.replace(re, '<mark style="background:#f9e79f; color:#4a235a; padding:0 2px; border-radius:3px; font-weight:700;">$1</mark>');
+        }
+        return html;
+      };
+
+      box.innerHTML = currentOptions.map((name, idx) => {
+        const isDup = chosenElsewhere.has(name);
+        const isSelf = myName && name === myName;
+        const tag = isDup
+          ? `<span style="background:#ebedef; color:#7f8c8d; font-size:0.72rem; padding:1px 7px; border-radius:10px; margin-left:6px;">เลือกแล้ว</span>`
+          : (isSelf
+              ? `<span style="background:#fef5e7; color:#d35400; border:1px solid #f5cba7; font-size:0.72rem; padding:1px 7px; border-radius:10px; margin-left:6px;">ผู้ขอเบิก</span>`
+              : '');
+
+        return `<div class="comm-ac-item" data-idx="${idx}" data-dup="${isDup ? '1' : '0'}"
+          style="padding:8px 12px; font-size:0.88rem; cursor:${isDup ? 'not-allowed' : 'pointer'}; border-bottom:1px solid #f2f3f4; display:flex; justify-content:space-between; align-items:center; color:${isDup ? '#95a5a6' : '#2c3e50'}; background:#fff;">
+          <span>${highlightName(name)}</span>
+          ${tag}
+        </div>`;
+      }).join('');
+
+      box.querySelectorAll('.comm-ac-item').forEach(row => {
+        row.addEventListener('mouseenter', () => {
+          if (row.dataset.dup === '1') return;
+          box.querySelectorAll('.comm-ac-item').forEach(r => { r.style.background = '#fff'; });
+          row.style.background = '#f5eef8';
+          activeIdx = Number(row.dataset.idx);
+        });
+        row.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          if (row.dataset.dup === '1') return;
+          const picked = currentOptions[Number(row.dataset.idx)];
+          if (picked) {
+            inp.value = picked;
+            closeBox();
+          }
+        });
+      });
+
+      box.style.display = 'block';
+    };
+
+    const updateActiveHighlight = () => {
+      const rows = box.querySelectorAll('.comm-ac-item');
+      rows.forEach((r, idx) => {
+        r.style.background = (idx === activeIdx) ? '#f5eef8' : '#fff';
+        if (idx === activeIdx) r.scrollIntoView({ block: 'nearest' });
+      });
+    };
+
+    inp.addEventListener('focus', renderList);
+    inp.addEventListener('input', renderList);
+    inp.addEventListener('blur', () => { setTimeout(closeBox, 160); });
+    inp.addEventListener('keydown', (e) => {
+      if (box.style.display !== 'block' || currentOptions.length === 0) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % currentOptions.length;
+        updateActiveHighlight();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        activeIdx = (activeIdx <= 0 ? currentOptions.length - 1 : activeIdx - 1);
+        updateActiveHighlight();
+      } else if (e.key === 'Enter' && activeIdx >= 0) {
+        e.preventDefault();
+        const row = box.querySelector(`.comm-ac-item[data-idx="${activeIdx}"]`);
+        if (row && row.dataset.dup !== '1') {
+          inp.value = currentOptions[activeIdx];
+          closeBox();
+        }
+      } else if (e.key === 'Escape') {
+        closeBox();
+      }
+    });
+  });
+}
+
+window.initCommitteeAutocomplete = initCommitteeAutocomplete;
+initCommitteeAutocomplete();
 </script>
