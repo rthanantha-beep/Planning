@@ -185,14 +185,27 @@ function loadMyProjects() {
              // ปุ่มรอง (ผง.3)
              amendBtn = `<button onclick="openAmendmentModal('${p.id}', '${safeProjectName}', '${p.url}', '${safeReqPayload}')" style="${btnOutlineStyle} border: 1px solid ${btnColor}; color: ${btnColor};" onmouseover="this.style.background='${btnColor}15'" onmouseout="this.style.background='transparent'">${btnText}</button>`;
              
-             let rptBg = (finalReportStatus === 'แบบร่าง' || finalReportStatus === 'แก้ไขรายงาน') ? '#f39c12' : '#2980b9';
-             let rptText = (finalReportStatus === 'แบบร่าง' || finalReportStatus === 'แก้ไขรายงาน') ? '<i class="fas fa-edit"></i> เสนอรายงาน' : '<i class="fas fa-file-signature"></i> สร้างรายงาน';
-             
-             // ปุ่มหลัก (รายงาน)
-             if (p.hasPendingRecon) {
+             // ปุ่มหลัก (รายงาน) — แยกตามสถานะจริงของรายงานผล
+             const isRepApproved = finalReportStatus.includes('รายงานสมบูรณ์') || finalReportStatus.includes('อนุมัติรายงาน');
+             const isRepReturned = finalReportStatus.includes('ส่งกลับ') || finalReportStatus.includes('แก้ไข');
+             const isRepPending = !isRepApproved && !isRepReturned && finalReportStatus.includes('รอ');
+             const isRepDraft = finalReportStatus.includes('แบบร่าง');
+
+             if (isRepApproved) {
+                 const finalRepLink = (p.reportPdfUrl && p.reportPdfUrl !== '-') ? p.reportPdfUrl : ((p.reportUrl && p.reportUrl !== '-') ? p.reportUrl : '');
+                 reportBtn = finalRepLink
+                   ? `<a href="${finalRepLink}" target="_blank" style="${btnSolidStyle} background: #27ae60; color: white; text-decoration: none;"><i class="fas fa-check-circle"></i> รายงานสมบูรณ์</a>`
+                   : `<button disabled style="${btnSolidStyle} background: #27ae60; color: white; cursor: default;"><i class="fas fa-check-circle"></i> รายงานสมบูรณ์</button>`;
+             } else if (isRepPending) {
+                 reportBtn = `<button disabled title="${finalReportStatus}" style="${btnSolidStyle} background: #f39c12; color: white; opacity: 0.9; cursor: not-allowed;"><i class="fas fa-hourglass-half"></i> ${finalReportStatus}</button>`;
+             } else if (p.hasPendingRecon) {
                  reportBtn = `<button disabled title="ต้องเคลียร์บิลเบิกจ่ายก่อน" style="${btnSolidStyle} background: #bdc3c7; color: white; cursor: not-allowed;"><i class="fas fa-lock"></i> รอกระทบยอด</button>`;
+             } else if (isRepReturned) {
+                 reportBtn = `<button onclick="openReportModal('${p.id}', '${safeProjectName}', '${p.url}')" style="${btnSolidStyle} background: #e74c3c; color: white;"><i class="fas fa-exclamation-triangle"></i> แก้ไขรายงาน</button>`;
+             } else if (isRepDraft) {
+                 reportBtn = `<button onclick="openReportModal('${p.id}', '${safeProjectName}', '${p.url}')" style="${btnSolidStyle} background: #f39c12; color: white;"><i class="fas fa-edit"></i> แก้ไข / ส่งรายงาน</button>`;
              } else {
-                 reportBtn = `<button onclick="openReportModal('${p.id}', '${safeProjectName}', '${p.url}')" style="${btnSolidStyle} background: ${rptBg}; color: white;">${rptText}</button>`;
+                 reportBtn = `<button onclick="openReportModal('${p.id}', '${safeProjectName}', '${p.url}')" style="${btnSolidStyle} background: #2980b9; color: white;"><i class="fas fa-file-signature"></i> สร้างรายงาน</button>`;
              }
           }
 
@@ -390,13 +403,17 @@ function renderAllProjects() {
       else if (execFilter === 'เสร็จสิ้น' && !finalExecStatus.includes('เสร็จสิ้น')) matchExec = false;
     }
 
-    // กรองสถานะรายงาน
+    // กรองสถานะรายงาน (รองรับสถานะครบทั้ง 3 ด่าน + อนุมัติรายงานสมบูรณ์)
+    const isAllRepDone = finalReportStatus.includes('รายงานสมบูรณ์') || finalReportStatus.includes('อนุมัติรายงาน');
+    const isAllRepReturned = finalReportStatus.includes('แก้ไข') || finalReportStatus.includes('ส่งกลับ');
+    const isAllRepPending = !isAllRepDone && !isAllRepReturned && finalReportStatus.includes('รอ');
+
     if (reportFilter !== 'all') {
       if (reportFilter === 'ยังไม่รายงาน' && finalReportStatus !== 'ยังไม่รายงาน') matchReport = false;
       else if (reportFilter === 'แบบร่าง' && !finalReportStatus.includes('แบบร่าง')) matchReport = false;
-      else if (reportFilter === 'รอตรวจ' && !finalReportStatus.includes('รอแอดมินตรวจ')) matchReport = false;
-      else if (reportFilter === 'แก้ไข' && !finalReportStatus.includes('แก้ไข') && !finalReportStatus.includes('ส่งกลับ')) matchReport = false;
-      else if (reportFilter === 'ผ่าน' && !finalReportStatus.includes('รายงานสมบูรณ์')) matchReport = false; 
+      else if (reportFilter === 'รอตรวจ' && !isAllRepPending) matchReport = false;
+      else if (reportFilter === 'แก้ไข' && !isAllRepReturned) matchReport = false;
+      else if (reportFilter === 'ผ่าน' && !isAllRepDone) matchReport = false;
     }
 
     if (matchSearch && matchStatus && matchExec && matchReport) {
@@ -406,7 +423,7 @@ function renderAllProjects() {
       countTotal++;
       if (p.status.includes('อนุมัติ') && !p.status.includes('ไม่อนุมัติ')) countApproved++;
       if (finalExecStatus.includes('เสร็จสิ้น')) countExecDone++;
-      if (finalReportStatus.includes('รายงานสมบูรณ์')) countReportDone++;
+      if (isAllRepDone) countReportDone++;
 
       let statusColor = '#95a5a6';
       if (p.status.includes('รอ')) statusColor = '#f39c12';
@@ -419,11 +436,11 @@ function renderAllProjects() {
       else if (finalExecStatus.includes('เสร็จสิ้น')) execColor = '#2ecc71'; 
       else if (finalExecStatus.includes('ยกเลิก') || finalExecStatus.includes('ไม่ได้')) execColor = '#e74c3c'; 
 
-      let reportColor = '#95a5a6'; 
-      if (finalReportStatus.includes('แบบร่าง')) reportColor = '#f1c40f'; 
-      else if (finalReportStatus.includes('รอแอดมินตรวจ') || finalReportStatus.includes('รอตรวจสอบ')) reportColor = '#f39c12'; 
-      else if (finalReportStatus.includes('รายงานสมบูรณ์')) reportColor = '#27ae60'; 
-      else if (finalReportStatus.includes('ส่งกลับ') || finalReportStatus.includes('แก้ไข')) reportColor = '#e74c3c'; 
+      let reportColor = '#95a5a6';
+      if (finalReportStatus.includes('แบบร่าง')) reportColor = '#f1c40f';
+      else if (isAllRepDone) reportColor = '#27ae60';
+      else if (isAllRepReturned) reportColor = '#e74c3c';
+      else if (isAllRepPending) reportColor = '#f39c12'; 
 
       let fileBtn = '-';
       let userRoleStr = (typeof window.userRole === 'string') ? window.userRole.toLowerCase() : "";
@@ -778,7 +795,7 @@ function exportAllProjectsExcel() {
              // 🎯 ผูกปุ่มเข้ากับฟังก์ชันเปิด Modal ตรวจรายงานผล (ที่เราเพิ่งสร้าง)
              actionBtn = `<div style="display: flex; gap: 5px; justify-content: center;">
                             ${historyBtn}
-                            <button onclick="openReportReviewModal('${p.id}')" style="background: #e67e22; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer;"><i class="fas fa-search"></i> ตรวจรายงาน</button>
+                            <button onclick="openReportReviewModal('${p.id}', '${encodeURIComponent(String(p.url || ''))}')" style="background: #e67e22; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer;"><i class="fas fa-search"></i> ตรวจรายงาน</button>
                            </div>`;
           } else {
              // 🌟 ถ้าเป็นโครงการ (Project)
@@ -2058,7 +2075,7 @@ document.addEventListener("DOMContentLoaded", function() {
              badgePrefix = `<span style="background:#e67e22; color:white; padding:3px 8px; border-radius:12px; font-size:0.75rem; margin-right:5px;"><i class="fas fa-file-signature"></i> รายงาน</span>`;
              actionBtn = `<div style="display: flex; gap: 5px; justify-content: center;">
                             ${historyBtn}
-                            <button onclick="openReportReviewModal('${p.id}')" style="background: #e67e22; color: white; border: none; padding: 6px 16px; border-radius: 20px; cursor: pointer; font-family: 'Kanit', sans-serif; font-size: 0.85rem; font-weight: 500; box-shadow: 0 3px 6px rgba(230, 126, 34, 0.3);"><i class="fas fa-search"></i> ตรวจรายงาน</button>
+                            <button onclick="openReportReviewModal('${p.id}', '${encodeURIComponent(String(p.url || ''))}')" style="background: #e67e22; color: white; border: none; padding: 6px 16px; border-radius: 20px; cursor: pointer; font-family: 'Kanit', sans-serif; font-size: 0.85rem; font-weight: 500; box-shadow: 0 3px 6px rgba(230, 126, 34, 0.3);"><i class="fas fa-search"></i> ตรวจรายงาน</button>
                            </div>`;
           } else {
              // 🌟 ถ้าเป็นโครงการ (Project)
@@ -2163,7 +2180,7 @@ document.addEventListener("DOMContentLoaded", function() {
              badgePrefix = `<span style="background:#e67e22; color:white; padding:3px 8px; border-radius:12px; font-size:0.75rem; margin-right:5px;"><i class="fas fa-file-signature"></i> รายงาน</span>`;
              actionBtn = `<div style="display: flex; gap: 5px; justify-content: center;">
                             ${historyBtn}
-                            <button onclick="openReportReviewModal('${p.id}')" style="background: #e67e22; color: white; border: none; padding: 6px 16px; border-radius: 20px; cursor: pointer; font-family: 'Kanit', sans-serif; font-size: 0.85rem; font-weight: 500; box-shadow: 0 3px 6px rgba(230, 126, 34, 0.3);"><i class="fas fa-search"></i> ตรวจรายงาน</button>
+                            <button onclick="openReportReviewModal('${p.id}', '${encodeURIComponent(String(p.url || ''))}')" style="background: #e67e22; color: white; border: none; padding: 6px 16px; border-radius: 20px; cursor: pointer; font-family: 'Kanit', sans-serif; font-size: 0.85rem; font-weight: 500; box-shadow: 0 3px 6px rgba(230, 126, 34, 0.3);"><i class="fas fa-search"></i> ตรวจรายงาน</button>
                            </div>`;
           } else {
              // 🌟 ถ้าเป็นโครงการ (Project)
@@ -2348,26 +2365,63 @@ function calcReportKpiPreview() {
         if (form.satisfactionPercent) form.satisfactionPercent.value = reportData.SatisfactionPercent || "";
         calcReportKpiPreview();
         document.getElementById('report-status-badge').innerText = "สถานะปัจจุบัน: " + (reportData.ReportStatus || "แบบร่าง");
-        
-        // 🌟 แยกการแสดงปุ่ม: ถ้าเคยสร้างไฟล์ Docs แล้วให้โชว์ปุ่ม "ส่งให้แอดมิน"
+
+        // 🌟 แสดงกล่องเหตุผลที่ถูกส่งกลับแก้ไข + ลิงก์เปิดเอกสารรายงาน Docs (ถ้าสร้างแล้ว)
+        let extraBannerWrap = document.getElementById('report-modal-extra-banners');
+        if (!extraBannerWrap) {
+          extraBannerWrap = document.createElement('div');
+          extraBannerWrap.id = 'report-modal-extra-banners';
+          form.parentNode.insertBefore(extraBannerWrap, form);
+        }
+        let bannersHtml = '';
+        const repComments = [
+          reportData.AdminComment ? `• งานแผนงาน: ${reportData.AdminComment}` : '',
+          reportData.Approver2Comment ? `• รองผู้อำนวยการ: ${reportData.Approver2Comment}` : '',
+          reportData.Approver3Comment ? `• ผู้อำนวยการ: ${reportData.Approver3Comment}` : ''
+        ].filter(Boolean).join('\n');
+
+        if ((String(reportData.ReportStatus || '').includes('ส่งกลับ') || String(reportData.ReportStatus || '').includes('แก้ไข')) && repComments) {
+          bannersHtml += `<div style="background:#fdedec; border-left:4px solid #e74c3c; padding:10px 14px; border-radius:6px; margin-bottom:12px; font-size:0.86rem; color:#922b21;">
+            <div style="font-weight:bold; margin-bottom:4px;"><i class="fas fa-exclamation-triangle"></i> ข้อเสนอแนะที่ต้องแก้ไข:</div>
+            <div style="white-space:pre-wrap; background:rgba(255,255,255,0.7); padding:7px 10px; border-radius:4px;">${repComments.replace(/</g, '&lt;')}</div>
+          </div>`;
+        }
+        if (reportData.ReportDocID && reportData.ReportDocID !== "" && reportData.ReportURL) {
+          bannersHtml += `<div style="background:#eafaf1; border:1px solid #a9dfbf; border-left:4px solid #27ae60; padding:10px 14px; border-radius:6px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div style="font-size:0.85rem; color:#1e8449;">
+              <b><i class="fas fa-check-circle"></i> สร้างไฟล์เอกสารรายงาน (Google Docs) แล้ว</b><br>
+              <span style="font-size:0.78rem; color:#566573;">สามารถเปิดไฟล์เพื่อแทรกรูปกิจกรรม/จัดหน้า หรือหากแก้ตัวเลขในฟอร์มนี้ให้กด "สร้าง Docs ใหม่"</span>
+            </div>
+            <a href="${reportData.ReportURL}" target="_blank" style="background:#27ae60; color:#fff; padding:7px 14px; border-radius:6px; text-decoration:none; font-size:0.84rem; font-weight:bold; white-space:nowrap;">
+              <i class="fas fa-file-word"></i> เปิดเอกสารรายงาน
+            </a>
+          </div>`;
+        }
+        extraBannerWrap.innerHTML = bannersHtml;
+
+        // 🌟 แยกการแสดงปุ่ม: ถ้าเคยสร้างไฟล์ Docs แล้วให้โชว์ปุ่ม บันทึก / สร้าง Docs ใหม่ / ส่งให้แอดมิน
         if (reportData.ReportDocID && reportData.ReportDocID !== "") {
             footerDiv.innerHTML = `
-              <button type="button" onclick="closeReportModal()" style="background:#bbb; color:white; border:none; padding:10px 15px; border-radius:4px; cursor:pointer; font-family:'Kanit'; margin-right:5px;">ยกเลิก</button>
-              <button type="button" onclick="submitProjectReport('draft')" id="btn-draft-report" style="background:#f39c12; color:white; border:none; padding:10px 15px; border-radius:4px; cursor:pointer; font-family:'Kanit'; margin-right:5px;"><i class="fas fa-save"></i> บันทึกข้อมูล</button>
-              <button type="button" onclick="submitProjectReport('submit')" id="btn-submit-report" style="background:#27ae60; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold;"><i class="fas fa-paper-plane"></i> ส่งรายงานให้แอดมิน</button>
+              <button type="button" onclick="closeReportModal()" style="background:#bbb; color:white; border:none; padding:9px 13px; border-radius:4px; cursor:pointer; font-family:'Kanit'; margin-right:4px;">ยกเลิก</button>
+              <button type="button" onclick="submitProjectReport('draft')" id="btn-draft-report" style="background:#f39c12; color:white; border:none; padding:9px 13px; border-radius:4px; cursor:pointer; font-family:'Kanit'; margin-right:4px;"><i class="fas fa-save"></i> บันทึกข้อมูล</button>
+              <button type="button" onclick="submitProjectReport('recreate_doc')" id="btn-recreate-doc" style="background:#8e44ad; color:white; border:none; padding:9px 13px; border-radius:4px; cursor:pointer; font-family:'Kanit'; margin-right:4px;" title="สร้างไฟล์ Google Docs ฉบับใหม่จากข้อมูลในฟอร์มนี้"><i class="fas fa-sync-alt"></i> สร้าง Docs ใหม่</button>
+              <button type="button" onclick="submitProjectReport('submit')" id="btn-submit-report" style="background:#27ae60; color:white; border:none; padding:9px 18px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold;"><i class="fas fa-paper-plane"></i> ส่งรายงานให้แอดมิน</button>
             `;
         } else {
-            // ถ้ายังไม่เคยสร้างไฟล์ Docs ให้โชว์ปุ่ม "สร้างเอกสาร"
             footerDiv.innerHTML = `
               <button type="button" onclick="closeReportModal()" style="background:#bbb; color:white; border:none; padding:10px 15px; border-radius:4px; cursor:pointer; font-family:'Kanit'; margin-right:5px;">ยกเลิก</button>
+              <button type="button" onclick="submitProjectReport('draft')" id="btn-draft-report" style="background:#f39c12; color:white; border:none; padding:10px 15px; border-radius:4px; cursor:pointer; font-family:'Kanit'; margin-right:5px;"><i class="fas fa-save"></i> บันทึกร่าง</button>
               <button type="button" onclick="submitProjectReport('create_doc')" id="btn-create-doc" style="background:#2980b9; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold;"><i class="fas fa-file-word"></i> สร้างเอกสารรายงาน</button>
             `;
         }
-        } else {
+      } else {
+        let extraBannerWrap = document.getElementById('report-modal-extra-banners');
+        if (extraBannerWrap) extraBannerWrap.innerHTML = '';
         calcReportKpiPreview();
         document.getElementById('report-status-badge').innerText = "สถานะปัจจุบัน: ยังไม่เคยรายงาน";
         footerDiv.innerHTML = `
           <button type="button" onclick="closeReportModal()" style="background:#bbb; color:white; border:none; padding:10px 15px; border-radius:4px; cursor:pointer; font-family:'Kanit'; margin-right:5px;">ยกเลิก</button>
+          <button type="button" onclick="submitProjectReport('draft')" id="btn-draft-report" style="background:#f39c12; color:white; border:none; padding:10px 15px; border-radius:4px; cursor:pointer; font-family:'Kanit'; margin-right:5px;"><i class="fas fa-save"></i> บันทึกร่าง</button>
           <button type="button" onclick="submitProjectReport('create_doc')" id="btn-create-doc" style="background:#2980b9; color:white; border:none; padding:10px 20px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold;"><i class="fas fa-file-word"></i> สร้างเอกสารรายงาน</button>
         `;
       }
@@ -2386,24 +2440,26 @@ function calcReportKpiPreview() {
 function submitProjectReport(actionType) {
   const form = document.getElementById('reportForm');
   
-  // 🌟 ถ้ากดปุ่ม "สร้างเอกสารรายงาน"
-  if (actionType === 'create_doc') {
+  // 🌟 ถ้ากดปุ่ม "สร้างเอกสารรายงาน" หรือ "สร้าง Docs ใหม่"
+  if (actionType === 'create_doc' || actionType === 'recreate_doc') {
     if (!form.summaryOfOutcomes.value.trim()) { showAppSwal("กรุณากรอก 'สรุปผลสัมฤทธิ์' ให้ครบถ้วนก่อนสร้างเอกสารครับ"); return; }
-    
+    const isRecreate = (actionType === 'recreate_doc');
     Swal.fire({
-      title: 'ยืนยันการสร้างเอกสารรายงาน?',
-      text: 'ระบบจะนำข้อมูลที่คุณกรอกไปสร้างไฟล์ Google Docs หลังจากนั้นคุณสามารถเข้าไปจัดหน้า หรือแทรกรูปภาพในไฟล์ได้ ก่อนที่จะกด "ส่งรายงานให้แอดมิน" ในภายหลังครับ',
-      icon: 'info',
+      title: isRecreate ? 'ยืนยันสร้างไฟล์ Docs ฉบับใหม่?' : 'ยืนยันการสร้างเอกสารรายงาน?',
+      text: isRecreate
+        ? 'ระบบจะสร้างไฟล์ Google Docs ฉบับใหม่จากข้อมูลล่าสุดในฟอร์มนี้แทนไฟล์เดิม (หากเคยแทรกรูปกิจกรรมไว้ในไฟล์เก่า จะต้องแทรกรูปใหม่อีกครั้ง)'
+        : 'ระบบจะนำข้อมูลที่คุณกรอกไปสร้างไฟล์ Google Docs หลังจากนั้นคุณสามารถเข้าไปจัดหน้า หรือแทรกรูปภาพในไฟล์ได้ ก่อนที่จะกด "ส่งรายงานให้แอดมิน" ในภายหลังครับ',
+      icon: isRecreate ? 'warning' : 'info',
       showCancelButton: true,
-      confirmButtonColor: '#2980b9',
+      confirmButtonColor: isRecreate ? '#8e44ad' : '#2980b9',
       cancelButtonColor: '#bdc3c7',
-      confirmButtonText: 'สร้างเอกสารเลย!',
+      confirmButtonText: isRecreate ? 'สร้าง Docs ใหม่เลย' : 'สร้างเอกสารเลย!',
       cancelButtonText: 'ยกเลิก',
       customClass: { container: 'kanit-font' }
     }).then((result) => {
       if (result.isConfirmed) executeSubmitReport(form, actionType);
     });
-    return; 
+    return;
   }
   
   // 🌟 ถ้ากดปุ่ม "ส่งรายงานให้แอดมิน"
@@ -2436,15 +2492,17 @@ function executeSubmitReport(form, actionType) {
   const btnDraft = document.getElementById('btn-draft-report');
   const btnSubmit = document.getElementById('btn-submit-report');
   const btnCreate = document.getElementById('btn-create-doc');
-  
+  const btnRecreate = document.getElementById('btn-recreate-doc');
+  const isDocGen = (actionType === 'create_doc' || actionType === 'recreate_doc');
+
   if (btnDraft) btnDraft.disabled = true;
   if (btnSubmit) btnSubmit.disabled = true;
   if (btnCreate) btnCreate.disabled = true;
+  if (btnRecreate) btnRecreate.disabled = true;
 
-  // 🌟 เพิ่ม Spinner ปิดทับหน้าจอ ป้องกันการกดซ้ำ
   Swal.fire({
-    title: actionType === 'create_doc' ? 'กำลังสร้างเอกสารรายงาน...' : 'กำลังบันทึกข้อมูล...',
-    text: actionType === 'create_doc' ? 'ระบบกำลังเชื่อมต่อ Google Drive เพื่อสร้างไฟล์ กรุณารอสักครู่' : 'กรุณารอสักครู่',
+    title: isDocGen ? 'กำลังสร้างเอกสารรายงาน...' : 'กำลังบันทึกข้อมูล...',
+    text: isDocGen ? 'ระบบกำลังเชื่อมต่อ Google Drive เพื่อสร้างไฟล์ กรุณารอสักครู่' : 'กรุณารอสักครู่',
     allowOutsideClick: false,
     didOpen: () => Swal.showLoading(),
     customClass: { container: 'kanit-font' }
@@ -2466,18 +2524,35 @@ function executeSubmitReport(form, actionType) {
 
   google.script.run
     .withSuccessHandler(function(response) {
-      Swal.fire({ icon: 'success', title: 'สำเร็จ', text: response.message, customClass: { container: 'kanit-font' } });
-      closeReportModal(); 
-      loadMyProjects();
-      if(typeof loadMyReports === 'function') loadMyReports();
+      if (window.AppCache) window.AppCache.myProjectsByYear = {};
+      closeReportModal();
+      if (typeof loadMyProjects === 'function') loadMyProjects(true);
+      if (typeof loadMyReports === 'function') loadMyReports();
+      if (typeof updateNavBadges === 'function') updateNavBadges(true);
+
+      if (isDocGen && response && response.reportUrl) {
+        Swal.fire({
+          icon: 'success',
+          title: 'สร้างเอกสารรายงานสำเร็จ!',
+          text: response.message,
+          showCancelButton: true,
+          confirmButtonText: '<i class="fas fa-external-link-alt"></i> เปิดไฟล์ Google Docs ตอนนี้',
+          cancelButtonText: 'ปิดหน้าต่าง',
+          confirmButtonColor: '#2980b9',
+          customClass: { container: 'kanit-font' }
+        }).then(r => {
+          if (r.isConfirmed) window.open(response.reportUrl, '_blank');
+        });
+      } else {
+        Swal.fire({ icon: 'success', title: 'สำเร็จ', text: response.message, customClass: { container: 'kanit-font' } });
+      }
     })
     .withFailureHandler(function(error) {
       Swal.fire({ icon: 'error', title: 'ผิดพลาด', text: error.message, customClass: { container: 'kanit-font' } });
-      
-      // ปลดล็อกปุ่มให้กดใหม่ได้ถ้าเกิด Error
       if (btnDraft) { btnDraft.disabled = false; btnDraft.innerHTML = '<i class="fas fa-save"></i> บันทึกข้อมูล'; }
       if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = '<i class="fas fa-paper-plane"></i> ส่งรายงานให้แอดมิน'; }
       if (btnCreate) { btnCreate.disabled = false; btnCreate.innerHTML = '<i class="fas fa-file-word"></i> สร้างเอกสารรายงาน'; }
+      if (btnRecreate) { btnRecreate.disabled = false; btnRecreate.innerHTML = '<i class="fas fa-sync-alt"></i> สร้าง Docs ใหม่'; }
     })
     .saveProjectReport(formData, actionType);
 }
@@ -3305,13 +3380,18 @@ function generateCombinedReportWindow(data) {
 // ==========================================
 // 🌟 ฟังก์ชันเปิดหน้าต่างตรวจรายงานผล (ใช้ SweetAlert2)
 // ==========================================
-function openReportReviewModal(reportId) {
+function openReportReviewModal(reportId, encodedReportUrl) {
+    const decodedUrl = encodedReportUrl ? decodeURIComponent(encodedReportUrl) : '';
+    const openDocHtml = (decodedUrl && decodedUrl.startsWith('http'))
+      ? `<div style="margin-bottom:12px;"><a href="${decodedUrl}" target="_blank" style="display:inline-flex; align-items:center; gap:6px; background:#eaf2f8; color:#2471a3; border:1px solid #aed6f1; padding:7px 14px; border-radius:8px; text-decoration:none; font-size:0.88rem; font-weight:600;"><i class="fas fa-file-word"></i> เปิดอ่านเอกสารรายงานผล (Google Docs)</a></div>`
+      : '';
     Swal.fire({
         title: '<span style="color:#e67e22;"><i class="fas fa-file-signature"></i> พิจารณารายงานผลโครงการ</span>',
         html: `
-            <div style="font-size:0.9rem; color:#7f8c8d; margin-bottom:15px;">รหัสรายงาน: ${reportId}</div>
+            <div style="font-size:0.9rem; color:#7f8c8d; margin-bottom:10px;">รหัสรายงาน: <b>${reportId}</b></div>
+            ${openDocHtml}
             <div style="text-align:left; font-weight:bold; color:#2c3e50; font-size:0.95rem; margin-bottom:5px;">ข้อเสนอแนะ/ความเห็น (บังคับกรอกกรณีตีกลับ):</div>
-            <textarea id="swal-report-comment" class="swal2-textarea" style="margin:0; width:100%; font-family:'Kanit'; font-size:0.95rem; height:80px;" placeholder="พิมพ์ข้อเสนอแนะเพื่อประทับลงในเอกสาร หรือเหตุผลการตีกลับ..."></textarea>
+            <textarea id="swal-report-comment" class="swal2-textarea" style="margin:0; width:100%; font-family:'Kanit'; font-size:0.95rem; height:80px;" placeholder="พิมพ์ข้อเสนอแนะ หรือเหตุผลการตีกลับ..."></textarea>
         `,
         showCancelButton: true,
         showDenyButton: true,
@@ -3365,6 +3445,7 @@ function executeReportApprovalDecision(reportId, action, comment) {
                     if(typeof loadPendingApprovals === 'function') loadPendingApprovals();
                     if(typeof loadA2Approvals === 'function') loadA2Approvals();
                     if(typeof loadA3Approvals === 'function') loadA3Approvals();
+                    if(typeof updateNavBadges === 'function') updateNavBadges(true);
                 });
             } else {
                 Swal.fire('ผิดพลาด', res.message, 'error');
