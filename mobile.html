@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js?v=20261209-13"></script>
+  <script src="./gas-bridge.js?v=20261210-3"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
@@ -48,6 +48,7 @@
     .card.approval-proj::before { background: #3498db; }
     .card.approval-disb::before { background: #e67e22; }
     .card.approval-amend::before { background: #8e44ad; }
+    .card.approval-report::before { background: #16a085; }
     
     .badge { padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; color: white; display: inline-block; }
     
@@ -338,7 +339,7 @@
   <div id="main-content">
     <div class="header">
       <div style="position:absolute; top:15px; right:15px; display:flex; gap:6px; align-items:center;">
-        <button type="button" onclick="openMobileBillHelp('bills')" style="background:rgba(255,255,255,0.25); color:white; border:none; padding:6px 11px; border-radius:20px; font-family:'Kanit'; font-size:0.8rem; cursor:pointer; backdrop-filter:blur(5px);"><i class="fas fa-book-open"></i> คู่มือ</button>
+        <button type="button" onclick="openMobileBillHelp('home')" style="background:rgba(255,255,255,0.25); color:white; border:none; padding:6px 11px; border-radius:20px; font-family:'Kanit'; font-size:0.8rem; cursor:pointer; backdrop-filter:blur(5px);"><i class="fas fa-book-open"></i> คู่มือ</button>
         <button class="btn-logout" style="position:static;" onclick="switchAccount()"><i class="fas fa-exchange-alt"></i> สลับผู้ใช้</button>
       </div>
       <div style="text-align: left; padding-top: 10px;">
@@ -665,8 +666,8 @@
        ========================================== -->
   <div id="mob-help-overlay" style="display:none; position:fixed; inset:0; z-index:200000; background:rgba(15,23,42,0.58); flex-direction:column;">
     <div style="background:linear-gradient(135deg, #1e8449, #148f77); color:#fff; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0; box-shadow:0 2px 10px rgba(0,0,0,0.2);">
-      <div style="display:flex; align-items:center; gap:8px; font-weight:700; font-size:1rem;">
-        <i class="fas fa-book-open"></i> คู่มือการแนบบิล &amp; งานจ้าง
+      <div id="mob-help-title" style="display:flex; align-items:center; gap:8px; font-weight:700; font-size:1rem;">
+        <i class="fas fa-book-open"></i> คู่มือการใช้งานระบบ
       </div>
       <div style="display:flex; align-items:center; gap:6px;">
         <a id="mob-help-ext-link" href="help.html?topic=bills&from=mobile" target="_blank" style="background:rgba(255,255,255,0.2); color:#fff; text-decoration:none; border-radius:8px; padding:6px 10px; font-size:0.78rem; font-weight:600;">
@@ -762,7 +763,7 @@
         window.open('help.html?topic=' + encodeURIComponent(t) + '&from=mobile', '_blank');
         return;
       }
-      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261209-13';
+      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261210-3';
       if (iframe.dataset.loadedUrl !== embedUrl) {
         iframe.src = embedUrl;
         iframe.dataset.loadedUrl = embedUrl;
@@ -1008,21 +1009,28 @@
           res.pendingApprovals.forEach(a => {
              let isProject = a.type === 'project';
              let isAmend = a.type === 'amendment';
+             let isReport = a.type === 'report';
 
              let typeTag = isProject
                ? '<span style="background:#3498db; color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem;">ผง.1 โครงการ</span>'
                : (isAmend
                    ? `<span style="background:#8e44ad; color:white; padding:2px 8px; border-radius:4px; font-size:0.7rem;">ผง.3 ด่าน ${a.amendStageNo || 4}/4</span>`
-                   : '<span style="background:#e67e22; color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem;">ผง.2 เบิกจ่าย</span>');
+                   : (isReport
+                       ? `<span style="background:#16a085; color:white; padding:2px 8px; border-radius:4px; font-size:0.7rem;">รายงานผล ด่าน ${a.reportStageNo || 1}/3</span>`
+                       : '<span style="background:#e67e22; color:white; padding:2px 6px; border-radius:4px; font-size:0.7rem;">ผง.2 เบิกจ่าย</span>'));
 
-             let cardClass = isProject ? 'approval-proj' : (isAmend ? 'approval-amend' : 'approval-disb');
+             let cardClass = isProject ? 'approval-proj' : (isAmend ? 'approval-amend' : (isReport ? 'approval-report' : 'approval-disb'));
 
              let actionFunc = isProject
                ? `handleProjectApproval('${a.reqId}', 'return')`
-               : (isAmend ? `handleAmendApproval('${a.reqId}', 'return')` : `handleApproval('${a.reqId}', 'return')`);
+               : (isAmend
+                   ? `handleAmendApproval('${a.reqId}', 'return')`
+                   : (isReport ? `handleReportApproval('${a.reqId}', 'return')` : `handleApproval('${a.reqId}', 'return')`));
              let approveFunc = isProject
                ? `handleProjectApproval('${a.reqId}', 'approve')`
-               : (isAmend ? `handleAmendApproval('${a.reqId}', 'approve')` : `handleApproval('${a.reqId}', 'approve')`);
+               : (isAmend
+                   ? `handleAmendApproval('${a.reqId}', 'approve')`
+                   : (isReport ? `handleReportApproval('${a.reqId}', 'approve')` : `handleApproval('${a.reqId}', 'approve')`));
              
              let detailBoxHtml = '';
              let historyHtml = '';
@@ -1043,7 +1051,7 @@
              let historySection = historyHtml ? `<div style="background:#fffcf3; border-left:4px solid #f39c12; padding:12px; margin-top:12px; border-radius:6px; font-size:0.85rem;"><div style="font-weight:bold; color:#e67e22; margin-bottom:8px;"><i class="fas fa-history"></i> ประวัติความเห็นจากผู้ตรวจสอบ:</div>${historyHtml}</div>` : '';
 
              let filesHtml = '';
-             if (a.docUrl && a.docUrl !== '-') filesHtml += `<a href="${a.docUrl}" target="_blank" style="display:inline-block; background:#eaf2f8; color:#2980b9; padding:5px 10px; border-radius:4px; text-decoration:none; font-size:0.85rem; margin-right:5px; border:1px solid #d9e2ec;"><i class="fas fa-file-alt"></i> เอกสารอ้างอิง</a>`;
+             if (!isReport && !isProject && a.docUrl && a.docUrl !== '-') filesHtml += `<a href="${a.docUrl}" target="_blank" style="display:inline-block; background:#eaf2f8; color:#2980b9; padding:5px 10px; border-radius:4px; text-decoration:none; font-size:0.85rem; margin-right:5px; border:1px solid #d9e2ec;"><i class="fas fa-file-alt"></i> เอกสารอ้างอิง</a>`;
              if (a.billUrls && a.billUrls.length > 0) { 
                   a.billUrls.forEach((url, idx) => { filesHtml += `<a href="${url}" target="_blank" style="display:inline-block; background:#eaf2f8; color:#2980b9; padding:5px 10px; border-radius:4px; text-decoration:none; font-size:0.85rem; margin-right:5px; margin-top:5px; border:1px solid #d9e2ec;"><i class="fas fa-file-image"></i> ใบเสนอราคา ${idx+1}</a>`; });
              }
@@ -1090,6 +1098,61 @@
                     <summary style="font-weight:bold; color:#6c3483; font-size:0.85rem; cursor:pointer;"><i class="fas fa-exchange-alt"></i> รายละเอียดที่ขอเปลี่ยนแปลง (${(a.amendItems || []).length} รายการ)</summary>
                     ${amendListHtml}
                   </details>
+                `;
+             } else if (isReport) {
+                let kpiPassBadge = '';
+                if (a.kpiPassStatus) {
+                  let passOk = String(a.kpiPassStatus).includes('บรรลุ');
+                  kpiPassBadge = `<span style="background:${passOk ? '#27ae60' : '#e67e22'}; color:#fff; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:600;">${escMobAttr_(a.kpiPassStatus)}</span>`;
+                }
+                let kpiInfoHtml = (a.kpiPercent || a.satisfactionPercent || a.kpiTarget)
+                  ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;">
+                       <div style="background:#f5eef8; border:1px solid #d2b4de; border-radius:8px; padding:8px 10px; text-align:center;">
+                         <div style="font-size:0.72rem; color:#6c3483;">ผลตัวชี้วัด (KPI)</div>
+                         <div style="font-size:1.1rem; font-weight:700; color:#4a235a;">${a.kpiPercent ? escMobAttr_(a.kpiPercent) + '%' : '-'}</div>
+                         ${a.kpiTarget ? `<div style="font-size:0.7rem; color:#7f8c8d;">${escMobAttr_(a.kpiActual || '-')} / ${escMobAttr_(a.kpiTarget)} ${escMobAttr_(a.kpiUnit || '')}</div>` : ''}
+                       </div>
+                       <div style="background:#eafaf1; border:1px solid #a9dfbf; border-radius:8px; padding:8px 10px; text-align:center;">
+                         <div style="font-size:0.72rem; color:#1e8449;">ความพึงพอใจ</div>
+                         <div style="font-size:1.1rem; font-weight:700; color:#145a32;">${a.satisfactionPercent ? escMobAttr_(a.satisfactionPercent) + '%' : '-'}</div>
+                         <div style="margin-top:2px;">${kpiPassBadge}</div>
+                       </div>
+                     </div>`
+                  : '';
+
+                let budgetMiniHtml = Number(a.budgetAllocated || 0) > 0
+                  ? `<div style="background:#f4f6f8; border:1px solid #d9e2ec; border-radius:8px; padding:9px 11px; margin-top:8px; font-size:0.82rem;">
+                       <div style="display:flex; justify-content:space-between;">
+                         <span style="color:#7f8c8d;">งบได้รับจัดสรร:</span><b>${Number(a.budgetAllocated || 0).toLocaleString()} ฿</b>
+                       </div>
+                       <div style="display:flex; justify-content:space-between; margin-top:2px;">
+                         <span style="color:#7f8c8d;">เบิกจ่ายจริง:</span><b style="color:#e67e22;">${Number(a.budgetUsed || 0).toLocaleString()} ฿</b>
+                       </div>
+                       <div style="display:flex; justify-content:space-between; margin-top:2px; border-top:1px dashed #d5dbdb; padding-top:3px;">
+                         <span style="color:#2c3e50; font-weight:600;">คงเหลือ:</span><b style="color:#27ae60;">${Number(a.budgetRemaining || 0).toLocaleString()} ฿</b>
+                       </div>
+                     </div>`
+                  : '';
+
+                let sumHtml = a.summaryOfOutcomes
+                  ? `<div style="background:#e8f8f5; border-left:4px solid #16a085; border-radius:6px; padding:9px 11px; margin-top:8px; font-size:0.84rem; color:#0e6251; line-height:1.45;">
+                       <div style="font-weight:700; margin-bottom:3px;"><i class="fas fa-clipboard-list"></i> สรุปผลสัมฤทธิ์:</div>
+                       <div>${escMobAttr_(a.summaryOfOutcomes)}</div>
+                     </div>`
+                  : '';
+
+                let repDocBtnHtml = (a.docUrl && a.docUrl !== '-')
+                  ? `<button onclick="window.open('${escMobAttr_(a.docUrl)}', '_blank')" class="btn-action" style="background:#eafaf1; color:#117864; border:1.5px solid #76d7c4; margin-top:10px; padding:9px; font-size:0.88rem;"><i class="fas fa-file-word"></i> เปิดอ่านเอกสารรายงานผล (Google Docs)</button>`
+                  : `<div style="text-align:center; font-size:0.8rem; color:#e74c3c; margin-top:8px;">ไม่พบลิงก์เอกสารรายงานผล</div>`;
+
+                detailBoxHtml = `
+                  <div style="margin-top:8px; font-size:0.82rem; color:#117864; font-weight:600;">
+                    <i class="fas fa-flag-checkered"></i> ผลการดำเนินงาน: ${escMobAttr_(a.operationalStatus || 'ดำเนินการเสร็จสิ้น')}
+                  </div>
+                  ${kpiInfoHtml}
+                  ${budgetMiniHtml}
+                  ${sumHtml}
+                  ${repDocBtnHtml}
                 `;
              } else {
                 let remainingColor = a.budgetRemaining < 0 ? '#e74c3c' : '#27ae60';
@@ -3107,6 +3170,100 @@ function toggleSelectAll(selectAllCheckbox) {
         }
       });
     }
+    // ==========================================
+    // 🌟 5. ระบบกดอนุมัติ / ตีกลับ รายงานผลโครงการ (ครบ 3 ด่าน: แผนงาน -> รอง ผอ. -> ผอ.)
+    // ==========================================
+    function handleReportApproval(reportId, action) {
+      const item = (window.mobilePendingApprovals || []).find(x => x.type === 'report' && x.reqId === reportId) || {};
+      const stageNo = item.reportStageNo || 1;
+      const role = item.reportStageRole || 'admin';
+      const roleName = item.reportStageName || 'ผู้ตรวจสอบ';
+
+      const nextHintMap = {
+        admin: 'ประทับลายเซ็นงานแผนงาน และส่งต่อให้รองผู้อำนวยการ (ด่าน 2/3)',
+        a2: 'ประทับลายเซ็นรองผู้อำนวยการ และส่งต่อให้ผู้อำนวยการ (ด่าน 3/3)',
+        a3: 'ประทับลายเซ็นผู้อำนวยการ อนุมัติสมบูรณ์ และสร้างไฟล์ PDF อัตโนมัติ'
+      };
+
+      let swalTitle = action === 'approve'
+        ? `<span style="color:#16a085;"><i class="fas fa-file-signature"></i> อนุมัติรายงานผล (ด่าน ${stageNo}/3)</span>`
+        : `<span style="color:#e74c3c;"><i class="fas fa-undo"></i> ตีกลับแก้ไขรายงานผล?</span>`;
+      let btnColor = action === 'approve' ? '#16a085' : '#e74c3c';
+      let btnText = action === 'approve' ? (role === 'a3' ? 'อนุมัติรายงานสมบูรณ์' : 'รับทราบ / ส่งต่อ') : 'ตีกลับแก้ไข';
+      let defaultCommentsHtml = getRoleBasedCheckboxes(action);
+
+      let stageSubtitle = action === 'approve'
+        ? `<div style="font-size:0.8rem; color:#0e6251; background:#e8f8f5; border:1px solid #a3e4d7; padding:7px 9px; border-radius:6px; margin-bottom:10px;">${nextHintMap[role] || ''}</div>`
+        : '';
+
+      let openDocQuick = (item.docUrl && item.docUrl !== '-')
+        ? `<div style="margin-bottom:10px;"><a href="${escMobAttr_(item.docUrl)}" target="_blank" style="display:inline-flex; align-items:center; gap:6px; background:#eaf2f8; color:#1f618d; border:1px solid #aed6f1; padding:6px 12px; border-radius:8px; text-decoration:none; font-size:0.82rem; font-weight:600;"><i class="fas fa-file-word"></i> เปิดอ่านรายงาน (Docs)</a></div>`
+        : '';
+
+      Swal.fire({
+        title: swalTitle,
+        width: '94%',
+        html: `
+          <div style="font-size:0.88rem; color:#566573; margin-bottom:8px; line-height:1.35;">
+            <b>${escMobAttr_(item.projectName || reportId)}</b><br>
+            <span style="font-size:0.78rem;">รหัสรายงาน: ${escMobAttr_(reportId)} • บทบาท: ${escMobAttr_(roleName)}</span>
+          </div>
+          ${openDocQuick}
+          ${stageSubtitle}
+          ${defaultCommentsHtml}
+          <div style="text-align:left; font-weight:bold; color:#2c3e50; font-size:0.92rem; margin-bottom:5px;">
+            ข้อเสนอแนะเพิ่มเติม ${action === 'approve' ? '(ถ้ามี)' : '<span style="color:red;">*</span>'}:
+          </div>
+          <textarea id="swal-report-mob-comment" class="swal2-textarea" style="margin:0; width:100%; font-family:'Kanit'; font-size:0.92rem; box-sizing:border-box;" placeholder="พิมพ์ข้อเสนอแนะหรือเหตุผลการตีกลับ..."></textarea>
+        `,
+        showCancelButton: true,
+        confirmButtonColor: btnColor,
+        cancelButtonColor: '#bdc3c7',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonText: btnText,
+        customClass: { container: 'kanit-font' },
+        preConfirm: () => {
+          const selectedCbs = Array.from(document.querySelectorAll('.quick-comment-cb:checked')).map(cb => cb.value);
+          const typedComment = document.getElementById('swal-report-mob-comment').value.trim();
+
+          let finalComment = selectedCbs.join(', ');
+          if (typedComment) {
+            finalComment = finalComment ? (finalComment + "\n(เพิ่มเติม: " + typedComment + ")") : typedComment;
+          }
+          if (action !== 'approve' && !finalComment) {
+            Swal.showValidationMessage('กรุณาเลือกข้อความด่วน หรือพิมพ์เหตุผลในการตีกลับครับ');
+            return false;
+          }
+          return finalComment || '';
+        }
+      }).then((result) => {
+        if (result.isConfirmed) {
+          Swal.fire({
+            title: 'กำลังประมวลผล...',
+            text: action === 'approve' ? 'กำลังบันทึกและประทับลายเซ็นลงเอกสารรายงาน...' : 'กำลังส่งกลับให้เจ้าของโครงการแก้ไข...',
+            allowOutsideClick: false,
+            didOpen: () => Swal.showLoading(),
+            customClass: { container: 'kanit-font' }
+          });
+          google.script.run
+            .withSuccessHandler(res => {
+              if (res && res.success) {
+                Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, customClass: { container: 'kanit-font' } }).then(loadMobileDashboard);
+              } else {
+                Swal.fire('ผิดพลาด', (res && res.message) || 'บันทึกไม่สำเร็จ', 'error');
+              }
+            })
+            .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
+            .processReportApproval({
+              reqId: reportId,
+              action: action,
+              comment: result.value,
+              authKey: getActiveAuthKey()
+            });
+        }
+      });
+    }
+
     // ==========================================
 // 🌟 ฟังก์ชันส่งคำขอเบิกจ่ายผ่านมือถือ (Mobile / LIFF)
 // ==========================================
