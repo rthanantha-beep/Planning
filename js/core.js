@@ -326,7 +326,7 @@ function showPage(pageId) {
     else if (pageId === 'page-disb-approve') loadDisbApproveInbox(); 
     else if (pageId === 'page-supply-docs') loadSupplyDocsDashboard(); 
     else if (pageId === 'page-reconciliation') loadReconInbox();
-    else if (pageId === 'page-amendment-docs') loadAmendmentDocs(); 
+    else if (pageId === 'page-amendment-docs') { loadAmendmentDocs(); if (typeof ensureAmendmentPlanRevisionToolbar === 'function') ensureAmendmentPlanRevisionToolbar(); } 
     else if (pageId === 'page-all-disbursements') loadAllDisbursementsAdmin(); 
     else if (pageId === 'page-approve') {
       document.getElementById('section-admin-screening') ? document.getElementById('section-admin-screening').style.display = 'none' : null;
