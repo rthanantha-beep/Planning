@@ -671,37 +671,65 @@ function openCentralDisbModal() {
   btnSubmit.innerHTML = '<i class="fas fa-paper-plane"></i> ส่งขออนุมัติเบิกจ่าย';
   btnSubmit.style.background = "#e67e22";
 
+  // ล้างค่าโครงการเก่าที่อาจค้างอยู่ในฟอร์ม
+  document.getElementById('disb-project-id').value = '';
+  document.getElementById('disb-project-budget').value = '0';
+  document.getElementById('edit-disb-req-id').value = '';
+  document.getElementById('edit-disb-old-url').value = '';
+  const oldFileNotice = document.getElementById('edit-old-file-notice');
+  if (oldFileNotice) oldFileNotice.style.display = 'none';
+  const reasonBox = document.getElementById('disb-return-reason-container');
+  if (reasonBox) reasonBox.style.display = 'none';
+  const budgetDisp = document.getElementById('central-project-budget-display');
+  if (budgetDisp) budgetDisp.innerHTML = '';
+
   document.getElementById('disbursementModal').style.display = 'flex';
   setTimeout(updateSentencePreview, 100);
 
+  const selectedYear = document.getElementById('mydisb-year-filter')?.value
+    || (typeof getDefaultYear === 'function' ? getDefaultYear() : '');
+
   google.script.run
     .withSuccessHandler(function(projects) {
-      window.centralProjectsList = projects;
-      if(projects.length === 0) { select.innerHTML = '<option value="">-- ไม่พบโครงการในระบบ --</option>'; return; }
-      
+      window.centralProjectsList = Array.isArray(projects) ? projects : [];
+      if (window.centralProjectsList.length === 0) {
+        select.innerHTML = '<option value="">-- ไม่พบโครงการกองกลางในปีงบประมาณนี้ --</option>';
+        return;
+      }
+
       let html = '<option value="">-- เลือกโครงการกองกลางที่ต้องการเบิก --</option>';
-      projects.forEach(p => { 
-        // 🌟 เพิ่มโชว์ยอดเงินคงเหลือใน Dropdown
-        html += `<option value="${p.id}">[${p.id}] ${p.name} (คงเหลือ: ${p.remaining.toLocaleString()} บ.) - ${p.owner}</option>`; 
+      window.centralProjectsList.forEach(p => {
+        const disabledAttr = p.isPendingAmend ? 'disabled' : '';
+        const lockNote = p.isPendingAmend ? ' [รออนุมัติ ผง.3]' : '';
+        html += `<option value="${p.id}" ${disabledAttr}>[${p.id}] ${p.name} (คงเหลือ: ${Number(p.remaining || 0).toLocaleString()} บ.) - ${p.owner}${lockNote}</option>`;
       });
       select.innerHTML = html;
     })
-    .withFailureHandler(function(err) { select.innerHTML = `<option value="">ข้อผิดพลาด: ${err.message}</option>`; })
-    .getAllApprovedProjectsForCentral();
+    .withFailureHandler(function(err) {
+      select.innerHTML = `<option value="">ข้อผิดพลาด: ${err.message}</option>`;
+    })
+    .getAllApprovedProjectsForCentral(selectedYear);
 }
 
 function updateCentralProjectInfo() {
   const select = document.getElementById('disb-project-select');
   const pId = select.value;
-  if(!pId) return;
-  
-  const pData = window.centralProjectsList.find(p => p.id === pId);
-  if(pData) {
+  if (!pId) {
+      document.getElementById('disb-project-id').value = '';
+      document.getElementById('disb-project-budget').value = '0';
+      document.getElementById('hidden-project-name').innerText = '[รอเลือกโครงการกองกลาง]';
+      document.getElementById('central-project-budget-display').innerHTML = '';
+      updateSentencePreview();
+      return;
+  }
+
+  const pData = (window.centralProjectsList || []).find(p => p.id === pId);
+  if (pData) {
       document.getElementById('disb-project-id').value = pData.id;
       document.getElementById('disb-project-budget').value = pData.budget;
       document.getElementById('hidden-project-name').innerText = pData.name;
-      
-      document.getElementById('central-project-budget-display').innerHTML = `งบประมาณโครงการ: <b>${pData.budget.toLocaleString()}</b> บาท | คงเหลือ: <b style="color:${pData.remaining < 0 ? 'red' : 'green'}">${pData.remaining.toLocaleString()}</b> บาท`;
+
+      document.getElementById('central-project-budget-display').innerHTML = `งบประมาณโครงการ: <b>${Number(pData.budget || 0).toLocaleString()}</b> บาท | คงเหลือ: <b style="color:${Number(pData.remaining) < 0 ? 'red' : 'green'}">${Number(pData.remaining || 0).toLocaleString()}</b> บาท`;
       updateSentencePreview();
   }
 }
