@@ -396,6 +396,7 @@ function renderDisbursementDashboard(projects, allDisbursements) {
         </div>
 
         ${fundingBreakdownHtml}
+        ${typeof buildProjectClearanceSummaryBar === 'function' ? buildProjectClearanceSummaryBar(projHistory, allocated) : ''}
 
         <div id="hist-${proj.id}" style="padding: 15px; display: block; background: #fff;">
             <h4 style="margin: 0 0 10px 0; color: #34495e; font-size: 1rem;"><i class="fas fa-history"></i> ประวัติการยื่นคำขอ ผง.2</h4>
@@ -421,7 +422,11 @@ function renderDisbursementDashboard(projects, allDisbursements) {
             if (h.status.includes('ส่งกลับแก้ไข')) statusBg = '#e74c3c';
             if (h.status === 'แบบร่าง') statusBg = '#7f8c8d';
 
-            let reconBadgeColor = h.reconStatus === 'รอแนบบิล' ? '#f39c12' : (h.reconStatus === 'รอกระทบยอด' ? '#3498db' : '#27ae60');
+            let clearanceInfo = (typeof getClearanceStageInfo_ === 'function' && typeof isDisbApprovedByDirector_ === 'function' && isDisbApprovedByDirector_(h.status, h.reconStatus))
+                ? getClearanceStageInfo_(h.reconStatus, h.supplyDocStatus)
+                : null;
+            let reconBadgeColor = clearanceInfo ? clearanceInfo.badgeColor : (h.reconStatus === 'รอแนบบิล' ? '#f39c12' : (h.reconStatus === 'รอกระทบยอด' ? '#3498db' : '#27ae60'));
+            let reconBadgeLabel = clearanceInfo ? clearanceInfo.badgeText : (h.reconStatus || '-');
             let displayTotal = Number(h.grandTotal) || Number(h.total) || 0;
             let itemsHtml = `<div style="margin-top:8px; background:#fdfefe; padding:10px; border-radius:6px; border:1px solid #e0e6ed; font-size:0.85rem;">
                 <strong style="color:#7f8c8d; display:block; margin-bottom:5px;"><i class="fas fa-box-open"></i> รายการที่ขอจัดซื้อ/จัดจ้าง:</strong>
@@ -496,6 +501,9 @@ function renderDisbursementDashboard(projects, allDisbursements) {
             
             
             let statusBarHtml = generateStatusStepper(h.status);
+            let clearanceBarHtml = (typeof generateClearanceStepper === 'function')
+                ? generateClearanceStepper(h.status, h.reconStatus, h.supplyDocStatus, h.actualAmount)
+                : '';
             
             // 🌟 2. เปลี่ยนโครงสร้างจาก 5 คอลัมน์ เป็น 1 คอลัมน์ (แบบการ์ดซ้อน)
             html += `
@@ -516,19 +524,20 @@ function renderDisbursementDashboard(projects, allDisbursements) {
                                 <div style="font-weight:bold; color:#c0392b; font-size: 1.3rem;">
                                     ${displayTotal.toLocaleString(undefined, {minimumFractionDigits: 2})} <span style="font-size:0.9rem; color:#7f8c8d;">บาท</span>
                                 </div>
-                                <!-- ป้ายสถานะกระทบยอด (เคลียร์บิล) -->
-                                <span style="background:${reconBadgeColor}; color:white; padding:3px 10px; border-radius:12px; font-size:0.75rem; display:inline-block; margin-top:4px;">
-                                    ${h.reconStatus}
+                                <!-- ป้ายสถานะเคลียร์บิล/เบิกจ่าย -->
+                                <span style="background:${reconBadgeColor}; color:white; padding:3px 10px; border-radius:12px; font-size:0.75rem; font-weight:bold; display:inline-block; margin-top:4px;">
+                                    ${reconBadgeLabel}
                                 </span>
                             </div>
                         </div>
 
-                        <!-- 🌟 ส่วนที่ 3: แถบ Progress Bar สถานะเอกสาร (ผง.2) 🌟 -->
-                        <div style="margin: 15px 0; background: #fcfcfc; padding: 10px; border-radius: 8px; border: 1px dashed #d9e2ec;">
-                            <div style="text-align: center; font-size: 0.85rem; color: #34495e; font-weight: bold; margin-bottom: 5px;">
-                                สถานะปัจจุบัน: <span style="color: ${statusBg};">${h.status}</span>
+                        <!-- 🌟 ส่วนที่ 3: แถบ Progress Bar 2 ช่วง (ขออนุมัติ ผง.2 + เบิกจ่ายและเคลียร์บิล) 🌟 -->
+                        <div style="margin: 15px 0; background: #fcfcfc; padding: 12px; border-radius: 8px; border: 1px dashed #d9e2ec;">
+                            <div style="text-align: center; font-size: 0.84rem; color: #34495e; font-weight: bold; margin-bottom: 4px;">
+                                ช่วงที่ 1 — ขออนุมัติ ผง.2: <span style="color: ${statusBg};">${h.status}</span>
                             </div>
                             ${statusBarHtml}
+                            ${clearanceBarHtml}
                         </div>
 
                         <!-- ส่วนล่าง: รายละเอียดพัสดุ และ กลุ่มปุ่มจัดการ -->

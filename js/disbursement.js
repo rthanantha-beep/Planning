@@ -2863,6 +2863,234 @@ function generateStatusStepper(status) {
 }
 
 
+// ==========================================
+// 🌟 ฟังก์ชันสร้างไทม์ไลน์ช่วงที่ 2: เบิกจ่ายและเคลียร์บิล (4 ด่านหลัง ผอ. อนุมัติ)
+//    ด่าน 1: รอแนบบิล -> ด่าน 2: รอเบิกจ่าย (พัสดุ) -> ด่าน 3: รอกระทบยอด (บัญชี) -> ด่าน 4: กระทบยอดสำเร็จ
+// ==========================================
+function isDisbApprovedByDirector_(status, reconStatus) {
+    const st = String(status || '').trim();
+    const rc = String(reconStatus || '').trim();
+    const isRejectedOrCancel = st.includes('ส่งกลับ') || st.includes('ไม่อนุมัติ') || st.includes('ไม่ผ่าน') || st.includes('ยกเลิก') || st === 'แบบร่าง';
+    if (isRejectedOrCancel) return false;
+    return (
+        st.includes('รอแนบบิล') ||
+        st.includes('รอกระทบยอด') ||
+        st.includes('กระทบยอดแล้ว') ||
+        rc === 'รอกระทบยอด' ||
+        rc.includes('กระทบยอดแล้ว') ||
+        (st.includes('อนุมัติ') && !st.includes('รอเจ้าของ'))
+    );
+}
+
+function getClearanceStageInfo_(reconStatus, supplyDocStatus) {
+    const rc = String(reconStatus || '').trim();
+    const sup = String(supplyDocStatus || '').trim();
+
+    if (rc.includes('กระทบยอดแล้ว') || rc.includes('เสร็จสิ้น')) {
+        return {
+            stage: 5,
+            badgeText: 'กระทบยอดสำเร็จ',
+            badgeColor: '#27ae60',
+            isSupplyHold: false,
+            hintHtml: ''
+        };
+    }
+
+    const isSupplyDone = sup.includes('เสร็จสิ้น') || sup.includes('ทำเอกสารแล้ว') || sup.includes('เบิกจ่ายแล้ว');
+    const isSupplyHold = sup.includes('รอบิลเพิ่มเติม');
+
+    if (rc === 'รอกระทบยอด') {
+        if (isSupplyDone) {
+            return {
+                stage: 3,
+                badgeText: 'รอกระทบยอด (บัญชี)',
+                badgeColor: '#8e44ad',
+                isSupplyHold: false,
+                hintHtml: `<div style="margin-top:8px; padding:6px 10px; border-radius:6px; background:#f5eef8; border:1px solid #d2b4de; color:#6c3483; font-size:0.8rem; text-align:center;">
+                  <i class="fas fa-calculator"></i> งานพัสดุจัดทำเอกสารเบิกจ่ายแล้ว — อยู่ระหว่างงานบัญชีตรวจสอบกระทบยอด
+                </div>`
+            };
+        }
+        if (isSupplyHold) {
+            return {
+                stage: 1,
+                badgeText: 'พัสดุขอแนบบิลเพิ่ม',
+                badgeColor: '#e67e22',
+                isSupplyHold: true,
+                hintHtml: `<div style="margin-top:8px; padding:7px 10px; border-radius:6px; background:#fff3e0; border:1.5px solid #f39c12; color:#b95800; font-size:0.82rem; font-weight:bold; text-align:center;">
+                  <i class="fas fa-exclamation-triangle"></i> งานพัสดุแจ้ง "รอบิลเพิ่มเติม" — กรุณากดปุ่ม "แนบบิลเพิ่ม" หรือ "แก้ไขบิล" ด้านล่างครับ
+                </div>`
+            };
+        }
+        return {
+            stage: 2,
+            badgeText: 'รอเบิกจ่าย (พัสดุ)',
+            badgeColor: '#2980b9',
+            isSupplyHold: false,
+            hintHtml: `<div style="margin-top:8px; padding:6px 10px; border-radius:6px; background:#eaf2f8; border:1px solid #aed6f1; color:#1f618d; font-size:0.8rem; text-align:center;">
+              <i class="fas fa-box-open"></i> แนบบิลเรียบร้อยแล้ว — อยู่ระหว่างงานพัสดุจัดทำเอกสารเบิกจ่าย (ยังสามารถแนบเพิ่ม/แก้ไขบิลได้)
+            </div>`
+        };
+    }
+
+    return {
+        stage: 1,
+        badgeText: 'รอแนบบิล',
+        badgeColor: '#e67e22',
+        isSupplyHold: false,
+        hintHtml: `<div style="margin-top:8px; padding:7px 10px; border-radius:6px; background:#fff3e0; border:1.5px solid #f39c12; color:#c0392b; font-size:0.83rem; font-weight:bold; text-align:center;">
+          <i class="fas fa-camera"></i> ถึงคิวเจ้าของโครงการ! กรุณาแนบบิลหรือแจ้งผลดำเนินการที่ปุ่มสีส้มด้านล่าง เพื่อให้พัสดุดำเนินการเบิกจ่ายต่อ
+        </div>`
+    };
+}
+
+function generateClearanceStepper(status, reconStatus, supplyDocStatus, actualAmount) {
+    if (!isDisbApprovedByDirector_(status, reconStatus)) return '';
+
+    const info = getClearanceStageInfo_(reconStatus, supplyDocStatus);
+    const step = info.stage; // 1=รอแนบบิล, 2=รอเบิกจ่าย, 3=รอกระทบยอด, 5=กระทบยอดสำเร็จครบ
+
+    const stepsData = [
+        { id: 1, label: 'รอแนบบิล', sub: 'เจ้าของโครงการ', icon: 'fas fa-camera' },
+        { id: 2, label: 'รอเบิกจ่าย', sub: 'งานพัสดุ', icon: 'fas fa-file-invoice-dollar' },
+        { id: 3, label: 'รอกระทบยอด', sub: 'งานบัญชี', icon: 'fas fa-calculator' },
+        { id: 4, label: 'กระทบยอดสำเร็จ', sub: 'ปิดรายการ', icon: 'fas fa-check-double' }
+    ];
+
+    let progressWidth = 0;
+    if (step >= 5) progressWidth = 75;
+    else if (step === 3) progressWidth = 50;
+    else if (step === 2) progressWidth = 25;
+    else progressWidth = 0;
+
+    let lineColor = step >= 5 ? '#27ae60' : (step === 1 ? '#e67e22' : '#2980b9');
+    let actualTag = (Number(actualAmount) > 0)
+        ? `<span style="background:#eafaf1; color:#1e8449; border:1px solid #a9dfbf; padding:1px 8px; border-radius:10px; font-size:0.75rem; font-weight:bold; margin-left:6px;">ยอดบิลจริง ${Number(actualAmount).toLocaleString('en-US', {minimumFractionDigits:2})} บ.</span>`
+        : '';
+
+    let html = `
+      <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed #cbd5e1;">
+        <div style="text-align: center; font-size: 0.82rem; color: #34495e; font-weight: bold; margin-bottom: 4px;">
+          <i class="fas fa-receipt" style="color:${info.badgeColor};"></i> ช่วงที่ 2 — ความคืบหน้าเบิกจ่ายและเคลียร์บิล:
+          <span style="color:${info.badgeColor};">${info.badgeText}</span>${actualTag}
+        </div>
+        <div style="display:flex; justify-content:space-between; position:relative; margin: 12px 0 6px 0; max-width: 100%; overflow-x: auto; padding-bottom: 4px;">
+          <div style="position:absolute; top:17px; left:12.5%; right:12.5%; height:4px; background:#ecf0f1; z-index:1; border-radius:2px;"></div>
+          <div style="position:absolute; top:17px; left:12.5%; width:${progressWidth}%; height:4px; background:${lineColor}; z-index:1; transition: 0.5s ease; border-radius:2px;"></div>`;
+
+    stepsData.forEach((s) => {
+        let bgColor = '#fff', borderColor = '#d9e2ec', iconColor = '#bdc3c7', labelColor = '#95a5a6', subColor = '#b0bec5';
+        let displayIcon = s.icon;
+        let shadow = 'none';
+
+        if (step >= 5) {
+            bgColor = '#27ae60'; borderColor = '#27ae60'; iconColor = '#fff'; labelColor = '#27ae60'; subColor = '#27ae60';
+            displayIcon = s.id === 4 ? 'fas fa-check-double' : 'fas fa-check';
+        } else if (s.id < step) {
+            bgColor = '#27ae60'; borderColor = '#27ae60'; iconColor = '#fff'; labelColor = '#27ae60'; subColor = '#7f8c8d';
+            displayIcon = 'fas fa-check';
+        } else if (s.id === step) {
+            if (s.id === 1) {
+                bgColor = '#fff3e0'; borderColor = '#e67e22'; iconColor = '#d35400'; labelColor = '#d35400'; subColor = '#c0392b';
+                shadow = '0 0 0 4px rgba(230, 126, 34, 0.25)';
+            } else if (s.id === 2) {
+                bgColor = '#eaf2f8'; borderColor = '#2980b9'; iconColor = '#2980b9'; labelColor = '#2980b9'; subColor = '#5d6d7e';
+                shadow = '0 0 0 4px rgba(41, 128, 185, 0.2)';
+            } else {
+                bgColor = '#f5eef8'; borderColor = '#8e44ad'; iconColor = '#8e44ad'; labelColor = '#8e44ad'; subColor = '#5d6d7e';
+                shadow = '0 0 0 4px rgba(142, 68, 173, 0.2)';
+            }
+        }
+
+        html += `
+          <div style="position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; flex:1; min-width:70px;">
+            <div style="width:36px; height:36px; border-radius:50%; background:${bgColor}; border:3px solid ${borderColor}; display:flex; justify-content:center; align-items:center; color:${iconColor}; font-size:14px; box-shadow:${shadow}; transition:0.3s; background-clip:padding-box;">
+              <i class="${displayIcon}"></i>
+            </div>
+            <div style="font-size:0.76rem; font-weight:bold; color:${labelColor}; margin-top:5px; text-align:center; font-family:'Kanit'; line-height:1.15;">${s.label}</div>
+            <div style="font-size:0.66rem; color:${subColor}; text-align:center; font-family:'Kanit'; margin-top:1px;">${s.sub}</div>
+          </div>`;
+    });
+
+    html += `</div>${info.hintHtml}</div>`;
+    return html;
+}
+
+
+// ==========================================
+// 🌟 แถบสรุปความคืบหน้าเคลียร์บิลระดับโครงการ (บนหัวการ์ดโครงการ)
+// ==========================================
+function buildProjectClearanceSummaryBar(projHistory, allocatedBudget) {
+    if (!Array.isArray(projHistory) || projHistory.length === 0) return '';
+
+    const activeReqs = projHistory.filter(h => {
+        const st = String(h.status || '').trim();
+        return st !== 'แบบร่าง' && !st.includes('ยกเลิก') && !st.includes('ไม่อนุมัติ');
+    });
+    if (activeReqs.length === 0) return '';
+
+    let waitingApproval = 0;
+    let waitingBill = 0;
+    let waitingSupply = 0;
+    let waitingRecon = 0;
+    let reconciled = 0;
+    let totalActualCleared = 0;
+
+    activeReqs.forEach(h => {
+        if (!isDisbApprovedByDirector_(h.status, h.reconStatus)) {
+            waitingApproval++;
+            return;
+        }
+        const info = getClearanceStageInfo_(h.reconStatus, h.supplyDocStatus);
+        if (info.stage >= 5) {
+            reconciled++;
+            totalActualCleared += (Number(h.actualAmount) || Number(h.grandTotal) || Number(h.total) || 0);
+        } else if (info.stage === 3) {
+            waitingRecon++;
+        } else if (info.stage === 2) {
+            waitingSupply++;
+        } else {
+            waitingBill++;
+        }
+    });
+
+    const totalActive = activeReqs.length;
+    const pct = Math.round((reconciled / totalActive) * 100);
+    const allCleared = (reconciled === totalActive);
+
+    const pills = [];
+    if (waitingApproval > 0) pills.push(`<span style="background:#eef2f7; color:#566573; padding:2px 8px; border-radius:10px; font-size:0.75rem; font-weight:600;">รออนุมัติ ผง.2: ${waitingApproval}</span>`);
+    if (waitingBill > 0) pills.push(`<span style="background:#fff3e0; color:#d35400; border:1px solid #f5b041; padding:2px 8px; border-radius:10px; font-size:0.75rem; font-weight:bold;"><i class="fas fa-camera"></i> รอแนบบิล: ${waitingBill}</span>`);
+    if (waitingSupply > 0) pills.push(`<span style="background:#eaf2f8; color:#2471a3; padding:2px 8px; border-radius:10px; font-size:0.75rem; font-weight:600;">รอเบิกจ่าย: ${waitingSupply}</span>`);
+    if (waitingRecon > 0) pills.push(`<span style="background:#f5eef8; color:#6c3483; padding:2px 8px; border-radius:10px; font-size:0.75rem; font-weight:600;">รอกระทบยอด: ${waitingRecon}</span>`);
+
+    const rightBadge = allCleared
+        ? `<span style="background:#27ae60; color:#fff; padding:4px 11px; border-radius:14px; font-size:0.78rem; font-weight:bold; display:inline-flex; align-items:center; gap:5px;"><i class="fas fa-check-circle"></i> เคลียร์บิลครบทุกคำขอ — พร้อมทำรายงานผล</span>`
+        : (waitingBill > 0
+            ? `<span style="background:#e67e22; color:#fff; padding:4px 11px; border-radius:14px; font-size:0.78rem; font-weight:bold; display:inline-flex; align-items:center; gap:5px;"><i class="fas fa-bell"></i> มี ${waitingBill} คำขอที่รอคุณแนบบิล</span>`
+            : `<span style="background:#3498db; color:#fff; padding:4px 11px; border-radius:14px; font-size:0.78rem; font-weight:bold;">กำลังดำเนินการเคลียร์บิล</span>`);
+
+    const actualTxt = totalActualCleared > 0
+        ? ` <span style="color:#566573; font-weight:normal;">(กระทบยอดจริงแล้ว ${totalActualCleared.toLocaleString()} / ${Number(allocatedBudget || 0).toLocaleString()} บ.)</span>`
+        : '';
+
+    return `
+      <div style="background:${allCleared ? '#eafaf1' : (waitingBill > 0 ? '#fffaf2' : '#f8fafc')}; padding:11px 20px; border-bottom:1px solid #d9e2ec; font-size:0.86rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+          <div style="font-weight:bold; color:#2c3e50;">
+            <i class="fas fa-tasks" style="color:${allCleared ? '#27ae60' : '#e67e22'};"></i>
+            ความคืบหน้าเคลียร์บิลโครงการ: <span style="color:${allCleared ? '#1e8449' : '#2980b9'};">กระทบยอดแล้ว ${reconciled}/${totalActive} คำขอ (${pct}%)</span>${actualTxt}
+          </div>
+          ${rightBadge}
+        </div>
+        <div style="width:100%; height:7px; background:#e2e8f0; border-radius:10px; overflow:hidden; margin-bottom:${pills.length ? '7px' : '0'};">
+          <div style="width:${pct}%; height:100%; background:${allCleared ? '#27ae60' : '#3498db'}; border-radius:10px; transition:width 0.4s ease;"></div>
+        </div>
+        ${pills.length ? `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">${pills.join('')}</div>` : ''}
+      </div>`;
+}
+
+
    // ==========================================
    // 🌟 ฟังก์ชันย่อย: เช็คเอกสารค้างเกินกำหนด (SLA)
    // ==========================================
