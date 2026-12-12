@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js?v=20261210-3"></script>
+  <script src="./gas-bridge.js?v=20261212-1"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
@@ -763,7 +763,7 @@
         window.open('help.html?topic=' + encodeURIComponent(t) + '&from=mobile', '_blank');
         return;
       }
-      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261210-3';
+      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261212-1';
       if (iframe.dataset.loadedUrl !== embedUrl) {
         iframe.src = embedUrl;
         iframe.dataset.loadedUrl = embedUrl;
@@ -958,20 +958,22 @@
                  }
              }
 
-             // 🌟 1. ดึงแถบ Progress Bar มาใช้
+             // 🌟 1. ดึงแถบ Progress Bar 2 ช่วง (ช่วงที่ 1 ขออนุมัติ + ช่วงที่ 2 เบิกจ่ายและเคลียร์บิล)
              let statusBarHtml = generateStatusStepper(r.status);
+             let clearanceBarHtml = generateClearanceStepperMobile(r.status, r.originalStatus, r.reconStatus, r.supplyDocStatus, r.actualAmount);
 
-             // 🌟 2. วาดการ์ดใหม่ที่สอดไส้ Progress Bar ตรงกลาง
+             // 🌟 2. วาดการ์ดใหม่ที่สอดไส้ Progress Bar 2 ช่วง
              reqHtml += `
                <div class="card myrequest">
                  <div style="font-size: 0.75rem; color: #8e44ad; font-weight:bold; margin-bottom: 5px;">รหัสคำขอ: ${r.reqId}</div>
                  <div style="font-weight: bold; font-size: 1.05rem; color: #2c3e50; line-height: 1.3;">${r.projectName}</div>
                  <div style="font-size: 1rem; color: #c0392b; font-weight:bold; margin-top: 8px;"><i class="fas fa-coins"></i> ยอดเบิก: ${Number(r.total || 0).toLocaleString()} ฿</div>
                  
-                 <!-- 🌟 ส่วนที่เพิ่มใหม่: แถบสถานะ -->
-                 <div style="margin-top: 12px; padding: 10px; background: #fdfefe; border: 1px dashed #ecf0f1; border-radius: 8px; font-size: 0.85rem; text-align: center;">
-                    สถานะ: <span style="color: ${statusColor}; font-weight:bold;">${r.status}</span>
+                 <!-- 🌟 ส่วนที่เพิ่มใหม่: แถบสถานะ 2 ช่วง -->
+                 <div style="margin-top: 12px; padding: 10px; background: #fdfefe; border: 1px dashed #d9e2ec; border-radius: 8px; font-size: 0.82rem; text-align: center;">
+                    <div style="font-weight:bold; color:#34495e;">ช่วงที่ 1: <span style="color: ${statusColor};">${r.status}</span></div>
                     ${statusBarHtml}
+                    ${clearanceBarHtml}
                  </div>
                  
                  <div style="display:flex; gap:8px;">${actionButtonsHtml}</div>
@@ -3700,6 +3702,123 @@ function generateStatusStepper(status) {
     html += `</div>`;
     return html;
 }
+
+// ==========================================
+// 🌟 ไทม์ไลน์ช่วงที่ 2 สำหรับมือถือ: รอแนบบิล -> รอเบิกจ่าย -> รอกระทบยอด -> กระทบยอดสำเร็จ
+// ==========================================
+function generateClearanceStepperMobile(status, originalStatus, reconStatus, supplyDocStatus, actualAmount) {
+    const st = String(status || '');
+    const orig = String(originalStatus || '');
+    const rc = String(reconStatus || '').trim();
+    const sup = String(supplyDocStatus || '').trim();
+
+    const isRejectedOrCancel = st.includes('ส่งกลับ') || st.includes('ไม่อนุมัติ') || st.includes('ไม่ผ่าน') || st.includes('ยกเลิก') || st === 'แบบร่าง';
+    if (isRejectedOrCancel) return '';
+
+    const isApproved = (
+        st.includes('รอแนบบิล') || st.includes('รอกระทบยอด') || st.includes('กระทบยอดแล้ว') || st.includes('เสร็จสิ้น') ||
+        orig.includes('อนุมัติเบิกจ่าย') || rc === 'รอกระทบยอด' || rc.includes('กระทบยอดแล้ว') ||
+        (st.includes('อนุมัติ') && !st.includes('รอเจ้าของ'))
+    );
+    if (!isApproved) return '';
+
+    let cStep = 1;
+    let stageLabel = 'รอแนบบิล';
+    let stageColor = '#e67e22';
+    let hintHtml = '';
+
+    const isReconDone = rc.includes('กระทบยอดแล้ว') || rc.includes('เสร็จสิ้น') || st.includes('กระทบยอดแล้ว');
+    const isSupplyDone = sup.includes('เสร็จสิ้น') || sup.includes('ทำเอกสารแล้ว') || sup.includes('เบิกจ่ายแล้ว');
+    const isSupplyHold = sup.includes('รอบิลเพิ่มเติม');
+
+    if (isReconDone) {
+        cStep = 5;
+        stageLabel = 'กระทบยอดสำเร็จ';
+        stageColor = '#27ae60';
+    } else if (rc === 'รอกระทบยอด' || st.includes('รอกระทบยอด')) {
+        if (isSupplyDone) {
+            cStep = 3;
+            stageLabel = 'รอกระทบยอด (บัญชี)';
+            stageColor = '#8e44ad';
+            hintHtml = `<div style="margin-top:6px; background:#f5eef8; border:1px solid #d2b4de; color:#6c3483; padding:5px 8px; border-radius:6px; font-size:0.74rem;">พัสดุทำเอกสารเบิกจ่ายแล้ว — รอบัญชีกระทบยอด</div>`;
+        } else if (isSupplyHold) {
+            cStep = 1;
+            stageLabel = 'พัสดุขอแนบบิลเพิ่ม';
+            stageColor = '#e67e22';
+            hintHtml = `<div style="margin-top:6px; background:#fff3e0; border:1.5px solid #f39c12; color:#c0392b; padding:5px 8px; border-radius:6px; font-size:0.74rem; font-weight:bold;"><i class="fas fa-exclamation-triangle"></i> พัสดุแจ้งรอบิลเพิ่มเติม กรุณากด "แนบเพิ่ม" ด้านล่าง</div>`;
+        } else {
+            cStep = 2;
+            stageLabel = 'รอเบิกจ่าย (พัสดุ)';
+            stageColor = '#2980b9';
+            hintHtml = `<div style="margin-top:6px; background:#eaf2f8; border:1px solid #aed6f1; color:#1f618d; padding:5px 8px; border-radius:6px; font-size:0.74rem;">แนบบิลแล้ว — รอพัสดุจัดทำเอกสารเบิกจ่าย</div>`;
+        }
+    } else {
+        cStep = 1;
+        stageLabel = 'รอแนบบิล';
+        stageColor = '#e67e22';
+        hintHtml = `<div style="margin-top:6px; background:#fff3e0; border:1.5px solid #f39c12; color:#c0392b; padding:5px 8px; border-radius:6px; font-size:0.75rem; font-weight:bold;"><i class="fas fa-camera"></i> ถึงคิวคุณแล้ว! กรุณากดปุ่ม "แนบบิล" ด้านล่าง</div>`;
+    }
+
+    const stepsData = [
+        { id: 1, label: 'รอแนบบิล', icon: 'fas fa-camera' },
+        { id: 2, label: 'รอเบิกจ่าย', icon: 'fas fa-file-invoice-dollar' },
+        { id: 3, label: 'รอกระทบยอด', icon: 'fas fa-calculator' },
+        { id: 4, label: 'สำเร็จ', icon: 'fas fa-check-double' }
+    ];
+
+    let progressWidth = cStep >= 5 ? 75 : (cStep === 3 ? 50 : (cStep === 2 ? 25 : 0));
+    let lineColor = cStep >= 5 ? '#27ae60' : (cStep === 1 ? '#e67e22' : '#2980b9');
+    let actualTag = Number(actualAmount) > 0
+        ? `<div style="font-size:0.72rem; color:#1e8449; margin-top:2px;">ยอดบิลจริง: <b>${Number(actualAmount).toLocaleString()} ฿</b></div>`
+        : '';
+
+    let html = `
+      <div style="margin-top:10px; padding-top:9px; border-top:1px dashed #cbd5e1;">
+        <div style="font-size:0.78rem; font-weight:bold; color:#34495e;">
+          ช่วงที่ 2: <span style="color:${stageColor};">${stageLabel}</span>
+        </div>
+        ${actualTag}
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; position:relative; margin:11px 0 6px 0; width:100%; flex-wrap:nowrap; overflow:hidden;">
+          <div style="position:absolute; top:13px; left:12.5%; right:12.5%; height:3px; background:#ecf0f1; z-index:1; border-radius:2px;"></div>
+          <div style="position:absolute; top:13px; left:12.5%; width:${progressWidth}%; height:3px; background:${lineColor}; z-index:1; transition:0.5s ease; border-radius:2px;"></div>`;
+
+    stepsData.forEach((s) => {
+        let bgColor = '#fff', borderColor = '#d9e2ec', iconColor = '#bdc3c7', labelColor = '#95a5a6';
+        let displayIcon = s.icon;
+        let shadow = 'none';
+
+        if (cStep >= 5) {
+            bgColor = '#27ae60'; borderColor = '#27ae60'; iconColor = '#fff'; labelColor = '#27ae60';
+            displayIcon = s.id === 4 ? 'fas fa-check-double' : 'fas fa-check';
+        } else if (s.id < cStep) {
+            bgColor = '#27ae60'; borderColor = '#27ae60'; iconColor = '#fff'; labelColor = '#27ae60';
+            displayIcon = 'fas fa-check';
+        } else if (s.id === cStep) {
+            if (s.id === 1) {
+                bgColor = '#fff3e0'; borderColor = '#e67e22'; iconColor = '#d35400'; labelColor = '#d35400';
+                shadow = '0 0 0 3px rgba(230,126,34,0.28)';
+            } else if (s.id === 2) {
+                bgColor = '#eaf2f8'; borderColor = '#2980b9'; iconColor = '#2980b9'; labelColor = '#2980b9';
+                shadow = '0 0 0 3px rgba(41,128,185,0.22)';
+            } else {
+                bgColor = '#f5eef8'; borderColor = '#8e44ad'; iconColor = '#8e44ad'; labelColor = '#8e44ad';
+                shadow = '0 0 0 3px rgba(142,68,173,0.22)';
+            }
+        }
+
+        html += `
+          <div style="position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; flex:1; min-width:0;">
+            <div style="width:28px; height:28px; border-radius:50%; background:${bgColor}; border:2px solid ${borderColor}; display:flex; justify-content:center; align-items:center; color:${iconColor}; font-size:11px; box-shadow:${shadow}; background-clip:padding-box;">
+              <i class="${displayIcon}"></i>
+            </div>
+            <div style="font-size:0.65rem; font-weight:bold; color:${labelColor}; margin-top:4px; text-align:center; font-family:'Kanit'; line-height:1.1;">${s.label}</div>
+          </div>`;
+    });
+
+    html += `</div>${hintHtml}</div>`;
+    return html;
+}
+
 function openMobileRecallModal(reqId) {
   Swal.fire({
     title: '<i class="fas fa-undo-alt" style="color:#e67e22;"></i> ระงับ / ดึงคำขอกลับ',
