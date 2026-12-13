@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js?v=20261212-1"></script>
+  <script src="./gas-bridge.js?v=20261213-1"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
@@ -763,7 +763,7 @@
         window.open('help.html?topic=' + encodeURIComponent(t) + '&from=mobile', '_blank');
         return;
       }
-      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261212-1';
+      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261213-1';
       if (iframe.dataset.loadedUrl !== embedUrl) {
         iframe.src = embedUrl;
         iframe.dataset.loadedUrl = embedUrl;
@@ -1393,30 +1393,58 @@ function calcExpectedForSelectedMob_(selectedSet, linkableItems, reqVatAmount, t
   return itemsSum;
 }
 
-function buildMobBillCompareHtml_(selectedSet, linkableItems, billAmountRaw, extraItemsRaw, reqVatAmount) {
+function calcMobBillExpectedStats_(selectedSet, linkableItems, extraRowsOrStr, reqVatAmount) {
   const itemTotalMap = {};
   (linkableItems || []).forEach(it => { itemTotalMap[it.name] = getMobItemTotal_(it); });
 
-  let expectedSum = 0;
-  let selectedCount = 0;
+  let selSum = 0;
+  let selCount = 0;
   if (selectedSet && typeof selectedSet.forEach === 'function') {
     selectedSet.forEach(name => {
-      selectedCount++;
-      expectedSum += (itemTotalMap[name] || 0);
+      selCount++;
+      selSum += (itemTotalMap[name] || 0);
     });
   }
-  expectedSum = Number(expectedSum.toFixed(2));
-  const hasExtra = String(extraItemsRaw || '').split(',').map(s => s.trim()).filter(Boolean).length > 0;
+  selSum = Number(selSum.toFixed(2));
+
+  let extraSum = 0;
+  let extraCount = 0;
+  let hasLegacyExtraStr = false;
+  if (Array.isArray(extraRowsOrStr)) {
+    extraRowsOrStr.forEach(er => {
+      const nm = String(er && er.name || '').trim();
+      const q = parseFloat(er && er.qty) || 0;
+      const p = parseFloat(er && er.price) || 0;
+      if (nm || p > 0) {
+        extraCount++;
+        extraSum += q * p;
+      }
+    });
+    extraSum = Number(extraSum.toFixed(2));
+  } else if (typeof extraRowsOrStr === 'string') {
+    const arr = extraRowsOrStr.split(',').map(s => s.trim()).filter(Boolean);
+    extraCount = arr.length;
+    hasLegacyExtraStr = extraCount > 0;
+  }
+
+  const allSelected = (linkableItems || []).length > 0 && selCount === (linkableItems || []).length;
+  const vatIncluded = (allSelected && (Number(reqVatAmount) || 0) > 0) ? (Number(reqVatAmount) || 0) : 0;
+  const expectedSum = Number((selSum + extraSum + vatIncluded).toFixed(2));
+  return { selCount, selSum, extraCount, extraSum, vatIncluded, expectedSum, hasLegacyExtraStr };
+}
+
+function buildMobBillCompareHtml_(selectedSet, linkableItems, billAmountRaw, extraRowsOrStr, reqVatAmount) {
+  const st = calcMobBillExpectedStats_(selectedSet, linkableItems, extraRowsOrStr, reqVatAmount);
   const billAmt = parseFloat(billAmountRaw);
   const hasBillAmt = !isNaN(billAmt) && billAmt > 0;
 
-  if (selectedCount === 0 && !hasExtra) {
+  if (st.selCount === 0 && st.extraCount === 0) {
     return `<div style="margin-top:8px; padding:8px 10px; border-radius:9px; background:#f8fafc; border:1px dashed #cbd5e1; font-size:0.78rem; color:#64748b;">
-      <i class="fas fa-balance-scale"></i> แตะเลือกรายการด้านล่างเพื่อเทียบยอดที่ขอไว้กับยอดจ่ายจริง
+      <i class="fas fa-balance-scale"></i> แตะเลือกรายการด้านล่าง หรือเพิ่มรายการทำเพิ่ม เพื่อเทียบยอดกับบิลจริง
     </div>`;
   }
 
-  if (selectedCount === 0 && hasExtra) {
+  if (st.selCount === 0 && st.hasLegacyExtraStr) {
     return `<div style="margin-top:8px; padding:8px 10px; border-radius:9px; background:#f5eef8; border:1px solid #d2b4de; font-size:0.8rem; color:#6c3483;">
       <i class="fas fa-plus-circle"></i> เชื่อมโยงเฉพาะ <b>รายการเพิ่มเติมที่ไม่ได้ขออนุมัติไว้</b>${hasBillAmt ? ` — ยอดจริง <b>${fmtMobMoney2_(billAmt)} บ.</b>` : ''}
     </div>`;
@@ -1427,7 +1455,7 @@ function buildMobBillCompareHtml_(selectedSet, linkableItems, billAmountRaw, ext
   let boxBorder = '#cbd5e1';
 
   if (hasBillAmt) {
-    const diff = Number((billAmt - expectedSum).toFixed(2));
+    const diff = Number((billAmt - st.expectedSum).toFixed(2));
     if (Math.abs(diff) < 0.01) {
       boxBg = '#eafaf1'; boxBorder = '#82e0aa';
       statusBadge = `<span style="background:#27ae60; color:#fff; padding:2px 8px; border-radius:10px; font-size:0.76rem; font-weight:700;"><i class="fas fa-check"></i> ตรงยอดพอดี</span>`;
@@ -1436,20 +1464,55 @@ function buildMobBillCompareHtml_(selectedSet, linkableItems, billAmountRaw, ext
       statusBadge = `<span style="background:#16a085; color:#fff; padding:2px 8px; border-radius:10px; font-size:0.76rem; font-weight:700;">↓ ประหยัดลง ${fmtMobMoney2_(Math.abs(diff))} บ.</span>`;
     } else {
       boxBg = '#fff4e5'; boxBorder = '#f5b041';
-      statusBadge = `<span style="background:#e67e22; color:#fff; padding:2px 8px; border-radius:10px; font-size:0.76rem; font-weight:700;">⚠ สูงกว่าที่ขอ +${fmtMobMoney2_(diff)} บ.</span>`;
+      statusBadge = `<span style="background:#e67e22; color:#fff; padding:2px 8px; border-radius:10px; font-size:0.76rem; font-weight:700;">⚠ สูงกว่าผลรวมรายการ +${fmtMobMoney2_(diff)} บ.</span>`;
     }
   }
 
-  const vatNote = (Number(reqVatAmount) || 0) > 0
+  const extraTag = st.extraCount > 0
+    ? (st.hasLegacyExtraStr
+        ? ' <span style="color:#8e44ad; font-weight:600;">(+เพิ่มเติม)</span>'
+        : ` <span style="color:#8e44ad; font-weight:600;">(+ทำเพิ่ม ${st.extraCount} รายการ = ${fmtMobMoney2_(st.extraSum)} บ.)</span>`)
+    : '';
+
+  const vatNote = (Number(reqVatAmount) || 0) > 0 && st.vatIncluded === 0
     ? `<div style="font-size:0.72rem; color:#7f8c8d; margin-top:4px;">* ยอดขอรายรายการยังไม่รวม VAT ของคำขอนี้ (${fmtMobMoney2_(reqVatAmount)} บ.)</div>`
     : '';
 
   return `<div style="margin-top:8px; padding:9px 11px; border-radius:10px; background:${boxBg}; border:1.5px solid ${boxBorder};">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:0.82rem;">
-      <span style="color:#334155;">ยอดขอไว้ (${selectedCount} รายการ): <b style="color:#1e293b;">${fmtMobMoney2_(expectedSum)} บ.</b>${hasExtra ? ' <span style="color:#8e44ad; font-weight:600;">(+เพิ่มเติม)</span>' : ''}</span>
+      <span style="color:#334155;">รวมรายการที่ผูกไว้ (${st.selCount + st.extraCount} รายการ): <b style="color:#1e293b;">${fmtMobMoney2_(st.expectedSum)} บ.</b>${extraTag}</span>
       ${statusBadge}
     </div>
     ${vatNote}
+  </div>`;
+}
+
+function buildMobOverageGuardHtml_(bill, linkableItems, reqVatAmount) {
+  const billAmt = parseFloat(bill.amount);
+  if (isNaN(billAmt) || billAmt <= 0) return '';
+  const st = calcMobBillExpectedStats_(bill.selectedItems, linkableItems, bill.extraRows || [], reqVatAmount);
+  if (st.selCount === 0 && st.extraCount === 0) return '';
+  const diff = Number((billAmt - st.expectedSum).toFixed(2));
+  if (diff <= 1) return '';
+
+  const checked = bill.priceIncreaseConfirmed ? 'checked' : '';
+  return `<div style="margin-top:8px; padding:10px 12px; border-radius:10px; background:#fff8eb; border:1.5px solid #f39c12; font-size:0.82rem; color:#7e5109;">
+    <div style="font-weight:700; color:#c0392b; margin-bottom:7px; line-height:1.4;">
+      <i class="fas fa-exclamation-triangle"></i> ยอดบิลจริงสูงกว่าผลรวมรายการอยู่ <b>+${fmtMobMoney2_(diff)} บ.</b> โปรดระบุสาเหตุ (เพื่อให้งานพัสดุดึงรายการลง Excel/e-GP ได้ครบ):
+    </div>
+    <div style="display:flex; flex-direction:column; gap:7px;">
+      <button type="button" class="bw-add-extra-row" data-id="${bill.id}" style="width:100%; min-height:42px; background:#8e44ad; color:#fff; border:none; border-radius:9px; font-family:'Kanit'; font-size:0.86rem; font-weight:700; cursor:pointer;">
+        <i class="fas fa-plus-circle"></i> มีรายการทำเพิ่ม / ซื้อเพิ่ม (แตะเพิ่มรายการ)
+      </button>
+      <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:9px; background:#fff; border:1px solid #f5cba7; cursor:pointer; font-weight:600; color:#7e5109;">
+        <input type="checkbox" class="bw-chk-price-up" data-id="${bill.id}" ${checked} style="width:18px; height:18px; accent-color:#e67e22; flex-shrink:0;">
+        <span>ยืนยันว่าเป็นรายการเดิมทั้งหมด แต่ราคาสินค้า/ค่าแรงปรับขึ้น</span>
+      </label>
+      ${bill.priceIncreaseConfirmed ? `
+        <input type="text" class="mob-fs-input bw-inp-price-reason" data-id="${bill.id}" value="${escMobAttr_(bill.priceIncreaseReason || '')}"
+          placeholder="ระบุเหตุผลสั้น ๆ เช่น ราคาหน้าร้านสูงกว่าใบเสนอราคา (ไม่บังคับ)" style="min-height:40px; font-size:0.86rem; border-color:#f5b041;">
+      ` : ''}
+    </div>
   </div>`;
 }
 
@@ -1540,7 +1603,9 @@ function addMobileNoBillCard() {
     amount: expAmt > 0 ? String(expAmt) : '',
     contractorNote: '',
     selectedItems: sel,
-    extraItems: ''
+    extraRows: [],
+    priceIncreaseConfirmed: false,
+    priceIncreaseReason: ''
   });
   renderMobileBillStep2_();
   setTimeout(() => {
@@ -1633,7 +1698,9 @@ function openMobileBillUploadModal_(reqId, projectName, totalAmount, parsedItems
             previewUrl,
             amount: '',
             selectedItems: new Set(),
-            extraItems: ''
+            extraRows: [],
+            priceIncreaseConfirmed: false,
+            priceIncreaseReason: ''
           });
         } catch (convErr) {
           Swal.fire({ icon: 'error', title: 'แปลงรูปไม่สำเร็จ', text: convErr.message, customClass: { container: 'kanit-font' } });
@@ -1999,7 +2066,50 @@ function renderMobileBillStep2_() {
         </div>`;
     }
 
-    const compareHtml = buildMobBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraItems, st.reqVatAmount);
+    if (!Array.isArray(bill.extraRows)) bill.extraRows = [];
+    const compareHtml = buildMobBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraRows, st.reqVatAmount);
+    const overageGuardHtml = buildMobOverageGuardHtml_(bill, linkableItems, st.reqVatAmount);
+
+    const extraRowsMobHtml = `
+      <div style="margin-top:12px; padding:10px; border:1.5px dashed #bb8fce; border-radius:11px; background:#fbf6fd;">
+        <div style="font-size:0.82rem; font-weight:700; color:#6c3483; margin-bottom:6px;">
+          <i class="fas fa-plus-circle"></i> รายการทำเพิ่ม / ซื้อเพิ่มในชุดนี้ (บันทึกเข้าชีตและส่งเข้า Excel พัสดุอัตโนมัติ)
+        </div>
+        ${bill.extraRows.map((er, eIdx) => {
+          const eSub = (parseFloat(er.qty) || 0) * (parseFloat(er.price) || 0);
+          return `
+            <div style="background:#fff; border:1px solid #d2b4de; border-radius:10px; padding:10px; margin-bottom:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span style="font-size:0.78rem; font-weight:700; color:#8e44ad;">รายการทำเพิ่มที่ ${eIdx + 1}</span>
+                <button type="button" class="bw-del-extra-row" data-bid="${bill.id}" data-eid="${er.eid}" style="background:#fdedec; color:#c0392b; border:1px solid #f5b7b1; border-radius:7px; padding:3px 9px; font-family:'Kanit'; font-size:0.76rem; font-weight:600; cursor:pointer;">ลบ</button>
+              </div>
+              <input type="text" class="mob-fs-input bw-bex-name" data-bid="${bill.id}" data-eid="${er.eid}" value="${escMobAttr_(er.name || '')}" placeholder="ชื่อรายการที่ทำเพิ่ม/ซื้อเพิ่ม *" style="margin-bottom:8px;">
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                <div>
+                  <label class="mob-fs-label">จำนวน</label>
+                  <input type="number" inputmode="decimal" step="any" min="0" class="mob-fs-input bw-bex-qty" data-bid="${bill.id}" data-eid="${er.eid}" value="${escMobAttr_(er.qty)}" placeholder="1">
+                </div>
+                <div>
+                  <label class="mob-fs-label">หน่วย</label>
+                  <input type="text" class="mob-fs-input bw-bex-unit" data-bid="${bill.id}" data-eid="${er.eid}" value="${escMobAttr_(er.unit || '')}" placeholder="งาน / ชิ้น / แกลลอน">
+                </div>
+              </div>
+              <div style="display:grid; grid-template-columns:1.3fr 1fr; gap:8px; align-items:end;">
+                <div>
+                  <label class="mob-fs-label">ราคาต่อหน่วย (บาท) *</label>
+                  <input type="number" inputmode="decimal" step="0.01" min="0" class="mob-fs-input bw-bex-price" data-bid="${bill.id}" data-eid="${er.eid}" value="${escMobAttr_(er.price)}" placeholder="0.00">
+                </div>
+                <div style="background:#f5eef8; border:1px solid #d2b4de; border-radius:10px; min-height:44px; padding:5px 9px; display:flex; flex-direction:column; justify-content:center; text-align:right; box-sizing:border-box;">
+                  <span style="font-size:0.68rem; color:#6c3483;">รวม</span>
+                  <b id="bw-bex-sub-${bill.id}-${er.eid}" style="font-size:0.9rem; color:#c0392b;">${fmtMobMoney2_(eSub)} ฿</b>
+                </div>
+              </div>
+            </div>`;
+        }).join('')}
+        <button type="button" class="bw-add-extra-row" data-id="${bill.id}" style="width:100%; min-height:44px; background:#fff; color:#6c3483; border:1.5px solid #8e44ad; border-radius:10px; font-family:'Kanit'; font-size:0.88rem; font-weight:700; cursor:pointer;">
+          <i class="fas fa-plus"></i> เพิ่มรายการทำเพิ่ม / ซื้อเพิ่ม (ระบุจำนวนและราคา)
+        </button>
+      </div>`;
 
     if (isNoBill) {
       const isExact = bill.matchChoice !== 'changed';
@@ -2039,6 +2149,7 @@ function renderMobileBillStep2_() {
             <input type="number" inputmode="decimal" step="0.01" min="0" class="mob-fs-input bw-inp-amt" data-id="${bill.id}" value="${escMobAttr_(bill.amount)}" ${isExact ? 'readonly' : ''} placeholder="ระบุยอดจ่ายจริง เช่น 1500.00"
               style="font-weight:700; color:${isExact ? '#1e8449' : '#c0392b'}; background:${isExact ? '#f4fcf7' : '#fff'}; border-color:${isExact ? '#a9dfbf' : '#e67e22'};">
             <div id="bw-cmp-${bill.id}">${compareHtml}</div>
+            <div id="bw-guard-${bill.id}">${overageGuardHtml}</div>
           </div>
 
           <div style="margin-bottom:12px;">
@@ -2051,14 +2162,7 @@ function renderMobileBillStep2_() {
             <label class="mob-fs-label" style="color:#0e6251;">แตะเลือกรายการที่ดำเนินการเสร็จแล้ว <span style="font-weight:400; color:#566573;">(1 รายการต่อ 1 ชุด)</span>:</label>
             ${chipsHtml}
 
-            <div style="margin-top:12px;">
-              <label class="mob-fs-label" style="color:#8e44ad;">
-                <i class="fas fa-plus-circle"></i> รายการเพิ่มเติมที่ไม่ได้ขออนุมัติไว้ (ถ้ามี):
-              </label>
-              <input type="text" class="mob-fs-input bw-inp-extra" data-id="${bill.id}" value="${escMobAttr_(bill.extraItems || '')}"
-                placeholder="พิมพ์ชื่อรายการเพิ่ม (หลายรายการคั่นด้วย , )"
-                style="border:1.5px dashed #bb8fce; background:#fbf6fd; color:#4a235a;">
-            </div>
+            ${extraRowsMobHtml}
           </div>
         </div>`;
     }
@@ -2087,20 +2191,13 @@ function renderMobileBillStep2_() {
           <label class="mob-fs-label">ยอดเงินตามบิลใบนี้ (บาท) <span style="color:#e74c3c;">*</span></label>
           <input type="number" inputmode="decimal" step="0.01" min="0" class="mob-fs-input bw-inp-amt" data-id="${bill.id}" value="${escMobAttr_(bill.amount)}" placeholder="ระบุยอดเงินตามบิล เช่น 1500.00" style="font-weight:700; color:#c0392b;">
           <div id="bw-cmp-${bill.id}">${compareHtml}</div>
+          <div id="bw-guard-${bill.id}">${overageGuardHtml}</div>
         </div>
 
         <div style="padding-top:10px; border-top:1px dashed #e2e8f0;">
           <label class="mob-fs-label" style="color:#475569;">แตะเลือกรายการที่อยู่ในบิลใบนี้ <span style="font-weight:400; color:#94a3b8;">(1 รายการต่อ 1 บิล)</span>:</label>
           ${chipsHtml}
-
-          <div style="margin-top:12px;">
-            <label class="mob-fs-label" style="color:#8e44ad;">
-              <i class="fas fa-plus-circle"></i> รายการเพิ่มเติมที่ไม่ได้ขออนุมัติไว้ (ถ้ามี):
-            </label>
-            <input type="text" class="mob-fs-input bw-inp-extra" data-id="${bill.id}" value="${escMobAttr_(bill.extraItems || '')}"
-              placeholder="พิมพ์ชื่อรายการเพิ่ม (หลายรายการคั่นด้วย , )"
-              style="border:1.5px dashed #bb8fce; background:#fbf6fd; color:#4a235a;">
-          </div>
+          ${extraRowsMobHtml}
         </div>
       </div>`;
   }).join('');
@@ -2131,23 +2228,86 @@ function renderMobileBillStep2_() {
       if (bill) bill.contractorNote = inp.value;
     });
   });
+  const refreshMobBillLiveBox = (bill) => {
+    const cmpEl = document.getElementById('bw-cmp-' + bill.id);
+    if (cmpEl) cmpEl.innerHTML = buildMobBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraRows, st.reqVatAmount);
+    const guardEl = document.getElementById('bw-guard-' + bill.id);
+    if (guardEl) {
+      guardEl.innerHTML = buildMobOverageGuardHtml_(bill, linkableItems, st.reqVatAmount);
+      bindMobGuardEvents(guardEl);
+    }
+    updateMobileBillBadgesAndSummary_();
+  };
+
+  const bindMobGuardEvents = (scopeEl) => {
+    scopeEl.querySelectorAll('.bw-add-extra-row').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const bill = st.billList.find(b => b.id === Number(btn.dataset.id));
+        if (!bill) return;
+        if (!Array.isArray(bill.extraRows)) bill.extraRows = [];
+        const newEid = Date.now() + Math.floor(Math.random() * 1000);
+        bill.extraRows.push({ eid: newEid, name: '', qty: 1, unit: 'งาน', price: '' });
+        renderMobileBillStep2_();
+        setTimeout(() => {
+          const el = container.querySelector(`.bw-bex-name[data-bid="${bill.id}"][data-eid="${newEid}"]`);
+          if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); }
+        }, 80);
+      });
+    });
+    scopeEl.querySelectorAll('.bw-chk-price-up').forEach(chk => {
+      chk.addEventListener('change', () => {
+        const bill = st.billList.find(b => b.id === Number(chk.dataset.id));
+        if (!bill) return;
+        bill.priceIncreaseConfirmed = chk.checked;
+        refreshMobBillLiveBox(bill);
+      });
+    });
+    scopeEl.querySelectorAll('.bw-inp-price-reason').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const bill = st.billList.find(b => b.id === Number(inp.dataset.id));
+        if (bill) bill.priceIncreaseReason = inp.value;
+      });
+    });
+  };
+
+  bindMobGuardEvents(container);
+
   container.querySelectorAll('.bw-inp-amt').forEach(inp => {
     inp.addEventListener('input', () => {
       const bill = st.billList.find(b => b.id === Number(inp.dataset.id));
       if (!bill) return;
       bill.amount = inp.value;
-      const cmpEl = document.getElementById('bw-cmp-' + bill.id);
-      if (cmpEl) cmpEl.innerHTML = buildMobBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraItems, st.reqVatAmount);
-      updateMobileBillBadgesAndSummary_();
+      refreshMobBillLiveBox(bill);
     });
   });
-  container.querySelectorAll('.bw-inp-extra').forEach(inp => {
-    inp.addEventListener('input', () => {
-      const bill = st.billList.find(b => b.id === Number(inp.dataset.id));
-      if (!bill) return;
-      bill.extraItems = inp.value;
-      const cmpEl = document.getElementById('bw-cmp-' + bill.id);
-      if (cmpEl) cmpEl.innerHTML = buildMobBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraItems, st.reqVatAmount);
+
+  const bindMobExtraField = (selector, field) => {
+    container.querySelectorAll(selector).forEach(inp => {
+      inp.addEventListener('input', () => {
+        const bill = st.billList.find(b => b.id === Number(inp.dataset.bid));
+        if (!bill || !Array.isArray(bill.extraRows)) return;
+        const er = bill.extraRows.find(x => x.eid === Number(inp.dataset.eid));
+        if (!er) return;
+        er[field] = inp.value;
+        if (field === 'qty' || field === 'price') {
+          const subEl = document.getElementById(`bw-bex-sub-${bill.id}-${er.eid}`);
+          if (subEl) subEl.textContent = fmtMobMoney2_((parseFloat(er.qty) || 0) * (parseFloat(er.price) || 0)) + ' ฿';
+        }
+        refreshMobBillLiveBox(bill);
+      });
+    });
+  };
+  bindMobExtraField('.bw-bex-name', 'name');
+  bindMobExtraField('.bw-bex-qty', 'qty');
+  bindMobExtraField('.bw-bex-unit', 'unit');
+  bindMobExtraField('.bw-bex-price', 'price');
+
+  container.querySelectorAll('.bw-del-extra-row').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const bill = st.billList.find(b => b.id === Number(btn.dataset.bid));
+      if (!bill || !Array.isArray(bill.extraRows)) return;
+      bill.extraRows = bill.extraRows.filter(x => x.eid !== Number(btn.dataset.eid));
+      renderMobileBillStep2_();
     });
   });
   container.querySelectorAll('.bw-chip-all').forEach(btn => {
@@ -2231,24 +2391,89 @@ async function submitMobileBillWizard() {
     return;
   }
 
-  const parseExtraItems = (raw) => String(raw || '').split(',').map(s => s.trim()).filter(Boolean);
   const linkableNow = getMobileBillLinkableItems_();
   const activeItemsCount = linkableNow.length;
   const usedItemsCheck = {};
+  const allBillExtraAddedItems = [];
 
   for (let i = 0; i < st.billList.length; i++) {
     const b = st.billList[i];
     const label = b.isNoBill ? `ชุดที่ ${i + 1} (ไม่มีบิล)` : `บิลใบที่ ${i + 1}`;
     const amt = parseFloat(b.amount);
-    const extras = parseExtraItems(b.extraItems);
+    const extraRows = Array.isArray(b.extraRows) ? b.extraRows : [];
+
     if (isNaN(amt) || amt <= 0) {
       Swal.fire({ icon: 'warning', title: 'กรอกยอดเงินไม่ครบ', text: `${label}: กรุณาระบุยอดเงินจ่ายจริงครับ`, customClass: { container: 'kanit-font' } });
       return;
     }
-    if (activeItemsCount > 0 && b.selectedItems.size === 0 && extras.length === 0) {
-      Swal.fire({ icon: 'warning', title: 'ยังไม่เลือกรายการ', text: `${label}: กรุณาแตะเลือกรายการ หรือพิมพ์รายการเพิ่มเติมอย่างน้อย 1 รายการครับ`, customClass: { container: 'kanit-font' } });
+
+    for (let j = 0; j < extraRows.length; j++) {
+      const er = extraRows[j];
+      const eName = String(er.name || '').trim();
+      const eQty = parseFloat(er.qty);
+      const ePrice = parseFloat(er.price);
+      if (!eName) {
+        Swal.fire({ icon: 'warning', title: 'ข้อมูลรายการทำเพิ่มไม่ครบ', text: `${label} (รายการทำเพิ่มที่ ${j + 1}): กรุณากรอกชื่อรายการหรือกดลบออกครับ`, customClass: { container: 'kanit-font' } });
+        return;
+      }
+      if (isNaN(eQty) || eQty <= 0) {
+        Swal.fire({ icon: 'warning', title: 'จำนวนไม่ถูกต้อง', text: `${label} ("${eName}"): กรุณาระบุจำนวนมากกว่า 0 ครับ`, customClass: { container: 'kanit-font' } });
+        return;
+      }
+      if (er.price === '' || isNaN(ePrice) || ePrice < 0) {
+        Swal.fire({ icon: 'warning', title: 'ราคาไม่ครบ', text: `${label} ("${eName}"): กรุณาระบุราคาต่อหน่วยครับ`, customClass: { container: 'kanit-font' } });
+        return;
+      }
+      allBillExtraAddedItems.push({
+        name: eName,
+        qty: eQty,
+        unit: String(er.unit || 'รายการ').trim() || 'รายการ',
+        price: ePrice,
+        note: `เพิ่มรายการตอนส่งบิล (${label})`
+      });
+    }
+
+    if (activeItemsCount > 0 && b.selectedItems.size === 0 && extraRows.length === 0) {
+      Swal.fire({ icon: 'warning', title: 'ยังไม่เลือกรายการ', text: `${label}: กรุณาแตะเลือกรายการ หรือกด "+ เพิ่มรายการทำเพิ่ม/ซื้อเพิ่ม" อย่างน้อย 1 รายการครับ`, customClass: { container: 'kanit-font' } });
       return;
     }
+
+    // 🛡️ Smart Over-Budget Guard บนมือถือ: ถามชัด ๆ 2 ทางเลือกก่อนส่ง
+    const cmpStats = calcMobBillExpectedStats_(b.selectedItems, linkableNow, extraRows, st.reqVatAmount);
+    const overDiff = Number((amt - cmpStats.expectedSum).toFixed(2));
+    if (overDiff > 1 && !b.priceIncreaseConfirmed) {
+      const guardRes = await Swal.fire({
+        icon: 'warning',
+        title: `ยอดจ่ายจริงสูงกว่าที่ขอ +${fmtMobMoney2_(overDiff)} บ.`,
+        html: `<div style="text-align:left; font-size:0.88rem; color:#334155; line-height:1.5;">
+          <b>${escMobAttr_(label)}</b> มียอดจ่ายจริง <b>${fmtMobMoney2_(amt)} บ.</b> แต่รายการที่เลือกไว้รวมได้ <b>${fmtMobMoney2_(cmpStats.expectedSum)} บ.</b><br><br>
+          เพื่อให้งานพัสดุดึงรายการลง Excel/e-GP ได้ครบถ้วน โปรดเลือกสาเหตุ:
+        </div>`,
+        showDenyButton: true,
+        showCancelButton: true,
+        confirmButtonText: '➕ กลับไปเพิ่มรายการที่ทำเพิ่ม',
+        denyButtonText: '✔ รายการเดิมทั้งหมด (ราคาขึ้น)',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#8e44ad',
+        denyButtonColor: '#e67e22',
+        customClass: { container: 'kanit-font' }
+      });
+      if (guardRes.isConfirmed) {
+        const newEid = Date.now() + Math.floor(Math.random() * 1000);
+        b.extraRows.push({ eid: newEid, name: '', qty: 1, unit: 'งาน', price: '' });
+        renderMobileBillStep2_();
+        setTimeout(() => {
+          const el = document.querySelector(`.bw-bex-name[data-bid="${b.id}"][data-eid="${newEid}"]`);
+          if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); }
+        }, 120);
+        return;
+      } else if (guardRes.isDenied) {
+        b.priceIncreaseConfirmed = true;
+      } else {
+        return;
+      }
+    }
+
     for (const nm of b.selectedItems) {
       if (usedItemsCheck[nm]) {
         Swal.fire({ icon: 'warning', title: 'รายการซ้ำข้ามบิล', text: `รายการ "${nm}" ถูกเลือกซ้ำในชุดที่ ${usedItemsCheck[nm]} และชุดที่ ${i + 1} (ตามหลักการพัสดุ 1 รายการผูกได้ 1 บิลเท่านั้น)`, customClass: { container: 'kanit-font' } });
@@ -2310,14 +2535,21 @@ async function submitMobileBillWizard() {
   });
 
   try {
+    const mergedAddedItems = [...st.addedItems, ...allBillExtraAddedItems];
+
     const bills = await Promise.all(st.billList.map(b => {
-      const extrasTagged = parseExtraItems(b.extraItems).map(x => x.startsWith('[เพิ่มเติม]') ? x : `[เพิ่มเติม] ${x}`);
-      const combinedParts = [...Array.from(b.selectedItems), ...extrasTagged];
+      const extraRows = Array.isArray(b.extraRows) ? b.extraRows : [];
+      const extraNames = extraRows.map(er => String(er.name || '').trim()).filter(Boolean);
+      const combinedParts = [...Array.from(b.selectedItems), ...extraNames];
+
+      if (b.priceIncreaseConfirmed) {
+        const reasonClean = String(b.priceIncreaseReason || '').replace(/,/g, ' ').trim();
+        combinedParts.push(reasonClean ? `[ยืนยันราคาปรับขึ้น: ${reasonClean}]` : '[ยืนยันรายการเดิมทั้งหมด-ราคาปรับขึ้น]');
+      }
 
       if (b.isNoBill) {
-        const expAmt = b.selectedItems.size > 0
-          ? calcExpectedForSelectedMob_(b.selectedItems, linkableNow, st.reqVatAmount, st.totalAmount)
-          : (Number(st.totalAmount) || 0);
+        const expStats = calcMobBillExpectedStats_(b.selectedItems, linkableNow, extraRows, st.reqVatAmount);
+        const expAmt = (expStats.selCount > 0 || expStats.extraCount > 0) ? expStats.expectedSum : (Number(st.totalAmount) || 0);
         const actAmt = parseFloat(b.amount) || 0;
         const diff = Number((actAmt - expAmt).toFixed(2));
         let matchText = 'ตรงตามยอดขอจัดจ้าง';
@@ -2352,7 +2584,7 @@ async function submitMobileBillWizard() {
       .filter(it => it.isOriginal)
       .map(it => ({ name: it.name, status: it.status, note: it.note }));
 
-    const hasChanges = st.originalItems.some(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว') || st.addedItems.length > 0;
+    const hasChanges = st.originalItems.some(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว') || mergedAddedItems.length > 0;
 
     if (hasChanges) {
       const textEl = Swal.getHtmlContainer();
@@ -2360,7 +2592,7 @@ async function submitMobileBillWizard() {
       await callGas('updateDisbursementItemsForClearance', st.reqId, {
         hasChanges: true,
         modifiedOriginals: modifiedOriginals,
-        addedItems: st.addedItems
+        addedItems: mergedAddedItems
       });
     }
 

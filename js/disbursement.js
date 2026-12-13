@@ -1255,23 +1255,53 @@ function calcExpectedForSelectedDesk_(selectedSet, linkableItems, reqVatAmount, 
    return itemsSum;
 }
 
-function buildDeskBillCompareHtml_(selectedNames, itemsList, billAmountRaw, extraItemsRaw, reqVatAmount) {
+function calcDeskBillExpectedStats_(selectedNames, itemsList, extraRowsOrStr, reqVatAmount) {
    const itemTotalMap = {};
    (itemsList || []).forEach(it => { itemTotalMap[it.name] = getDeskItemTotal_(it); });
 
    const selArr = Array.from(selectedNames || []);
-   const expectedSum = Number(selArr.reduce((acc, nm) => acc + (itemTotalMap[nm] || 0), 0).toFixed(2));
-   const hasExtra = String(extraItemsRaw || '').split(',').map(s => s.trim()).filter(Boolean).length > 0;
+   const selSum = Number(selArr.reduce((acc, nm) => acc + (itemTotalMap[nm] || 0), 0).toFixed(2));
+
+   let extraSum = 0;
+   let extraCount = 0;
+   let hasLegacyExtraStr = false;
+
+   if (Array.isArray(extraRowsOrStr)) {
+      extraRowsOrStr.forEach(er => {
+         const nm = String(er && er.name || '').trim();
+         const q = parseFloat(er && er.qty) || 0;
+         const p = parseFloat(er && er.price) || 0;
+         if (nm || p > 0) {
+            extraCount++;
+            extraSum += q * p;
+         }
+      });
+      extraSum = Number(extraSum.toFixed(2));
+   } else if (typeof extraRowsOrStr === 'string') {
+      const legacyArr = extraRowsOrStr.split(',').map(s => s.trim()).filter(Boolean);
+      extraCount = legacyArr.length;
+      hasLegacyExtraStr = extraCount > 0;
+   }
+
+   const allSelected = (itemsList || []).length > 0 && selArr.length === (itemsList || []).length;
+   const vatIncluded = (allSelected && (Number(reqVatAmount) || 0) > 0) ? (Number(reqVatAmount) || 0) : 0;
+   const expectedSum = Number((selSum + extraSum + vatIncluded).toFixed(2));
+
+   return { selCount: selArr.length, selSum, extraCount, extraSum, vatIncluded, expectedSum, hasLegacyExtraStr };
+}
+
+function buildDeskBillCompareHtml_(selectedNames, itemsList, billAmountRaw, extraRowsOrStr, reqVatAmount) {
+   const st = calcDeskBillExpectedStats_(selectedNames, itemsList, extraRowsOrStr, reqVatAmount);
    const billAmt = parseFloat(billAmountRaw);
    const hasBillAmt = !isNaN(billAmt) && billAmt > 0;
 
-   if (selArr.length === 0 && !hasExtra) {
+   if (st.selCount === 0 && st.extraCount === 0) {
       return `<div style="margin-top:6px; padding:5px 8px; border-radius:6px; background:#f8fafc; border:1px dashed #cbd5e1; font-size:0.75rem; color:#64748b;">
-        <i class="fas fa-balance-scale"></i> เลือกรายการด้านล่างเพื่อเทียบยอดที่ขอไว้กับยอดจ่ายจริง
+        <i class="fas fa-balance-scale"></i> เลือกรายการด้านล่าง หรือเพิ่มรายการทำเพิ่ม เพื่อเทียบยอดกับบิลจริง
       </div>`;
    }
 
-   if (selArr.length === 0 && hasExtra) {
+   if (st.selCount === 0 && st.hasLegacyExtraStr) {
       return `<div style="margin-top:6px; padding:5px 8px; border-radius:6px; background:#f5eef8; border:1px solid #d2b4de; font-size:0.76rem; color:#6c3483;">
         <i class="fas fa-plus-circle"></i> รายการนี้ผูกเฉพาะ <b>รายการเพิ่มเติมที่ไม่ได้ขออนุมัติไว้</b>${hasBillAmt ? ` — ยอดจริง <b>${fmtDeskBillCur2_(billAmt)} บ.</b>` : ''}
       </div>`;
@@ -1281,7 +1311,7 @@ function buildDeskBillCompareHtml_(selectedNames, itemsList, billAmountRaw, extr
    let bg = '#f8fafc', bd = '#cbd5e1';
 
    if (hasBillAmt) {
-      const diff = Number((billAmt - expectedSum).toFixed(2));
+      const diff = Number((billAmt - st.expectedSum).toFixed(2));
       if (Math.abs(diff) < 0.01) {
          bg = '#eafaf1'; bd = '#82e0aa';
          statusBadge = `<span style="background:#27ae60; color:#fff; padding:1px 7px; border-radius:8px; font-size:0.73rem; font-weight:bold;"><i class="fas fa-check"></i> ตรงยอดพอดี</span>`;
@@ -1290,20 +1320,56 @@ function buildDeskBillCompareHtml_(selectedNames, itemsList, billAmountRaw, extr
          statusBadge = `<span style="background:#16a085; color:#fff; padding:1px 7px; border-radius:8px; font-size:0.73rem; font-weight:bold;">↓ ประหยัดลง ${fmtDeskBillCur2_(Math.abs(diff))} บ.</span>`;
       } else {
          bg = '#fff4e5'; bd = '#f5b041';
-         statusBadge = `<span style="background:#e67e22; color:#fff; padding:1px 7px; border-radius:8px; font-size:0.73rem; font-weight:bold;">⚠ สูงกว่าที่ขอ +${fmtDeskBillCur2_(diff)} บ.</span>`;
+         statusBadge = `<span style="background:#e67e22; color:#fff; padding:1px 7px; border-radius:8px; font-size:0.73rem; font-weight:bold;">⚠ สูงกว่าผลรวมรายการ +${fmtDeskBillCur2_(diff)} บ.</span>`;
       }
    }
 
-   const vatNote = (Number(reqVatAmount) || 0) > 0
+   const extraTag = st.extraCount > 0
+      ? (st.hasLegacyExtraStr
+          ? ' <span style="color:#8e44ad; font-weight:bold;">(+เพิ่มเติม)</span>'
+          : ` <span style="color:#8e44ad; font-weight:bold;">(+รายการทำเพิ่ม ${st.extraCount} รายการ = ${fmtDeskBillCur2_(st.extraSum)} บ.)</span>`)
+      : '';
+
+   const vatNote = (Number(reqVatAmount) || 0) > 0 && st.vatIncluded === 0
       ? `<div style="font-size:0.7rem; color:#7f8c8d; margin-top:3px;">* ยอดขอรายรายการยังไม่รวม VAT ของคำขอนี้ (${fmtDeskBillCur2_(reqVatAmount)} บ.)</div>`
       : '';
 
    return `<div style="margin-top:6px; padding:6px 9px; border-radius:7px; background:${bg}; border:1px solid ${bd};">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:5px; font-size:0.78rem;">
-         <span style="color:#334155;">ยอดขอไว้ (${selArr.length} รายการ): <b>${fmtDeskBillCur2_(expectedSum)} บ.</b>${hasExtra ? ' <span style="color:#8e44ad; font-weight:bold;">(+เพิ่มเติม)</span>' : ''}</span>
+         <span style="color:#334155;">รวมรายการที่ผูกไว้ (${st.selCount + st.extraCount} รายการ): <b>${fmtDeskBillCur2_(st.expectedSum)} บ.</b>${extraTag}</span>
          ${statusBadge}
       </div>
       ${vatNote}
+   </div>`;
+}
+
+function buildDeskOverageGuardHtml_(bill, itemsList, reqVatAmount) {
+   const billAmt = parseFloat(bill.amount);
+   if (isNaN(billAmt) || billAmt <= 0) return '';
+   const st = calcDeskBillExpectedStats_(bill.selectedItems, itemsList, bill.extraRows || [], reqVatAmount);
+   if (st.selCount === 0 && st.extraCount === 0) return '';
+   const diff = Number((billAmt - st.expectedSum).toFixed(2));
+   if (diff <= 1) return '';
+
+   const checked = bill.priceIncreaseConfirmed ? 'checked' : '';
+   return `<div style="margin-top:7px; padding:9px 11px; border-radius:8px; background:#fff8eb; border:1.5px solid #f39c12; font-size:0.79rem; color:#7e5109;">
+      <div style="font-weight:bold; color:#c0392b; margin-bottom:5px;">
+        <i class="fas fa-exclamation-triangle"></i> ยอดบิลจริงสูงกว่าผลรวมรายการอยู่ <b>+${fmtDeskBillCur2_(diff)} บาท</b> — โปรดระบุสาเหตุ (เพื่อให้งานพัสดุดึงรายการลง Excel/e-GP ได้ครบ):
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
+        <button type="button" class="btn-add-bill-extra" data-id="${bill.id}" style="background:#8e44ad; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-family:'Kanit'; font-size:0.78rem; font-weight:bold; cursor:pointer;">
+          <i class="fas fa-plus-circle"></i> มีรายการทำเพิ่ม / ซื้อของเพิ่ม (คลิกเพิ่มรายการ)
+        </button>
+        <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-weight:600; color:#7e5109; background:#fff; border:1px solid #f5cba7; padding:4px 9px; border-radius:6px;">
+          <input type="checkbox" class="chk-bill-price-up" data-id="${bill.id}" ${checked} style="accent-color:#e67e22;">
+          ยืนยันว่าเป็นรายการเดิมทั้งหมด แต่ราคาสินค้า/ค่าแรงปรับขึ้น
+        </label>
+      </div>
+      ${bill.priceIncreaseConfirmed ? `
+        <input type="text" class="inp-bill-price-reason" data-id="${bill.id}" value="${String(bill.priceIncreaseReason || '').replace(/"/g, '&quot;')}"
+          placeholder="ระบุเหตุผลสั้น ๆ เช่น ราคาหน้าร้านปรับขึ้นจากใบเสนอราคา (ไม่บังคับ)"
+          style="width:100%; padding:4px 8px; border:1px solid #f5b041; border-radius:5px; background:#fff; font-family:'Kanit'; font-size:0.78rem; box-sizing:border-box;">
+      ` : ''}
    </div>`;
 }
 
@@ -1361,7 +1427,9 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
            amount: expAmt > 0 ? String(expAmt) : '',
            contractorNote: '',
            selectedItems: sel,
-           extraItems: ''
+           extraRows: [],
+           priceIncreaseConfirmed: false,
+           priceIncreaseReason: ''
        });
    };
 
@@ -1597,7 +1665,33 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
                  </div>`;
            }
 
-           const compareHtml = buildDeskBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraItems, reqVatAmount);
+           if (!Array.isArray(bill.extraRows)) bill.extraRows = [];
+           const compareHtml = buildDeskBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraRows, reqVatAmount);
+           const overageGuardHtml = buildDeskOverageGuardHtml_(bill, linkableItems, reqVatAmount);
+
+           const extraRowsSectionHtml = `
+             <div style="margin-top:8px; padding:8px 10px; border:1px dashed #bb8fce; border-radius:8px; background:#fbf6fd;">
+               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:${bill.extraRows.length ? '6px' : '0'};">
+                 <span style="font-size:0.76rem; font-weight:bold; color:#6c3483;">
+                   <i class="fas fa-plus-circle"></i> รายการทำเพิ่ม / ซื้อเพิ่มในบิลนี้ (บันทึกลงชีตและส่งเข้า Excel พัสดุอัตโนมัติ)
+                 </span>
+                 <button type="button" class="btn-add-bill-extra" data-id="${bill.id}" style="background:#8e44ad; color:#fff; border:none; border-radius:6px; padding:3px 10px; font-family:'Kanit'; font-size:0.75rem; font-weight:bold; cursor:pointer;">
+                   + เพิ่มรายการทำเพิ่ม/ซื้อเพิ่ม
+                 </button>
+               </div>
+               ${bill.extraRows.map((er, eIdx) => {
+                   const eSub = (parseFloat(er.qty) || 0) * (parseFloat(er.price) || 0);
+                   return `
+                     <div style="display:grid; grid-template-columns: 2.3fr 0.65fr 0.75fr 0.95fr 0.85fr auto; gap:5px; align-items:center; margin-top:5px; background:#fff; border:1px solid #e8daef; border-radius:6px; padding:5px;">
+                       <input type="text" class="inp-bex-name" data-bid="${bill.id}" data-eid="${er.eid}" value="${String(er.name || '').replace(/"/g, '&quot;')}" placeholder="ชื่อรายการที่ทำเพิ่ม/ซื้อเพิ่ม *" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:0.78rem; font-family:'Kanit';">
+                       <input type="number" step="any" min="0" class="inp-bex-qty" data-bid="${bill.id}" data-eid="${er.eid}" value="${er.qty}" placeholder="จำนวน" style="padding:4px 5px; border:1px solid #cbd5e1; border-radius:4px; font-size:0.78rem; font-family:'Kanit'; text-align:center;">
+                       <input type="text" class="inp-bex-unit" data-bid="${bill.id}" data-eid="${er.eid}" value="${String(er.unit || '').replace(/"/g, '&quot;')}" placeholder="หน่วย" style="padding:4px 5px; border:1px solid #cbd5e1; border-radius:4px; font-size:0.78rem; font-family:'Kanit';">
+                       <input type="number" step="0.01" min="0" class="inp-bex-price" data-bid="${bill.id}" data-eid="${er.eid}" value="${er.price}" placeholder="ราคา/หน่วย *" style="padding:4px 5px; border:1px solid #cbd5e1; border-radius:4px; font-size:0.78rem; font-family:'Kanit'; text-align:right;">
+                       <span id="bex-sub-${bill.id}-${er.eid}" style="font-size:0.76rem; font-weight:bold; color:#c0392b; text-align:right; white-space:nowrap;">${fmtDeskBillCur2_(eSub)} ฿</span>
+                       <button type="button" class="btn-del-bill-extra" data-bid="${bill.id}" data-eid="${er.eid}" style="background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; border-radius:4px; padding:3px 7px; font-size:0.74rem; cursor:pointer;">✕</button>
+                     </div>`;
+               }).join('')}
+             </div>`;
 
            if (isNoBill) {
                const isExact = bill.matchChoice !== 'changed';
@@ -1636,6 +1730,7 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
                        <span style="font-size:0.78rem; color:#7f8c8d;">บาท</span>
                      </div>
                      <div id="bill-cmp-${bill.id}">${compareHtml}</div>
+                     <div id="bill-guard-${bill.id}">${overageGuardHtml}</div>
                    </div>
 
                    <div style="margin-bottom:8px;">
@@ -1650,14 +1745,7 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
                    <div style="padding-top:6px; border-top:1px dashed #a3e4d7;">
                      <div style="font-size:0.76rem; color:#117864;">รายการจัดจ้างที่ดำเนินการเสร็จแล้ว <span style="color:#566573;">(1 รายการต่อ 1 ชุด)</span>:</div>
                      ${chipsHtml}
-                     <div style="margin-top:8px;">
-                       <label style="display:block; font-size:0.75rem; font-weight:bold; color:#8e44ad; margin-bottom:3px;">
-                         <i class="fas fa-plus-circle"></i> รายการเพิ่มเติมที่ไม่ได้ขออนุมัติไว้ (ถ้ามี):
-                       </label>
-                       <input type="text" class="inp-bill-extra" data-id="${bill.id}" value="${String(bill.extraItems || '').replace(/"/g, '&quot;')}"
-                         placeholder="พิมพ์ชื่อรายการเพิ่ม (หลายรายการคั่นด้วย , )"
-                         style="width:100%; padding:5px 8px; border:1px dashed #bb8fce; border-radius:6px; background:#fbf6fd; font-family:'Kanit'; font-size:0.8rem; color:#4a235a; box-sizing:border-box;">
-                     </div>
+                     ${extraRowsSectionHtml}
                    </div>
                  </div>`;
            }
@@ -1688,17 +1776,11 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
                  </div>
                </div>
                <div id="bill-cmp-${bill.id}">${compareHtml}</div>
+               <div id="bill-guard-${bill.id}">${overageGuardHtml}</div>
                <div style="margin-top:8px; padding-top:6px; border-top:1px dashed #eaeded;">
                  <div style="font-size:0.76rem; color:#7f8c8d;">เชื่อมโยงรายการค่าใช้จ่ายของบิลใบนี้ <span style="color:#95a5a6;">(1 รายการต่อ 1 บิล)</span>:</div>
                  ${chipsHtml}
-                 <div style="margin-top:8px;">
-                   <label style="display:block; font-size:0.75rem; font-weight:bold; color:#8e44ad; margin-bottom:3px;">
-                     <i class="fas fa-plus-circle"></i> รายการเพิ่มเติมที่ไม่ได้ขออนุมัติไว้ (ถ้ามี):
-                   </label>
-                   <input type="text" class="inp-bill-extra" data-id="${bill.id}" value="${String(bill.extraItems || '').replace(/"/g, '&quot;')}"
-                     placeholder="พิมพ์ชื่อรายการเพิ่ม เช่น อุปกรณ์เสริม, กระดาษเพิ่ม (หลายรายการคั่นด้วย , )"
-                     style="width:100%; padding:5px 8px; border:1px dashed #bb8fce; border-radius:6px; background:#fbf6fd; font-family:'Kanit'; font-size:0.8rem; color:#4a235a; box-sizing:border-box;">
-                 </div>
+                 ${extraRowsSectionHtml}
                </div>
              </div>`;
        }).join('');
@@ -1729,23 +1811,84 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
                if (bill) bill.contractorNote = inp.value;
            });
        });
+       const refreshBillLiveBox = (bill) => {
+           const cmpEl = document.getElementById('bill-cmp-' + bill.id);
+           if (cmpEl) cmpEl.innerHTML = buildDeskBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraRows, reqVatAmount);
+           const guardEl = document.getElementById('bill-guard-' + bill.id);
+           if (guardEl) {
+               guardEl.innerHTML = buildDeskOverageGuardHtml_(bill, linkableItems, reqVatAmount);
+               bindGuardEvents(guardEl);
+           }
+           updateSummaryBar();
+       };
+
+       const bindGuardEvents = (scopeEl) => {
+           scopeEl.querySelectorAll('.btn-add-bill-extra').forEach(btn => {
+               btn.addEventListener('click', () => {
+                   const bill = billList.find(b => b.id === Number(btn.dataset.id));
+                   if (!bill) return;
+                   if (!Array.isArray(bill.extraRows)) bill.extraRows = [];
+                   const newEid = Date.now() + Math.floor(Math.random() * 1000);
+                   bill.extraRows.push({ eid: newEid, name: '', qty: 1, unit: 'งาน', price: '' });
+                   renderBillList();
+                   const focusEl = container.querySelector(`.inp-bex-name[data-bid="${bill.id}"][data-eid="${newEid}"]`);
+                   if (focusEl) focusEl.focus();
+               });
+           });
+           scopeEl.querySelectorAll('.chk-bill-price-up').forEach(chk => {
+               chk.addEventListener('change', () => {
+                   const bill = billList.find(b => b.id === Number(chk.dataset.id));
+                   if (!bill) return;
+                   bill.priceIncreaseConfirmed = chk.checked;
+                   refreshBillLiveBox(bill);
+               });
+           });
+           scopeEl.querySelectorAll('.inp-bill-price-reason').forEach(inp => {
+               inp.addEventListener('input', () => {
+                   const bill = billList.find(b => b.id === Number(inp.dataset.id));
+                   if (bill) bill.priceIncreaseReason = inp.value;
+               });
+           });
+       };
+
+       bindGuardEvents(container);
+
        container.querySelectorAll('.inp-bill-amt').forEach(inp => {
            inp.addEventListener('input', () => {
                const bill = billList.find(b => b.id === Number(inp.dataset.id));
                if (!bill) return;
                bill.amount = inp.value;
-               const cmpEl = document.getElementById('bill-cmp-' + bill.id);
-               if (cmpEl) cmpEl.innerHTML = buildDeskBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraItems, reqVatAmount);
-               updateSummaryBar();
+               refreshBillLiveBox(bill);
            });
        });
-       container.querySelectorAll('.inp-bill-extra').forEach(inp => {
-           inp.addEventListener('input', () => {
-               const bill = billList.find(b => b.id === Number(inp.dataset.id));
-               if (!bill) return;
-               bill.extraItems = inp.value;
-               const cmpEl = document.getElementById('bill-cmp-' + bill.id);
-               if (cmpEl) cmpEl.innerHTML = buildDeskBillCompareHtml_(bill.selectedItems, linkableItems, bill.amount, bill.extraItems, reqVatAmount);
+
+       const bindExtraRowField = (selector, field) => {
+           container.querySelectorAll(selector).forEach(inp => {
+               inp.addEventListener('input', () => {
+                   const bill = billList.find(b => b.id === Number(inp.dataset.bid));
+                   if (!bill || !Array.isArray(bill.extraRows)) return;
+                   const er = bill.extraRows.find(x => x.eid === Number(inp.dataset.eid));
+                   if (!er) return;
+                   er[field] = inp.value;
+                   if (field === 'qty' || field === 'price') {
+                       const subEl = document.getElementById(`bex-sub-${bill.id}-${er.eid}`);
+                       if (subEl) subEl.textContent = fmtDeskBillCur2_((parseFloat(er.qty) || 0) * (parseFloat(er.price) || 0)) + ' ฿';
+                   }
+                   refreshBillLiveBox(bill);
+               });
+           });
+       };
+       bindExtraRowField('.inp-bex-name', 'name');
+       bindExtraRowField('.inp-bex-qty', 'qty');
+       bindExtraRowField('.inp-bex-unit', 'unit');
+       bindExtraRowField('.inp-bex-price', 'price');
+
+       container.querySelectorAll('.btn-del-bill-extra').forEach(btn => {
+           btn.addEventListener('click', () => {
+               const bill = billList.find(b => b.id === Number(btn.dataset.bid));
+               if (!bill || !Array.isArray(bill.extraRows)) return;
+               bill.extraRows = bill.extraRows.filter(x => x.eid !== Number(btn.dataset.eid));
+               renderBillList();
            });
        });
        container.querySelectorAll('.btn-chip-all').forEach(btn => {
@@ -1897,7 +2040,9 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
                              previewUrl,
                              amount: '',
                              selectedItems: new Set(),
-                             extraItems: ''
+                             extraRows: [],
+                             priceIncreaseConfirmed: false,
+                             priceIncreaseReason: ''
                          });
                      } catch (convErr) {
                          Swal.showValidationMessage(convErr.message);
@@ -1928,23 +2073,62 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
              return false;
          }
 
-         const parseExtraItems = (raw) => String(raw || '').split(',').map(s => s.trim()).filter(Boolean);
          const linkableNow = getActiveLinkableItems();
          const activeItemsCount = linkableNow.length;
          const usedItemsCheck = {};
+         const allBillExtraAddedItems = [];
+
          for (let i = 0; i < billList.length; i++) {
              const b = billList[i];
              const label = b.isNoBill ? `ชุดที่ ${i + 1} (ไม่มีบิลร้านค้า)` : `บิลที่ ${i + 1} (${b.file.name})`;
              const amt = parseFloat(b.amount);
-             const extras = parseExtraItems(b.extraItems);
+             const extraRows = Array.isArray(b.extraRows) ? b.extraRows : [];
+
              if (isNaN(amt) || amt <= 0) {
                  Swal.showValidationMessage(`${label}: กรุณาระบุยอดเงินจ่ายจริง`);
                  return false;
              }
-             if (activeItemsCount > 0 && b.selectedItems.size === 0 && extras.length === 0) {
-                 Swal.showValidationMessage(`${label}: กรุณากดเลือกรายการค่าใช้จ่าย หรือพิมพ์รายการเพิ่มเติมอย่างน้อย 1 รายการ`);
+
+             // ตรวจสอบแถวรายการทำเพิ่ม/ซื้อเพิ่มในบิลนี้
+             for (let j = 0; j < extraRows.length; j++) {
+                 const er = extraRows[j];
+                 const eName = String(er.name || '').trim();
+                 const eQty = parseFloat(er.qty);
+                 const ePrice = parseFloat(er.price);
+                 if (!eName) {
+                     Swal.showValidationMessage(`${label} (รายการทำเพิ่มแถวที่ ${j + 1}): กรุณากรอกชื่อรายการ (หรือกด ✕ ลบออก)`);
+                     return false;
+                 }
+                 if (isNaN(eQty) || eQty <= 0) {
+                     Swal.showValidationMessage(`${label} ("${eName}"): กรุณาระบุจำนวนให้มากกว่า 0`);
+                     return false;
+                 }
+                 if (er.price === '' || isNaN(ePrice) || ePrice < 0) {
+                     Swal.showValidationMessage(`${label} ("${eName}"): กรุณาระบุราคาต่อหน่วยให้ถูกต้อง`);
+                     return false;
+                 }
+                 allBillExtraAddedItems.push({
+                     name: eName,
+                     qty: eQty,
+                     unit: String(er.unit || 'รายการ').trim() || 'รายการ',
+                     price: ePrice,
+                     note: `เพิ่มรายการตอนส่งบิล (${label})`
+                 });
+             }
+
+             if (activeItemsCount > 0 && b.selectedItems.size === 0 && extraRows.length === 0) {
+                 Swal.showValidationMessage(`${label}: กรุณากดเลือกรายการค่าใช้จ่าย หรือกด "+ เพิ่มรายการทำเพิ่ม/ซื้อเพิ่ม" อย่างน้อย 1 รายการ`);
                  return false;
              }
+
+             // 🛡️ Smart Over-Budget Guard: ถ้ายอดบิลจริงสูงกว่าผลรวมรายการที่เลือกไว้เกิน 1 บาท
+             const cmpStats = calcDeskBillExpectedStats_(b.selectedItems, linkableNow, extraRows, reqVatAmount);
+             const overDiff = Number((amt - cmpStats.expectedSum).toFixed(2));
+             if (overDiff > 1 && !b.priceIncreaseConfirmed) {
+                 Swal.showValidationMessage(`${label}: ยอดบิลสูงกว่าผลรวมรายการอยู่ +${fmtDeskBillCur2_(overDiff)} บ. — กรุณากด "+ เพิ่มรายการทำเพิ่ม/ซื้อเพิ่ม" (เพื่อส่งเข้า Excel พัสดุ) หรือติ๊กยืนยันว่าเป็นรายการเดิมที่ราคาปรับขึ้นครับ`);
+                 return false;
+             }
+
              for (const nm of b.selectedItems) {
                  if (usedItemsCheck[nm]) {
                      Swal.showValidationMessage(`รายการ "${nm}" ถูกเลือกซ้ำในชุดที่ ${usedItemsCheck[nm]} และชุดที่ ${i + 1} (ตามหลักการพัสดุ 1 รายการต่อ 1 บิลเท่านั้น)`);
@@ -1999,14 +2183,21 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
            .filter(it => it.isOriginal)
            .map(it => ({ name: it.name, status: it.status, note: it.note }));
 
+         const mergedAddedItems = [...addedItems, ...allBillExtraAddedItems];
+
          return Promise.all(billList.map(b => {
-             const extrasTagged = parseExtraItems(b.extraItems).map(x => x.startsWith('[เพิ่มเติม]') ? x : `[เพิ่มเติม] ${x}`);
-             const combinedParts = [...Array.from(b.selectedItems), ...extrasTagged];
+             const extraRows = Array.isArray(b.extraRows) ? b.extraRows : [];
+             const extraNames = extraRows.map(er => String(er.name || '').trim()).filter(Boolean);
+             const combinedParts = [...Array.from(b.selectedItems), ...extraNames];
+
+             if (b.priceIncreaseConfirmed) {
+                 const reasonClean = String(b.priceIncreaseReason || '').replace(/,/g, ' ').trim();
+                 combinedParts.push(reasonClean ? `[ยืนยันราคาปรับขึ้น: ${reasonClean}]` : '[ยืนยันรายการเดิมทั้งหมด-ราคาปรับขึ้น]');
+             }
 
              if (b.isNoBill) {
-                 const expAmt = b.selectedItems.size > 0
-                   ? calcExpectedForSelectedDesk_(b.selectedItems, linkableNow, reqVatAmount, totalAmount)
-                   : (Number(totalAmount) || 0);
+                 const expStats = calcDeskBillExpectedStats_(b.selectedItems, linkableNow, extraRows, reqVatAmount);
+                 const expAmt = (expStats.selCount > 0 || expStats.extraCount > 0) ? expStats.expectedSum : (Number(totalAmount) || 0);
                  const actAmt = parseFloat(b.amount) || 0;
                  const diff = Number((actAmt - expAmt).toFixed(2));
                  let matchText = 'ตรงตามยอดขอจัดจ้าง';
@@ -2038,9 +2229,9 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
              bills,
              hasAnyFileBill: bills.some(b => !b.noBill),
              itemUpdates: {
-                 hasChanges: originalItems.some(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว') || addedItems.length > 0,
+                 hasChanges: originalItems.some(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว') || mergedAddedItems.length > 0,
                  modifiedOriginals,
-                 addedItems
+                 addedItems: mergedAddedItems
              }
          })).catch(err => {
              Swal.showValidationMessage(err.message);
