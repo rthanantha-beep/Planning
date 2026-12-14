@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js?v=20261213-1"></script>
+  <script src="./gas-bridge.js?v=20261214-1"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
@@ -493,9 +493,14 @@
                   <input type="file" id="mob-file-upload" accept="image/*,.heic,.heif,.pdf" style="width:100%; padding:10px; background:#f4f6f8; border:1px dashed #bdc3c7; border-radius:8px; font-family:'Kanit'; font-size:0.85rem; margin-top:6px; box-sizing: border-box;">
                </div>
 
-               <button type="button" id="btn-mobile-submit-disb" onclick="submitMobileDisbursement()" class="btn-action" style="background: linear-gradient(135deg, #e67e22, #d35400); margin-top:0; padding:12px; font-size:1.1rem;">
-                  <i class="fas fa-paper-plane"></i> ยื่นคำขอเบิกจ่าย (ผง.2)
-               </button>
+               <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                  <button type="button" id="btn-mobile-draft-disb" onclick="submitMobileDisbursement('draft')" class="btn-action" style="flex:0.42; min-width:130px; background: linear-gradient(135deg, #f39c12, #d68910); margin-top:0; padding:12px 10px; font-size:0.96rem;">
+                     <i class="fas fa-save"></i> บันทึกแบบร่าง
+                  </button>
+                  <button type="button" id="btn-mobile-submit-disb" onclick="submitMobileDisbursement('submit')" class="btn-action" style="flex:0.58; min-width:160px; background: linear-gradient(135deg, #e67e22, #d35400); margin-top:0; padding:12px; font-size:1rem;">
+                     <i class="fas fa-paper-plane"></i> ยื่นคำขอเบิกจ่าย (ผง.2)
+                  </button>
+               </div>
             </form>
          </div>
       </div>
@@ -763,7 +768,7 @@
         window.open('help.html?topic=' + encodeURIComponent(t) + '&from=mobile', '_blank');
         return;
       }
-      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261213-1';
+      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261214-1';
       if (iframe.dataset.loadedUrl !== embedUrl) {
         iframe.src = embedUrl;
         iframe.dataset.loadedUrl = embedUrl;
@@ -3525,7 +3530,8 @@ function setMobileSelectSafe_(selectId, val, fallback) {
         }
     }
 
-    function submitMobileDisbursement() {
+    function submitMobileDisbursement(mode) {
+        const isDraft = (mode === 'draft');
         const lineUid = getActiveAuthKey();
         if (!lineUid) { Swal.fire('ข้อผิดพลาด', 'ไม่พบข้อมูลการเชื่อมต่อ กรุณาเข้าสู่ระบบใหม่ครับ', 'error'); return; }
 
@@ -3536,18 +3542,22 @@ function setMobileSelectSafe_(selectId, val, fallback) {
         }
 
         const objectiveVal = (document.getElementById('mob-objective')?.value || "").trim();
-        if (!objectiveVal) {
+        if (!isDraft && !objectiveVal) {
             Swal.fire('แจ้งเตือน', 'กรุณาระบุวัตถุประสงค์ (เพื่อนำไปใช้สำหรับงานใด) ด้วยครับ', 'warning');
             return;
         }
 
-        const btnSubmit = document.getElementById('btn-mobile-submit-disb');
+        const btnSubmit = isDraft
+            ? document.getElementById('btn-mobile-draft-disb')
+            : document.getElementById('btn-mobile-submit-disb');
         const originalBtnHtml = btnSubmit.innerHTML;
-        btnSubmit.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังส่งคำขอ...';
+        btnSubmit.innerHTML = isDraft
+            ? '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึกแบบร่าง...'
+            : '<i class="fas fa-spinner fa-spin"></i> กำลังส่งคำขอ...';
         btnSubmit.disabled = true;
 
-        const itemsData = getMobileItems();
-        if (itemsData.length === 0) {
+        const itemsData = getMobileItems(isDraft);
+        if (!isDraft && itemsData.length === 0) {
             Swal.fire('แจ้งเตือน', 'กรุณาระบุรายการพัสดุ/ค่าใช้จ่ายอย่างน้อย 1 รายการ (ชื่อรายการและราคาต้องมากกว่า 0) ครับ', 'warning');
             btnSubmit.innerHTML = originalBtnHtml;
             btnSubmit.disabled = false; return;
@@ -3560,7 +3570,7 @@ function setMobileSelectSafe_(selectId, val, fallback) {
             authKey: lineUid,
             projectId: projectIdVal,
             projectSection: (document.getElementById('mob-project-section')?.value || "").trim(),
-            grandTotal: document.getElementById('mob-grand-total').value,
+            grandTotal: Number(document.getElementById('mob-grand-total').value) || 0,
             actionType: document.getElementById('mob-action-type').value,
             itemCategory: document.getElementById('mob-item-category').value,
             objective: objectiveVal,
@@ -3568,7 +3578,7 @@ function setMobileSelectSafe_(selectId, val, fallback) {
             comm2: document.getElementById('mob-comm2').value.trim(),
             comm3: document.getElementById('mob-comm3').value.trim(),
             items: itemsData,
-            status: "รอตรวจสอบ (งานแผนงาน)"
+            status: isDraft ? "แบบร่าง" : "รอตรวจสอบ (งานแผนงาน)"
         };
 
         // 🌟 ถ้ากำลังแก้ไข ให้ส่ง ID คำขอเดิมและลิงก์ไฟล์เดิมไปให้หลังบ้านอัปเดตทับ
@@ -3619,9 +3629,14 @@ function setMobileSelectSafe_(selectId, val, fallback) {
                     if (document.getElementById('mob-edit-req-id')) document.getElementById('mob-edit-req-id').value = "";
                     if (document.getElementById('mob-edit-old-url')) document.getElementById('mob-edit-old-url').value = "";
                     if (document.getElementById('mob-project-section')) document.getElementById('mob-project-section').value = "";
-                    btnSubmit.innerHTML = '<i class="fas fa-paper-plane"></i> ยื่นคำขอเบิกจ่าย (ผง.2)';
-                    btnSubmit.style.background = 'linear-gradient(135deg, #e67e22, #d35400)';
+                    btnSubmit.innerHTML = originalBtnHtml;
                     btnSubmit.disabled = false;
+                    const realSubmitBtn = document.getElementById('btn-mobile-submit-disb');
+                    if (realSubmitBtn) {
+                        realSubmitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> ยื่นคำขอเบิกจ่าย (ผง.2)';
+                        realSubmitBtn.style.background = 'linear-gradient(135deg, #e67e22, #d35400)';
+                        realSubmitBtn.disabled = false;
+                    }
                     // สลับกลับไปแท็บประวัติเบิกจ่ายให้เห็นสถานะล่าสุดทันที (ป้องกันฟอร์มค้างอยู่ด้านล่าง)
                     const navItems = document.querySelectorAll('.nav-item');
                     switchTab('tab-myrequests', navItems[1]);
@@ -3826,14 +3841,14 @@ function setMobileSelectSafe_(selectId, val, fallback) {
         document.getElementById('mob-grand-total').value = grandTotal;
     }
 
-    function getMobileItems() {
+    function getMobileItems(allowZeroPrice) {
         let items = [];
         document.querySelectorAll('.mob-item-row').forEach(row => {
             let name = row.querySelector('.m-item-name').value.trim();
             let qty = Number(row.querySelector('.m-item-qty').value) || 0;
             let unit = row.querySelector('.m-item-unit').value.trim();
             let price = Number(row.querySelector('.m-item-price').value) || 0;
-            if (name && price > 0) items.push({ name: name, qty: qty, unit: unit, price: price, fundingSource: (row.dataset && row.dataset.fundingSource) ? row.dataset.fundingSource : "" });
+            if (name && (allowZeroPrice || price > 0)) items.push({ name: name, qty: qty, unit: unit, price: price, fundingSource: (row.dataset && row.dataset.fundingSource) ? row.dataset.fundingSource : "" });
         });
         
         // 🌟 แทรก VAT เป็นรายการพิเศษส่งไปให้ระบบหลังบ้านรับรู้
