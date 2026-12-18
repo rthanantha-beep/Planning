@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js?v=20261214-1"></script>
+  <script src="./gas-bridge.js?v=20261218-1"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="./js/bill-items-excel.js?v=20261218-1"></script>
   
   <style>
     html, body {
@@ -556,8 +558,24 @@
     <div class="mob-fs-body">
       <!-- ขั้นตอนที่ 1: ปรับรายการที่จัดซื้อจริง -->
       <div id="bw-step-1" style="display:none;">
-        <div style="background:#f5eef8; border-left:4px solid #8e44ad; border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:0.84rem; color:#4a235a; line-height:1.45;">
+        <div style="background:#f5eef8; border-left:4px solid #8e44ad; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:0.84rem; color:#4a235a; line-height:1.45;">
           <i class="fas fa-info-circle"></i> แตะเลือก <b>แจงย่อย</b> หรือ <b>ไม่ได้ซื้อ</b> ที่รายการเดิม หรือกดปุ่มด้านล่างเพื่อเพิ่มรายการที่ซื้อจริง แล้วกด <b>"ถัดไป: แนบรูปบิล"</b>
+        </div>
+
+        <div style="background:#eef7f2; border:1px solid #a9dfbf; border-radius:12px; padding:10px 12px; margin-bottom:12px;">
+          <div style="font-size:0.8rem; font-weight:700; color:#1e8449; margin-bottom:7px;">
+            <i class="fas fa-file-excel"></i> รายการเยอะ? ทำใน Excel (มี Dropdown + เลขบิล) แล้วนำเข้ากลับได้
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" id="bw-btn-exp-xlsx" onclick="exportMobileBillAdjustExcel()" style="flex:1; min-height:42px; background:#1e8449; color:#fff; border:none; border-radius:9px; font-family:'Kanit'; font-size:0.84rem; font-weight:700; cursor:pointer;">
+              <i class="fas fa-file-download"></i> ส่งออก Excel
+            </button>
+            <label for="bw-inp-imp-xlsx" style="flex:1; min-height:42px; background:#2980b9; color:#fff; border-radius:9px; font-family:'Kanit'; font-size:0.84rem; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px;">
+              <i class="fas fa-file-upload"></i> นำเข้า Excel
+              <input type="file" id="bw-inp-imp-xlsx" accept=".xlsx,.xls" onchange="importMobileBillAdjustExcel(event)" style="display:none;">
+            </label>
+          </div>
+          <div id="bw-excel-status" style="margin-top:6px;"></div>
         </div>
 
         <div style="font-size:0.88rem; font-weight:700; color:#2c3e50; margin-bottom:8px;">
@@ -768,7 +786,7 @@
         window.open('help.html?topic=' + encodeURIComponent(t) + '&from=mobile', '_blank');
         return;
       }
-      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261214-1';
+      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261218-1';
       if (iframe.dataset.loadedUrl !== embedUrl) {
         iframe.src = embedUrl;
         iframe.dataset.loadedUrl = embedUrl;
@@ -1592,8 +1610,15 @@ function addMobileNoBillCard() {
   const linkable = getMobileBillLinkableItems_();
   const usedInOthers = new Set();
   st.billList.forEach(b => b.selectedItems.forEach(nm => usedInOthers.add(nm)));
+  const nextBillNo = st.billList.length + 1;
+  const importedForNo = (st.importedBillAssignMap && st.importedBillAssignMap[nextBillNo]) || [];
+  const activeSet = new Set(linkable.map(it => it.name));
   const sel = new Set();
-  linkable.forEach(it => { if (!usedInOthers.has(it.name)) sel.add(it.name); });
+  if (importedForNo.length > 0) {
+    importedForNo.forEach(nm => { if (activeSet.has(nm) && !usedInOthers.has(nm)) sel.add(nm); });
+  } else {
+    linkable.forEach(it => { if (!usedInOthers.has(it.name)) sel.add(it.name); });
+  }
   const expAmt = sel.size > 0
     ? calcExpectedForSelectedMob_(sel, linkable, st.reqVatAmount, st.totalAmount)
     : (Number(st.totalAmount) || 0);
@@ -1650,8 +1675,12 @@ function openMobileBillUploadModal_(reqId, projectName, totalAmount, parsedItems
     addedCounter: 0,
     billList: [],
     uidCounter: 0,
+    importedBillAssignMap: {},
+    itemBillTagMap: {},
     step: isModifiedMode ? 1 : 2
   };
+  const mobExSt = document.getElementById('bw-excel-status');
+  if (mobExSt) mobExSt.innerHTML = '';
 
   // ตั้งค่าหัวหน้าจอเต็มจอ
   document.getElementById('bw-title').textContent = isNoBillMode
@@ -1696,13 +1725,20 @@ function openMobileBillUploadModal_(reqId, projectName, totalAmount, parsedItems
           const normFile = await normalizeMobileUploadFile_(f);
           st.uidCounter++;
           const previewUrl = isImageLikeFile_(normFile) ? URL.createObjectURL(normFile) : '';
+          const nextBillNo = st.billList.length + 1;
+          const importedForNo = (st.importedBillAssignMap && st.importedBillAssignMap[nextBillNo]) || [];
+          const activeSet = new Set(getMobileBillLinkableItems_().map(it => it.name));
+          const usedInOthers = new Set();
+          st.billList.forEach(b => b.selectedItems.forEach(nm => usedInOthers.add(nm)));
+          const preSel = new Set();
+          importedForNo.forEach(nm => { if (activeSet.has(nm) && !usedInOthers.has(nm)) preSel.add(nm); });
           st.billList.push({
             id: st.uidCounter,
             isNoBill: false,
             file: normFile,
             previewUrl,
             amount: '',
-            selectedItems: new Set(),
+            selectedItems: preSel,
             extraRows: [],
             priceIncreaseConfirmed: false,
             priceIncreaseReason: ''
@@ -1991,6 +2027,122 @@ function validateMobileBillAddedItems_() {
 function goToMobileBillStep2() {
   if (!validateMobileBillAddedItems_()) return;
   setMobileBillWizardStep(2);
+}
+
+async function exportMobileBillAdjustExcel() {
+  const st = window._mobBillWizard;
+  if (!st) return;
+  if (!window.BillItemsExcel) {
+    Swal.fire('ไม่พบโมดูล Excel', 'กรุณารีเฟรชหน้าเว็บแล้วลองอีกครั้งครับ', 'warning');
+    return;
+  }
+  const btn = document.getElementById('bw-btn-exp-xlsx');
+  const origHtml = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังสร้าง...'; }
+  try {
+    const curMap = Object.assign({}, st.itemBillTagMap || {});
+    st.billList.forEach((b, idx) => { b.selectedItems.forEach(nm => { curMap[nm] = idx + 1; }); });
+    const res = await window.BillItemsExcel.exportTemplate({
+      reqId: st.reqId,
+      projectName: st.projectName,
+      totalAmount: st.totalAmount,
+      vatAmount: st.reqVatAmount,
+      originalItems: st.originalItems,
+      addedItems: st.addedItems,
+      itemBillMap: curMap
+    });
+    const el = document.getElementById('bw-excel-status');
+    if (el) {
+      el.innerHTML = `<div style="padding:6px 9px; border-radius:7px; background:#fff; border:1px solid #82e0aa; color:#1e8449; font-size:0.76rem;">
+        <i class="fas fa-check-circle"></i> ดาวน์โหลด <b>${escMobAttr_(res.fileName)}</b> แล้ว — กรอกเสร็จแตะ <b>"นำเข้า Excel"</b> ได้เลยครับ
+      </div>`;
+    }
+  } catch (err) {
+    Swal.fire('ผิดพลาด', err.message || 'ส่งออก Excel ไม่สำเร็จ', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+  }
+}
+
+async function importMobileBillAdjustExcel(event) {
+  const st = window._mobBillWizard;
+  const inp = event && event.target;
+  const file = inp && inp.files && inp.files[0];
+  if (inp) inp.value = '';
+  if (!st || !file) return;
+  if (!window.BillItemsExcel) {
+    Swal.fire('ไม่พบโมดูล Excel', 'กรุณารีเฟรชหน้าเว็บแล้วลองอีกครั้งครับ', 'warning');
+    return;
+  }
+  try {
+    const parsed = await window.BillItemsExcel.importFile(file, {
+      reqId: st.reqId,
+      originalItems: st.originalItems,
+      defaultAddedNote: 'เพิ่มรายการตอนส่งบิล'
+    });
+
+    const updMap = {};
+    parsed.originalUpdates.forEach(u => { updMap[u.name] = u; });
+    st.originalItems.forEach(it => {
+      const u = updMap[it.name];
+      if (u) {
+        it.status = u.status;
+        it.note = u.note;
+        if (it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว') {
+          st.billList.forEach(b => b.selectedItems.delete(it.name));
+        }
+      }
+    });
+
+    st.addedItems = parsed.addedItems.map(ad => {
+      st.addedCounter++;
+      return {
+        id: st.addedCounter,
+        name: ad.name,
+        qty: ad.qty,
+        unit: ad.unit,
+        price: ad.price,
+        note: ad.note,
+        billNo: ad.billNo || null
+      };
+    });
+
+    st.importedBillAssignMap = parsed.billAssignments || {};
+    st.itemBillTagMap = parsed.itemBillMap || {};
+
+    // ถ้ารูปบิลถูกเพิ่มไว้ก่อนแล้ว -> จับคู่ให้ทันที
+    const activeNames = new Set(getMobileBillLinkableItems_().map(it => it.name));
+    const assignedAlready = new Set();
+    st.billList.forEach((b, idx) => {
+      const targetList = st.importedBillAssignMap[idx + 1];
+      if (Array.isArray(targetList) && targetList.length > 0) {
+        b.selectedItems.clear();
+        targetList.forEach(nm => {
+          if (activeNames.has(nm) && !assignedAlready.has(nm)) {
+            b.selectedItems.add(nm);
+            assignedAlready.add(nm);
+          }
+        });
+      }
+    });
+
+    renderMobileBillStep1_();
+
+    const billInfo = parsed.summary.billGroupCount > 0
+      ? ` • จัดกลุ่ม ${parsed.summary.billGroupCount} บิล (จับคู่อัตโนมัติตอนแนบรูป)`
+      : '';
+    const autoFlip = parsed.autoFlippedOriginals.length > 0
+      ? `<br><span style="color:#7d6608;">ปรับสถานะแจงย่อยอัตโนมัติ: ${escMobAttr_(parsed.autoFlippedOriginals.join(', '))}</span>`
+      : '';
+    const el = document.getElementById('bw-excel-status');
+    if (el) {
+      el.innerHTML = `<div style="padding:7px 9px; border-radius:7px; background:#eafaf1; border:1.5px solid #27ae60; color:#145a32; font-size:0.78rem; line-height:1.4;">
+        <b><i class="fas fa-check-circle"></i> นำเข้า Excel สำเร็จ!</b> แจงย่อย ${parsed.summary.splitOrigCount} • ยกเลิก ${parsed.summary.cancelledCount} • รายการใหม่ ${parsed.summary.addedCount}${billInfo}${autoFlip}
+      </div>`;
+    }
+  } catch (err) {
+    Swal.fire({ icon: 'warning', title: 'นำเข้าไม่สำเร็จ', text: err.message, customClass: { container: 'kanit-font' } });
+  }
 }
 
 function renderMobileBillStep2_() {

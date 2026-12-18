@@ -597,6 +597,21 @@
 
         <div style="padding:14px 18px; overflow-y:auto; flex:1; background:#f7f9fc;">
           <div id="sie-bill-links" style="margin-bottom:10px;"></div>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 12px; margin-bottom:10px; background:#eef7f2; border:1px solid #a9dfbf; border-radius:9px;">
+            <span style="font-size:0.8rem; color:#1e8449; font-weight:600;">
+              <i class="fas fa-file-excel"></i> ปรับรายการจำนวนมากด้วย Excel (มี Dropdown สถานะ / แจงย่อย / หน่วยนับ / บิลที่):
+            </span>
+            <div style="display:flex; gap:7px; flex-wrap:wrap;">
+              <button type="button" id="btn-sie-export-xlsx" onclick="exportSupplyEditorExcel()" style="background:#1e8449; color:#fff; border:none; padding:5px 12px; border-radius:7px; cursor:pointer; font-family:'Kanit'; font-size:0.8rem; font-weight:700;">
+                <i class="fas fa-file-download"></i> ส่งออก Excel (.xlsx)
+              </button>
+              <label for="inp-sie-import-xlsx" style="background:#2980b9; color:#fff; padding:5px 12px; border-radius:7px; cursor:pointer; font-family:'Kanit'; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:5px;">
+                <i class="fas fa-file-upload"></i> นำเข้า Excel (.xlsx)
+                <input type="file" id="inp-sie-import-xlsx" accept=".xlsx,.xls" onchange="importSupplyEditorExcel(event)" style="display:none;">
+              </label>
+            </div>
+          </div>
+          <div id="sie-excel-status" style="margin-bottom:8px;"></div>
           <div id="sie-live-bar" style="margin-bottom:12px;"></div>
 
           <div style="background:#fff; border:1px solid #d5dbdb; border-radius:10px; overflow:hidden; margin-bottom:12px;">
@@ -703,8 +718,136 @@
       }
     }
 
+    const stBox = document.getElementById('sie-excel-status');
+    if (stBox) stBox.innerHTML = '';
     renderSupplyItemsEditorBody_();
     modal.style.display = 'flex';
+  };
+
+  window.exportSupplyEditorExcel = async function () {
+    const ed = window._supplyItemsEditorState;
+    if (!ed || !ed.itemRef) return;
+    if (!window.BillItemsExcel) {
+      Swal.fire('ไม่พบโมดูล Excel', 'กรุณากด Ctrl+Shift+R เพื่อรีเฟรชหน้าเว็บครับ', 'warning');
+      return;
+    }
+    const btn = document.getElementById('btn-sie-export-xlsx');
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังสร้าง...'; }
+    try {
+      const origOnly = ed.existingRows.filter(r => !r.isAdded);
+      const addedAll = [
+        ...ed.existingRows.filter(r => r.isAdded && !r._delete),
+        ...ed.newRows.filter(r => String(r.name || '').trim() !== '')
+      ];
+      const res = await window.BillItemsExcel.exportTemplate({
+        reqId: ed.reqId,
+        projectName: ed.itemRef.projectName || '-',
+        totalAmount: Number(ed.itemRef.grandTotal) || 0,
+        vatAmount: Number(ed.vatAmount) || 0,
+        originalItems: origOnly,
+        addedItems: addedAll,
+        allowEditOrigNumbers: true
+      });
+      const stBox = document.getElementById('sie-excel-status');
+      if (stBox) {
+        stBox.innerHTML = `<div style="padding:7px 11px; border-radius:7px; background:#eafaf1; border:1px solid #82e0aa; color:#1e8449; font-size:0.8rem;">
+          <i class="fas fa-check-circle"></i> ดาวน์โหลดไฟล์ <b>${escSup_(res.fileName)}</b> แล้ว — เมื่อกรอกเสร็จกดปุ่ม <b>"นำเข้า Excel (.xlsx)"</b> เพื่ออัปเดตตารางนี้ได้เลยครับ
+        </div>`;
+      }
+    } catch (err) {
+      Swal.fire('ผิดพลาด', err.message || 'ส่งออก Excel ไม่สำเร็จ', 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+    }
+  };
+
+  window.importSupplyEditorExcel = async function (event) {
+    const ed = window._supplyItemsEditorState;
+    const inp = event && event.target;
+    const file = inp && inp.files && inp.files[0];
+    if (inp) inp.value = '';
+    if (!ed || !file) return;
+    if (!window.BillItemsExcel) {
+      Swal.fire('ไม่พบโมดูล Excel', 'กรุณากด Ctrl+Shift+R เพื่อรีเฟรชหน้าเว็บครับ', 'warning');
+      return;
+    }
+    const stBox = document.getElementById('sie-excel-status');
+    try {
+      const origOnly = ed.existingRows.filter(r => !r.isAdded);
+      const parsed = await window.BillItemsExcel.importFile(file, {
+        reqId: ed.reqId,
+        originalItems: origOnly,
+        defaultAddedNote: 'เพิ่มรายการซื้อจริงโดยงานพัสดุ'
+      });
+
+      // 1. อัปเดตรายการเดิม (status, qty, unit, price, note)
+      const updMap = {};
+      parsed.originalUpdates.forEach(u => { updMap[u.name] = u; });
+      ed.existingRows.forEach(r => {
+        if (r.isAdded) return;
+        const u = updMap[r.originalName];
+        if (u) {
+          r.status = u.status;
+          r.note = u.note;
+          if (u.qty !== undefined && u.qty > 0) r.qty = u.qty;
+          if (u.unit) r.unit = u.unit;
+          if (u.price !== undefined && u.price >= 0) r.price = u.price;
+        }
+      });
+
+      // 2. ซิงก์รายการเพิ่มเติมที่เคยบันทึกไว้แล้ว + รายการใหม่จากตารางที่ 2
+      const existingAddedByName = {};
+      ed.existingRows.forEach(r => {
+        if (r.isAdded) {
+          r._delete = true; // มาร์กลบชั่วคราว ถ้ายังอยู่ใน Excel จะปลดคืนให้
+          if (!existingAddedByName[r.originalName]) existingAddedByName[r.originalName] = [];
+          existingAddedByName[r.originalName].push(r);
+        }
+      });
+
+      const freshNewRows = [];
+      parsed.addedItems.forEach(ad => {
+        const pool = existingAddedByName[ad.name];
+        if (pool && pool.length > 0) {
+          const matchRow = pool.shift();
+          matchRow._delete = false;
+          matchRow.name = ad.name;
+          matchRow.qty = ad.qty;
+          matchRow.unit = ad.unit;
+          matchRow.price = ad.price;
+          matchRow.note = ad.note;
+        } else {
+          freshNewRows.push({
+            nid: Date.now() + Math.floor(Math.random() * 100000),
+            name: ad.name,
+            qty: ad.qty,
+            unit: ad.unit,
+            price: ad.price,
+            note: ad.note,
+            fundingSource: ed.fallbackSrc
+          });
+        }
+      });
+      ed.newRows = freshNewRows;
+
+      renderSupplyItemsEditorBody_();
+
+      const autoFlipNote = parsed.autoFlippedOriginals.length > 0
+        ? `<br><span style="color:#7d6608;"><i class="fas fa-magic"></i> ปรับสถานะรายการเดิมที่ถูกแจงย่อยให้อัตโนมัติ: <b>${escSup_(parsed.autoFlippedOriginals.join(', '))}</b></span>`
+        : '';
+      if (stBox) {
+        stBox.innerHTML = `<div style="padding:8px 12px; border-radius:7px; background:#eafaf1; border:1.5px solid #27ae60; color:#145a32; font-size:0.81rem; line-height:1.45;">
+          <b><i class="fas fa-check-circle"></i> นำเข้าจาก Excel สำเร็จ!</b> (แจงย่อย ${parsed.summary.splitOrigCount} • ยกเลิก ${parsed.summary.cancelledCount} • รายการเพิ่มเติม ${parsed.summary.addedCount} รายการ) — ตรวจสอบส่วนต่างด้านล่างแล้วกดปุ่มสีเขียว <b>"บันทึกลงชีต"</b> ได้เลยครับ${autoFlipNote}
+        </div>`;
+      }
+    } catch (err) {
+      if (stBox) {
+        stBox.innerHTML = `<div style="padding:8px 12px; border-radius:7px; background:#fdedec; border:1px solid #f5b7b1; color:#c0392b; font-size:0.81rem; white-space:pre-line;">
+          <b><i class="fas fa-exclamation-triangle"></i> นำเข้าไม่สำเร็จ:</b> ${escSup_(err.message)}
+        </div>`;
+      }
+    }
   };
 
   window.closeSupplyItemsEditorModal = function () {
