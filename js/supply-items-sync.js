@@ -711,7 +711,12 @@
         billLinksEl.innerHTML = `
           <div style="background:#ebf5fb; border:1px solid #aed6f1; border-radius:8px; padding:8px 12px; display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.82rem; color:#1f618d;">
             <b><i class="fas fa-receipt"></i> เปิดดูรูปบิลประกอบการคีย์รายการ:</b>
-            ${fileBills.map((b, i) => `<a href="${escSup_(b.url)}" target="_blank" style="background:#2980b9; color:#fff; padding:4px 10px; border-radius:6px; text-decoration:none; font-weight:600; font-size:0.78rem;"><i class="fas fa-external-link-alt"></i> บิลที่ ${i + 1} (${fmtSup2_(b.amount || b.actualAmount)} บ.)</a>`).join('')}
+            ${fileBills.map((b, i) => {
+              const vTag = (b.vatMode === 'exclusive' && Number(b.vatAmount) > 0)
+                ? ` • VAT ${fmtSup2_(b.vatAmount)}`
+                : (b.vatMode === 'inclusive' ? ' • รวม VAT' : '');
+              return `<a href="${escSup_(b.url)}" target="_blank" style="background:#2980b9; color:#fff; padding:4px 10px; border-radius:6px; text-decoration:none; font-weight:600; font-size:0.78rem;"><i class="fas fa-external-link-alt"></i> บิลที่ ${i + 1} (${fmtSup2_(b.amount || b.actualAmount)} บ.${vTag})</a>`;
+            }).join('')}
           </div>`;
       } else {
         billLinksEl.innerHTML = '';
