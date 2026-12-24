@@ -181,9 +181,21 @@ function renderDisbApproveInbox(res) {
                   <td style="padding: 10px; text-align: right; font-weight: bold; color: #c0392b; font-size: 1.05rem;">${Number(item.grandTotal || 0).toLocaleString('en-US', {minimumFractionDigits: 2})}</td>
                 </tr>`;
 
+        const inboxComms = [
+          item.comm1 && String(item.comm1).trim() !== '-' ? `<b>ประธาน:</b> ${item.comm1}` : '',
+          item.comm2 && String(item.comm2).trim() !== '-' ? `<b>กรรมการ 1:</b> ${item.comm2}` : '',
+          item.comm3 && String(item.comm3).trim() !== '-' ? `<b>กรรมการ 2:</b> ${item.comm3}` : ''
+        ].filter(Boolean);
+        const inboxCommHtml = inboxComms.length > 0
+          ? `<div style="margin-top:10px; padding:8px 12px; background:#f4f9fd; border:1px solid #d6eaf8; border-left:3px solid #2980b9; border-radius:6px; font-size:0.85rem; color:#1f618d;">
+               <i class="fas fa-users"></i> <b>คณะกรรมการตรวจรับ:</b> ${inboxComms.join(' &nbsp;|&nbsp; ')}
+             </div>`
+          : '';
+
         itemsListHtml += `
               </tbody>
             </table>
+            ${inboxCommHtml}
           </div>`;
       } else {
         itemsListHtml = `<div style="font-size: 0.9rem; color: #e74c3c; margin-top: 10px; padding: 10px; background: #fdf2e9; border-radius: 6px;"><i class="fas fa-exclamation-circle"></i> ไม่พบรายละเอียดรายการพัสดุ</div>`;
@@ -3533,6 +3545,16 @@ function renderOwnerApprovals(approvals) {
             <td style="padding: 15px; width: 40%;">
                 <div style="font-weight:bold; color:#2c3e50;"><i class="fas fa-user-circle"></i> ผู้ขอเบิก: <span style="color:#d35400;">${a.requester}</span></div>
                 <div style="font-size:0.85rem; color:#555; margin-top:5px;"><i class="fas fa-info-circle"></i> <b>รายการ:</b> ${a.detail}</div>
+                ${(() => {
+                    const cs = [
+                        a.comm1 && String(a.comm1).trim() !== '-' ? `ประธาน: <b>${a.comm1}</b>` : '',
+                        a.comm2 && String(a.comm2).trim() !== '-' ? `กรรมการ 1: ${a.comm2}` : '',
+                        a.comm3 && String(a.comm3).trim() !== '-' ? `กรรมการ 2: ${a.comm3}` : ''
+                    ].filter(Boolean);
+                    return cs.length > 0
+                        ? `<div style="font-size:0.82rem; color:#1f618d; background:#f4f9fd; border-left:3px solid #2980b9; padding:5px 8px; border-radius:4px; margin-top:6px;"><i class="fas fa-users"></i> <b>กรรมการตรวจรับ:</b> ${cs.join(' | ')}</div>`
+                        : '';
+                })()}
                 ${attachHtml}
             </td>
             <td style="padding: 15px; text-align: right; width: 15%;">

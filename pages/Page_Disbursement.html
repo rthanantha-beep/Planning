@@ -428,7 +428,40 @@ function renderDisbursementDashboard(projects, allDisbursements) {
             let reconBadgeColor = clearanceInfo ? clearanceInfo.badgeColor : (h.reconStatus === 'รอแนบบิล' ? '#f39c12' : (h.reconStatus === 'รอกระทบยอด' ? '#3498db' : '#27ae60'));
             let reconBadgeLabel = clearanceInfo ? clearanceInfo.badgeText : (h.reconStatus || '-');
             let displayTotal = Number(h.grandTotal) || Number(h.total) || 0;
+            let metaParts = [];
+            let procTxt = [h.actionType, h.itemCategory].filter(Boolean).join(' ');
+            if (procTxt) metaParts.push(`<span><b>ลักษณะ:</b> ${procTxt}</span>`);
+            if (h.objective) metaParts.push(`<span><b>เพื่อ:</b> ${h.objective}</span>`);
+            let metaSummaryHtml = metaParts.length > 0
+                ? `<div style="margin-bottom:8px; padding:7px 10px; background:#f5eef8; border-left:3px solid #8e44ad; border-radius:4px; font-size:0.82rem; color:#4a235a; display:flex; flex-wrap:wrap; gap:6px 14px; line-height:1.45;">${metaParts.join('')}</div>`
+                : '';
+
+            // 🌟 กล่องแสดงรายชื่อคณะกรรมการตรวจรับพัสดุให้เจ้าของโครงการดูได้ชัดเจน
+            let c1Txt = String(h.comm1 || '').trim();
+            let c2Txt = String(h.comm2 || '').trim();
+            let c3Txt = String(h.comm3 || '').trim();
+            let commBadges = [];
+            if (c1Txt && c1Txt !== '-') {
+                commBadges.push(`<span style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:1px solid #aed6f1; border-radius:16px; padding:3px 10px; font-size:0.82rem; color:#1b4f72;"><span style="background:#2980b9; color:#fff; font-size:0.7rem; font-weight:bold; padding:1px 6px; border-radius:10px;">ประธาน</span><b>${c1Txt}</b></span>`);
+            }
+            if (c2Txt && c2Txt !== '-') {
+                commBadges.push(`<span style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:1px solid #d5dbdb; border-radius:16px; padding:3px 10px; font-size:0.82rem; color:#2c3e50;"><span style="background:#7f8c8d; color:#fff; font-size:0.7rem; font-weight:bold; padding:1px 6px; border-radius:10px;">กรรมการ 1</span>${c2Txt}</span>`);
+            }
+            if (c3Txt && c3Txt !== '-') {
+                commBadges.push(`<span style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:1px solid #d5dbdb; border-radius:16px; padding:3px 10px; font-size:0.82rem; color:#2c3e50;"><span style="background:#7f8c8d; color:#fff; font-size:0.7rem; font-weight:bold; padding:1px 6px; border-radius:10px;">กรรมการ 2</span>${c3Txt}</span>`);
+            }
+            let committeeBoxHtml = `
+                <div style="margin-top:9px; padding:8px 10px; background:#f4f9fd; border:1px solid #d6eaf8; border-left:3px solid #2980b9; border-radius:6px;">
+                    <div style="font-size:0.78rem; font-weight:bold; color:#1f618d; margin-bottom:5px;">
+                        <i class="fas fa-users"></i> คณะกรรมการตรวจรับพัสดุ:
+                    </div>
+                    ${commBadges.length > 0
+                        ? `<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">${commBadges.join('')}</div>`
+                        : `<div style="font-size:0.8rem; color:#95a5a6; font-style:italic;">- ไม่ได้ระบุรายชื่อกรรมการตรวจรับ -</div>`}
+                </div>`;
+
             let itemsHtml = `<div style="margin-top:8px; background:#fdfefe; padding:10px; border-radius:6px; border:1px solid #e0e6ed; font-size:0.85rem;">
+                ${metaSummaryHtml}
                 <strong style="color:#7f8c8d; display:block; margin-bottom:5px;"><i class="fas fa-box-open"></i> รายการที่ขอจัดซื้อ/จัดจ้าง:</strong>
                 <ul style="margin:0; padding-left:20px; color:#555;">`;
             
@@ -444,7 +477,7 @@ function renderDisbursementDashboard(projects, allDisbursements) {
                     itemsHtml += `<li style="color:#e74c3c;">ไม่พบรายละเอียดรายการ</li>`;
                 }
             }
-            itemsHtml += `</ul></div>`;
+            itemsHtml += `</ul>${committeeBoxHtml}</div>`;
 
             let actionBtn = '';
             
@@ -742,49 +775,72 @@ function updateCentralProjectInfo() {
       updateSentencePreview();
   }
 }
-// 🌟 อัปเดตฟังก์ชันตอนกดแก้ไขคำขอ
+// 🌟 อัปเดตฟังก์ชันตอนกดแก้ไขคำขอ / แบบร่าง
 function openEditDisbursementForm(reqId, projectId, encodedName, budget, remaining, encodedSection) {
    const safeBudget = Number(budget) || 0;
    const safeRemaining = Number(remaining) || 0;
    const projName = encodedName ? decodeURIComponent(encodedName) : "ไม่ระบุชื่อโครงการ";
    const projSection = encodedSection ? decodeURIComponent(encodedSection) : "-"; 
    
-   const data = window.globalDisbursementsData.find(d => d.reqId === reqId);
-   
-   // 🌟 1. ดึงข้อเสนอแนะทุกด่านมาโชว์ 🌟
+   const data = (window.globalDisbursementsData || []).find(d => d.reqId === reqId);
+   if (!data) {
+      alert("เกิดข้อผิดพลาด: ไม่พบข้อมูลคำขอนี้ในระบบ");
+      return;
+   }
+
+   const isDraftStatus = String(data.status || '').trim() === 'แบบร่าง';
+
+   // ล้างไฟล์ที่อาจค้างอยู่ใน input ก่อนหยอดค่าเดิม
+   const qFileInp = document.getElementById('disb-quotation-file');
+   if (qFileInp) qFileInp.value = '';
+
+   // 🌟 1. ดึงข้อเสนอแนะทุกด่านมาโชว์ (เฉพาะกรณีถูกส่งกลับแก้ไข หรือมีหมายเหตุจริง)
    const reasonBox = document.getElementById('disb-return-reason-container');
-   if(reasonBox) {
-       if (data) {
-           // รวบรวมข้อเสนอแนะจากด่านต่างๆ (ดึงจากฟิลด์ที่ส่งมาจาก Backend)
-           let allComments = [data.adminComm, data.supplyComm, data.finComm, data.a2Comm, data.a3Comm]
-                             .filter(c => c && String(c).trim() !== "").join('\n\n');
-           
-           if (allComments !== "") {
-               document.getElementById('disb-return-reason-display').innerText = allComments;
-               reasonBox.style.display = 'block';
-           } else {
-               // กรณีระบบเก่าที่ส่ง comment มารวมกัน
-               if (data.comments && data.comments.trim() !== "") {
-                   document.getElementById('disb-return-reason-display').innerText = data.comments;
-                   reasonBox.style.display = 'block';
-               } else {
-                   document.getElementById('disb-return-reason-display').innerText = "ผู้ตรวจสอบไม่ได้ระบุเหตุผล";
-                   reasonBox.style.display = 'block';
-               }
-           }
+   if (reasonBox) {
+       const labeledComments = [
+           data.ownerComm ? `• เจ้าของโครงการ: ${data.ownerComm}` : '',
+           data.adminComm ? `• งานแผนงาน: ${data.adminComm}` : '',
+           data.supplyComm ? `• งานพัสดุ: ${data.supplyComm}` : '',
+           data.finComm ? `• งานการเงิน: ${data.finComm}` : '',
+           data.a2Comm ? `• รองผู้อำนวยการ: ${data.a2Comm}` : '',
+           data.a3Comm ? `• ผู้อำนวยการ: ${data.a3Comm}` : ''
+       ].filter(Boolean).join('\n\n');
+
+       const allComments = labeledComments || String(data.comments || '').trim();
+       if (allComments !== '') {
+           document.getElementById('disb-return-reason-display').innerText = allComments;
+           reasonBox.style.display = 'block';
+       } else if (!isDraftStatus) {
+           document.getElementById('disb-return-reason-display').innerText = "ผู้ตรวจสอบไม่ได้ระบุเหตุผล";
+           reasonBox.style.display = 'block';
        } else {
            reasonBox.style.display = 'none';
        }
    }
 
-   if(!data) {
-      alert("เกิดข้อผิดพลาด: ไม่พบข้อมูลคำขอนี้ในระบบ");
-      return;
+   const savedOldUrl = String(data.oldDocUrl || data.quotationUrl || '').trim();
+   document.getElementById('edit-disb-req-id').value = data.reqId || "";
+   document.getElementById('edit-disb-old-url').value = savedOldUrl;
+
+   const oldNotice = document.getElementById('edit-old-file-notice');
+   if (oldNotice) {
+       if (savedOldUrl) {
+           const urls = savedOldUrl.split(/\r?\n/).map(u => u.trim()).filter(Boolean);
+           const linksHtml = urls.map((u, idx) => `<a href="${u}" target="_blank" style="color:#1e8449; font-weight:bold; text-decoration:underline; margin-left:6px;">[เปิดดูไฟล์เดิม ${urls.length > 1 ? idx + 1 : ''}]</a>`).join('');
+           oldNotice.innerHTML = `<i class="fas fa-check-circle"></i> มีเอกสารแนบเดิมอยู่แล้ว (หากไม่ต้องการเปลี่ยน ไม่ต้องแนบไฟล์ใหม่) ${linksHtml}`;
+           oldNotice.style.display = 'block';
+       } else {
+           oldNotice.style.display = 'none';
+       }
    }
 
-   document.getElementById('edit-disb-req-id').value = data.reqId || "";
-   document.getElementById('edit-disb-old-url').value = data.oldDocUrl || "";
-   document.getElementById('edit-old-file-notice').style.display = 'block';
+   const modalTitle = document.querySelector('#disbursementModal h3');
+   if (modalTitle) {
+       modalTitle.innerHTML = isDraftStatus
+           ? '<i class="fas fa-file-invoice-dollar"></i> แก้ไขแบบร่างคำขอเบิกจ่าย (ผง.2)'
+           : '<i class="fas fa-edit"></i> แก้ไขคำขอเบิกจ่ายที่ถูกส่งกลับ (ผง.2)';
+       modalTitle.parentElement.style.background = isDraftStatus ? '#8e44ad' : '#e67e22';
+   }
 
    const displayId = projectId || data.projectId || "";
    document.getElementById('disb-project-id').value = displayId;
@@ -792,11 +848,12 @@ function openEditDisbursementForm(reqId, projectId, encodedName, budget, remaini
    document.getElementById('disb-project-name-display').innerText = `[${displayId}] ${projName} (รหัสคำขอ: ${data.reqId})`;
    document.getElementById('disb-project-budget-display').innerHTML = `งบประมาณโครงการ: <b>${safeBudget.toLocaleString()}</b> บาท | คงเหลือ: <b style="color:${safeRemaining<0?'red':'green'}">${safeRemaining.toLocaleString()}</b> บาท`;
 
-   // 🌟 นำค่าสังกัดงานไปใส่ในช่อง
+   // 🌟 นำค่าสังกัดงานที่บันทึกไว้ในแบบร่างมาใส่ก่อน (ถ้าไม่มีค่อยใช้ของโครงการ)
    const sectionInput = document.getElementById('disb-project-section');
    if (sectionInput) {
-       sectionInput.value = projSection;
-       sectionInput.readOnly = false; // ปลดล็อกให้แก้ไขได้ถ้าต้องการ
+       const savedSec = String(data.projectSection || '').trim();
+       sectionInput.value = (savedSec && savedSec !== '-') ? savedSec : projSection;
+       sectionInput.readOnly = false;
        sectionInput.style.backgroundColor = '#ffffff';
        sectionInput.style.cursor = 'text';
    }
@@ -838,7 +895,7 @@ function openEditDisbursementForm(reqId, projectId, encodedName, budget, remaini
                const lastRow = tbody.lastElementChild;
                lastRow.dataset.fundingSource = it.fundingSource || "";
                lastRow.querySelector('.item-name').value = it.name || "";
-               lastRow.querySelector('.item-qty').value = it.qty || 1;
+               lastRow.querySelector('.item-qty').value = it.qty !== undefined && it.qty !== '' ? it.qty : 1;
                lastRow.querySelector('.item-unit').value = it.unit || "";
                lastRow.querySelector('.item-price').value = it.price || 0;
            });
@@ -846,41 +903,47 @@ function openEditDisbursementForm(reqId, projectId, encodedName, budget, remaini
    } else {
        addDisbursementItemRow();
    }
+
+   // จำชื่อโครงการเอาไว้ใส่ในประโยคพรีวิว
+   document.getElementById('hidden-project-name').innerText = projName;
+
+   // ติ๊ก Checkbox ให้ตรงกับข้อมูลที่เคยเซฟไว้ (จัดซื้อ / จัดจ้าง / ปรับปรุง/ซ่อมแซม / อื่นๆ และ วัสดุ / ครุภัณฑ์)
+   const savedActions = String(data.actionType || "");
+   document.querySelectorAll('input[name="actionType"]').forEach(cb => {
+       cb.checked = savedActions.includes(cb.value);
+   });
+   const savedCats = String(data.itemCategory || "");
+   document.querySelectorAll('input[name="itemCategory"]').forEach(cb => {
+       cb.checked = savedCats.includes(cb.value);
+   });
+   
+   // หยอดจุดประสงค์เดิม
+   const objInput = document.getElementById('disb-objective');
+   if (objInput) objInput.value = data.objective || "";
+
    calculateDisbursementTotal();
 
    document.getElementById('btn-draft-disb').innerHTML = '<i class="fas fa-save"></i> บันทึกแบบร่าง';
    const btnSubmit = document.getElementById('btn-submit-disb');
-   btnSubmit.innerHTML = '<i class="fas fa-sync-alt"></i> ส่งคำขอที่แก้ไขแล้ว (Resubmit)';
-   btnSubmit.style.background = "#e67e22"; 
+   if (isDraftStatus) {
+       btnSubmit.innerHTML = '<i class="fas fa-paper-plane"></i> ส่งขออนุมัติเบิกจ่าย';
+       btnSubmit.style.background = "#8e44ad";
+   } else {
+       btnSubmit.innerHTML = '<i class="fas fa-sync-alt"></i> ส่งคำขอที่แก้ไขแล้ว (Resubmit)';
+       btnSubmit.style.background = "#e67e22";
+   }
    
-   // จำชื่อโครงการเอาไว้ใส่ในประโยคพรีวิว
-  document.getElementById('hidden-project-name').innerText = projName;
+   // ซ่อนโหมด Dropdown กองกลาง บังคับให้เป็นโหมดแก้ไขปกติ
+   const reqTypeInput = document.getElementById('disb-req-type');
+   if (reqTypeInput) reqTypeInput.value = 'normal';
+   const normalDisplay = document.getElementById('normal-project-display');
+   const centralDisplay = document.getElementById('central-project-display');
+   if (normalDisplay) normalDisplay.style.display = 'block';
+   if (centralDisplay) centralDisplay.style.display = 'none';
 
-  // ติ๊ก Checkbox ให้ตรงกับข้อมูลที่เคยเซฟไว้
-  const savedActions = data.actionType || "";
-  document.querySelectorAll('input[name="actionType"]').forEach(cb => {
-      cb.checked = savedActions.includes(cb.value);
-  });
-  const savedCats = data.itemCategory || "";
-  document.querySelectorAll('input[name="itemCategory"]').forEach(cb => {
-      cb.checked = savedCats.includes(cb.value);
-  });
-  
-  // หยอดจุดประสงค์เดิม
-  const objInput = document.getElementById('disb-objective');
-  if (objInput) objInput.value = data.objective || "";
-  
-  // ซ่อนโหมด Dropdown กองกลาง บังคับให้เป็นโหมดแก้ไขปกติ
-  const reqTypeInput = document.getElementById('disb-req-type');
-  if (reqTypeInput) reqTypeInput.value = 'normal';
-  const normalDisplay = document.getElementById('normal-project-display');
-  const centralDisplay = document.getElementById('central-project-display');
-  if (normalDisplay) normalDisplay.style.display = 'block';
-  if (centralDisplay) centralDisplay.style.display = 'none';
-
-  document.getElementById('disbursementModal').style.display = 'flex'; 
-   
-  setTimeout(updateSentencePreview, 100); // 🌟 สั่งให้อัปเดตประโยคทันที
+   document.getElementById('disbursementModal').style.display = 'flex'; 
+    
+   setTimeout(updateSentencePreview, 100); // 🌟 สั่งให้อัปเดตประโยคทันที
 }
 
 // ==========================================
@@ -949,10 +1012,11 @@ function calculateDisbursementTotal() {
   document.getElementById('disb-subtotal').innerText = subtotal.toLocaleString('th-TH', {minimumFractionDigits: 2});
   document.getElementById('disb-grandtotal').innerText = grandTotal.toLocaleString('th-TH', {minimumFractionDigits: 2});
   
-  if(grandTotal > 10000) {
+  const hasExtraComm = (document.getElementById('comm-2')?.value.trim() || '') !== '' || (document.getElementById('comm-3')?.value.trim() || '') !== '';
+  if (grandTotal > 10000 || hasExtraComm) {
     document.getElementById('comm-2-container').style.display = 'block'; 
     document.getElementById('comm-3-container').style.display = 'block'; 
-    document.getElementById('committee-warning').style.display = 'block';
+    document.getElementById('committee-warning').style.display = grandTotal > 10000 ? 'block' : 'none';
   } else {
     document.getElementById('comm-2-container').style.display = 'none'; 
     document.getElementById('comm-3-container').style.display = 'none'; 
