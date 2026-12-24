@@ -503,10 +503,27 @@
     if (prevBills.length === 0) return '';
     const prevSum = prevBills.reduce((acc, b) => acc + (Number(b.actualAmount) || 0), 0);
     const prevItemCount = Object.keys(st.previouslyBilledMap || {}).length;
-    const remainCount = getUnbilledActiveItems_(st).length;
-    return `<div style="background:#e8f8f5; border:1.5px solid #76d7c4; border-radius:10px; padding:9px 12px; margin-bottom:10px; font-size:0.82rem; color:#0e6251; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-      <span><i class="fas fa-check-circle" style="color:#148f77;"></i> <b>เคยแนบบิลไว้แล้ว ${prevBills.length} ชุด</b> (รวม <b>${fmt2_(prevSum)} บ.</b> • จับคู่แล้ว <b>${prevItemCount}</b> รายการ)</span>
-      <span style="background:#fff; border:1px solid #a3e4d7; border-radius:8px; padding:2px 9px; font-weight:700; color:#117864;">เหลือรอแนบบิล ${remainCount} รายการ</span>
+    const remainItems = getUnbilledActiveItems_(st);
+    const remainSum = remainItems.reduce((acc, it) => acc + itemTotal_(it), 0);
+
+    const remainDetailHtml = remainItems.length > 0
+      ? `<details style="margin-top:7px; background:#fffaf2; border:1px solid #fad7a1; border-radius:8px; padding:6px 10px;">
+           <summary style="cursor:pointer; font-size:0.8rem; font-weight:700; color:#b95800; list-style:none; display:flex; justify-content:space-between; align-items:center; gap:6px;">
+             <span><i class="fas fa-hourglass-half"></i> รายการที่ยังไม่ได้จับคู่บิล (${remainItems.length} รายการ • รวม ${fmt2_(remainSum)} บ.)</span>
+             <span style="font-size:0.74rem; text-decoration:underline;">แตะดูรายชื่อ</span>
+           </summary>
+           <div style="margin-top:6px; padding-top:6px; border-top:1px dashed #fad7a1; max-height:135px; overflow-y:auto; display:flex; flex-direction:column; gap:3px; font-size:0.78rem; color:#334155;">
+             ${remainItems.map((it, i) => `<div>${i + 1}. <b>${esc_(it.name)}</b> <span style="color:#64748b;">(${it.qty} ${esc_(it.unit)} = ${fmt_(itemTotal_(it))} บ.)</span></div>`).join('')}
+           </div>
+         </details>`
+      : `<div style="margin-top:6px; font-size:0.78rem; color:#117864; font-weight:600;"><i class="fas fa-check-double"></i> จับคู่รายการเดิมครบทั้งหมดแล้ว</div>`;
+
+    return `<div style="background:#e8f8f5; border:1.5px solid #76d7c4; border-radius:10px; padding:9px 12px; margin-bottom:10px; font-size:0.82rem; color:#0e6251;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+        <span><i class="fas fa-check-circle" style="color:#148f77;"></i> <b>เคยแนบบิลไว้แล้ว ${prevBills.length} ชุด</b> (รวม <b>${fmt2_(prevSum)} บ.</b> • จับคู่แล้ว <b>${prevItemCount}</b> รายการ)</span>
+        <span style="background:#fff; border:1px solid #a3e4d7; border-radius:8px; padding:2px 9px; font-weight:700; color:${remainItems.length > 0 ? '#b95800' : '#117864'};">ยังไม่จับคู่ ${remainItems.length} รายการ</span>
+      </div>
+      ${remainDetailHtml}
     </div>`;
   }
 
@@ -703,6 +720,8 @@
       autoPreselectedOnce: false,
       excelExpanded: items.length > 8,
       excelBannerHtml: '',
+      unmatchedListExpanded: true,
+      prevBilledListExpanded: false,
       unmatchedAction: '' // '' (ยังไม่เลือก) | 'keep' | 'cancel'
     };
 
@@ -1309,20 +1328,45 @@
          </div>`
       : '';
 
+    const unmatchedNowItems = activeItems.filter(it => !ownerMap[it.uid]);
+    const unmatchedNowSum = unmatchedNowItems.reduce((acc, it) => acc + itemTotal_(it), 0);
+    const unmatchedNowBoxHtml = unmatchedNowItems.length > 0
+      ? `<details id="bux-s2-unmatched-details" ${st.unmatchedListExpanded ? 'open' : ''} style="background:#fffaf2; border:1.5px solid #f5b041; border-radius:10px; padding:9px 12px; margin-bottom:12px;">
+           <summary style="cursor:pointer; font-size:0.83rem; font-weight:700; color:#b95800; list-style:none; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+             <span><i class="fas fa-exclamation-triangle" style="color:#e67e22;"></i> รายการที่ยังไม่ได้จับคู่บิล (${unmatchedNowItems.length} รายการ • รวม ${fmt2_(unmatchedNowSum)} บ.)</span>
+             <span style="font-size:0.74rem; font-weight:600; color:#b95800; text-decoration:underline;">แตะพับ/กางรายชื่อ</span>
+           </summary>
+           <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #fad7a1; max-height:148px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">
+             ${unmatchedNowItems.map((it, idx) => `
+               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; background:#fff; border:1px solid #fdebd0; border-radius:7px; padding:5px 9px; font-size:0.79rem; color:#2c3e50;">
+                 <span>${idx + 1}. <b>${esc_(it.name || '(ยังไม่ระบุชื่อ)')}</b> <span style="color:#64748b;">(${it.qty} ${esc_(it.unit)} = ${fmt_(itemTotal_(it))} บ.)</span></span>
+                 <span style="background:#fef5e7; color:#b95800; border:1px solid #f5cba7; padding:1px 7px; border-radius:9px; font-size:0.7rem; font-weight:700; white-space:nowrap;">ยังไม่จับคู่</span>
+               </div>
+             `).join('')}
+           </div>
+         </details>`
+      : (allActiveItems.length > 0
+          ? `<div style="background:#eafaf1; border:1.5px solid #82e0aa; border-radius:10px; padding:8px 12px; margin-bottom:12px; font-size:0.82rem; font-weight:700; color:#145a32; display:flex; align-items:center; gap:7px;">
+               <i class="fas fa-check-double" style="color:#27ae60;"></i> จับคู่รายการสินค้าครบทั้งหมดแล้ว (${allActiveItems.length} รายการ) ไม่มีรายการค้าง
+             </div>`
+          : '');
+
     body.innerHTML = `
       <div style="background:#fff; border:1px solid #dce1e7; border-radius:10px; padding:9px 13px; margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:0.84rem;">
         <span>บิลทั้งหมด: <b>${st.bills.length}</b> ชุด</span>
         <span>ยอดบิลจริงรวม: <b id="bux-s2-billsum" style="color:#c0392b;">${fmt2_(totalBillsAmt)}</b> บ.</span>
         <span>จับคู่รายการ+VAT แล้ว: <b id="bux-s2-matchsum" style="color:#1e8449;">${fmt2_(totalMatchedWithVat)}</b> บ.</span>
+        <span>ยังไม่จับคู่: <b style="color:${unmatchedNowItems.length > 0 ? '#d35400' : '#1e8449'};">${unmatchedNowItems.length}</b> รายการ</span>
       </div>
       ${excelBarHtml}
+      ${unmatchedNowBoxHtml}
       ${prevBilledItems.length > 0 ? `
-        <details style="background:#e8f8f5; border:1.5px solid #76d7c4; border-radius:10px; padding:9px 12px; margin-bottom:12px;">
+        <details id="bux-s2-prev-details" ${st.prevBilledListExpanded ? 'open' : ''} style="background:#e8f8f5; border:1.5px solid #76d7c4; border-radius:10px; padding:9px 12px; margin-bottom:12px;">
           <summary style="cursor:pointer; font-size:0.83rem; font-weight:700; color:#0e6251; list-style:none; display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <span><i class="fas fa-check-circle" style="color:#148f77;"></i> รายการที่แนบบิลไปแล้วก่อนหน้านี้ (${prevBilledItems.length} รายการ) — ซ่อนจากรายการให้เลือกเพื่อกันซ้ำ</span>
             <span style="font-size:0.75rem; font-weight:600; color:#117864; text-decoration:underline;">แตะดูรายชื่อ</span>
           </summary>
-          <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #a3e4d7; display:flex; flex-direction:column; gap:5px;">
+          <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #a3e4d7; max-height:160px; overflow-y:auto; display:flex; flex-direction:column; gap:5px;">
             ${prevBilledItems.map((it, idx) => {
               const info = prevMap[it.uid];
               const linkHtml = (!info.isNoBill && info.url)
@@ -1350,6 +1394,11 @@
     `;
 
     // Bind Step 2 events
+    const unmDet = document.getElementById('bux-s2-unmatched-details');
+    if (unmDet) unmDet.addEventListener('toggle', () => { st.unmatchedListExpanded = unmDet.open; });
+    const prevDet = document.getElementById('bux-s2-prev-details');
+    if (prevDet) prevDet.addEventListener('toggle', () => { st.prevBilledListExpanded = prevDet.open; });
+
     document.getElementById('bux-s2-back').addEventListener('click', () => goToStep_(1));
     document.getElementById('bux-s2-next').addEventListener('click', () => {
       if (validateStep2_()) goToStep_(3);
@@ -2227,6 +2276,7 @@
           reqId,
           projectName,
           realItems,
+          unmatchedListExpanded: true,
           bills: bills.map(b => {
             const rawStr = String(b.matchedItems || '').trim();
             const selectedNames = new Set();
@@ -2280,7 +2330,30 @@
       b.selectedNames.forEach(nm => { if (!ownerMap[nm]) ownerMap[nm] = idx + 1; });
     });
 
-    body.innerHTML = st.bills.map((b, idx) => {
+    const unmatchedEditItems = st.realItems.filter(it => !ownerMap[it.name]);
+    const unmatchedEditSum = unmatchedEditItems.reduce((acc, it) => acc + itemTotal_(it), 0);
+    const editUnmatchedBoxHtml = st.realItems.length === 0 ? '' : (
+      unmatchedEditItems.length > 0
+        ? `<details id="bux-ed-unmatched-details" ${st.unmatchedListExpanded ? 'open' : ''} style="background:#fffaf2; border:1.5px solid #f5b041; border-radius:10px; padding:9px 12px; margin-bottom:12px;">
+             <summary style="cursor:pointer; font-size:0.83rem; font-weight:700; color:#b95800; list-style:none; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+               <span><i class="fas fa-exclamation-triangle" style="color:#e67e22;"></i> รายการที่ยังไม่ได้จับคู่กับบิลใดเลย (${unmatchedEditItems.length} รายการ • รวม ${fmt2_(unmatchedEditSum)} บ.)</span>
+               <span style="font-size:0.74rem; font-weight:600; color:#b95800; text-decoration:underline;">แตะพับ/กางรายชื่อ</span>
+             </summary>
+             <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #fad7a1; max-height:148px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;">
+               ${unmatchedEditItems.map((it, i) => `
+                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; background:#fff; border:1px solid #fdebd0; border-radius:7px; padding:5px 9px; font-size:0.79rem; color:#2c3e50;">
+                   <span>${i + 1}. <b>${esc_(it.name)}</b> <span style="color:#64748b;">(${it.qty} ${esc_(it.unit)} = ${fmt_(itemTotal_(it))} บ.)</span></span>
+                   <span style="background:#fef5e7; color:#b95800; border:1px solid #f5cba7; padding:1px 7px; border-radius:9px; font-size:0.7rem; font-weight:700; white-space:nowrap;">ยังไม่จับคู่</span>
+                 </div>
+               `).join('')}
+             </div>
+           </details>`
+        : `<div style="background:#eafaf1; border:1.5px solid #82e0aa; border-radius:10px; padding:8px 12px; margin-bottom:12px; font-size:0.82rem; font-weight:700; color:#145a32; display:flex; align-items:center; gap:7px;">
+             <i class="fas fa-check-double" style="color:#27ae60;"></i> จับคู่รายการสินค้าครบทั้งหมดแล้ว (${st.realItems.length} รายการ) ไม่มีรายการค้าง
+           </div>`
+    );
+
+    body.innerHTML = editUnmatchedBoxHtml + st.bills.map((b, idx) => {
       const no = idx + 1;
       const isNoBill = !b.url || b.url === 'NO_BILL' || !String(b.url).startsWith('http');
       const isExc = b.vatMode === 'exclusive';
@@ -2361,6 +2434,9 @@
           </div>
         </div>`;
     }).join('');
+
+    const edUnmDet = document.getElementById('bux-ed-unmatched-details');
+    if (edUnmDet) edUnmDet.addEventListener('toggle', () => { st.unmatchedListExpanded = edUnmDet.open; });
 
     body.querySelectorAll('.bux-ed-del').forEach(btn => {
       btn.addEventListener('click', () => {
