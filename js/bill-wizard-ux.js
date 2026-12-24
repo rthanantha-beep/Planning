@@ -1807,9 +1807,6 @@
     const totalVat = st.bills.reduce((acc, b) => acc + computeBillStats_(st, b).vatAmt, 0);
     const totalGoods = st.bills.reduce((acc, b) => acc + computeBillStats_(st, b).itemsSum, 0);
     const diffReq = Number((combinedActual - st.totalAmount).toFixed(2));
-    if (!st.existingBillsLoaded && st.existingBillsPromise) {
-      await st.existingBillsPromise;
-    }
     const unmatchedOrigs = getUnmatchedOriginals_(st);
 
     const billsSummaryHtml = st.bills.map((b, idx) => {
@@ -1990,6 +1987,9 @@
     st.isSubmitting = true;
     setWizardSubmittingUI_(true);
 
+    if (!st.existingBillsLoaded && st.existingBillsPromise) {
+      await st.existingBillsPromise;
+    }
     const unmatchedOrigs = getUnmatchedOriginals_(st);
     if (unmatchedOrigs.length > 0 && st.unmatchedAction !== 'keep' && st.unmatchedAction !== 'cancel') {
       const pickedAction = await confirmUnmatchedActionSwal_(unmatchedOrigs);
