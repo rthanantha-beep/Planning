@@ -130,7 +130,7 @@
     const originalItems = Array.isArray(config?.originalItems) ? config.originalItems : [];
     const addedItems = Array.isArray(config?.addedItems) ? config.addedItems : [];
     const itemBillMap = (config && config.itemBillMap && typeof config.itemBillMap === 'object') ? config.itemBillMap : {};
-    const allowEditOrigNumbers = !!config?.allowEditOrigNumbers;
+    const allowEditOrigNumbers = config?.allowEditOrigNumbers !== false;
 
     const wb = new ExcelJS.Workbook();
     wb.creator = 'ระบบงานแผนงานออนไลน์';
@@ -254,7 +254,7 @@
     // --- Row 5: Instruction bar ---
     ws.mergeCells('A5:J5');
     const cGuide = ws.getCell('A5');
-    cGuide.value = 'คำแนะนำ: ช่องสีเหลืองคือช่องที่กรอก/เลือกได้ • ตารางที่ 1 เลือกสถานะ (ปกติ / แจงย่อยแล้ว / ยกเลิก) และระบุบิลที่ถ้ามีหลายใบเสร็จ • ตารางที่ 2 กรอกรายการทำเพิ่ม/ซื้อเพิ่ม/แจงย่อย แล้วบันทึกไฟล์นำเข้าเว็บ';
+    cGuide.value = 'คำแนะนำ: ช่องสีเหลืองแก้ไขได้ • ตารางที่ 1: ถ้าซื้อน้อยกว่าเดิมแก้ "จำนวน/ราคา" ได้เลย (ไม่ต้องยกเลิกพิมพ์ใหม่) หรือเลือกสถานะ ปกติ / แจงย่อยแล้ว / ยกเลิก • ตารางที่ 2: กรอกรายการซื้อเพิ่ม/แจงย่อย';
     cGuide.font = fontBase({ size: 11, italic: true, color: { argb: 'FF1F618D' } });
     cGuide.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEBF5FB' } };
     cGuide.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -264,7 +264,7 @@
     // --- Row 6: Table 1 Section Banner ---
     ws.mergeCells('A6:J6');
     const cSec1 = ws.getCell('A6');
-    cSec1.value = 'ตารางที่ 1: รายการเดิมที่ขออนุมัติไว้ (ห้ามแก้ชื่อรายการเดิม — ปรับสถานะในคอลัมน์ G และระบุบิลที่ในคอลัมน์ I)';
+    cSec1.value = 'ตารางที่ 1: รายการเดิมที่ขออนุมัติไว้ (ห้ามแก้ชื่อ — แก้จำนวน/ราคาซื้อจริงในคอลัมน์ C,E หรือปรับสถานะในคอลัมน์ G และระบุบิลที่ในคอลัมน์ I)';
     cSec1.font = fontBase({ size: 13, bold: true, color: { argb: 'FFFFFFFF' } });
     cSec1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
     cSec1.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -274,10 +274,10 @@
     const t1Headers = [
       'ลำดับ',
       'ชื่อรายการเดิม (ห้ามแก้)',
-      'จำนวนเดิม',
+      'จำนวนซื้อจริง',
       'หน่วย',
-      'ราคา/หน่วย',
-      'รวมเงินเดิม',
+      'ราคา/หน่วยจริง',
+      'รวมเงิน (สูตร)',
       'สถานะจริง * (เลือก)',
       'หมายเหตุ',
       'บิลที่ (ไม่บังคับ)',
@@ -289,7 +289,8 @@
     for (let c = 1; c <= 10; c++) {
       const cell = r7.getCell(c);
       cell.font = fontBase({ size: 12, bold: true, color: { argb: 'FF1B2631' } });
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: (c >= 7 && c <= 9) ? 'FFF9E79F' : 'FFD6EAF8' } };
+      const isHighlightCol = (c >= 7 && c <= 9) || (allowEditOrigNumbers && (c === 3 || c === 4 || c === 5));
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isHighlightCol ? 'FFF9E79F' : 'FFD6EAF8' } };
       cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
       applyThinBorder_(cell, 'AAB7B8');
     }
@@ -858,6 +859,29 @@
       }
     });
 
+    const origByName = {};
+    originalItems.forEach(it => {
+      const k = String(it?.name || '').trim();
+      if (k) origByName[k] = it;
+    });
+    let adjustedQtyPriceCount = 0;
+    originalUpdates.forEach(u => {
+      const orig = origByName[u.name];
+      if (!orig || u.status !== 'ปกติ') return;
+      const baseQty = Number(orig.origQty !== undefined ? orig.origQty : orig.qty) || 0;
+      const basePrice = Number(orig.origPrice !== undefined ? orig.origPrice : orig.price) || 0;
+      const newQty = (u.qty !== undefined && u.qty > 0) ? u.qty : baseQty;
+      const newPrice = (u.price !== undefined && u.price >= 0) ? u.price : basePrice;
+      if (Math.abs(newQty - baseQty) > 0.0001 || Math.abs(newPrice - basePrice) > 0.005) {
+        adjustedQtyPriceCount++;
+        u.qtyPriceChanged = true;
+        if (!u.note || !u.note.includes('เดิม')) {
+          const origInfo = `ปรับซื้อจริง (เดิม ${baseQty} ${orig.unit || ''} × ${basePrice.toLocaleString('th-TH')} บ.)`;
+          u.note = u.note ? `${origInfo} • ${u.note}` : origInfo;
+        }
+      }
+    });
+
     const cancelledCount = originalUpdates.filter(u => u.status === 'ยกเลิก').length;
     const splitOrigCount = originalUpdates.filter(u => u.status === 'แจงย่อยแล้ว').length;
     const billGroupCount = Object.keys(billAssignments).length;
@@ -873,6 +897,7 @@
       summary: {
         cancelledCount,
         splitOrigCount,
+        adjustedQtyPriceCount,
         addedCount: addedItems.length,
         billGroupCount
       }

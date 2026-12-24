@@ -37,26 +37,6 @@
     </button>
   </div>
 </div>
-  <!-- 🌟 กล่องตะกร้างานสีส้มสำหรับเจ้าของโครงการ (จะโชว์อัตโนมัติเวลามีงาน) 🌟 -->
-  <div id="owner-approval-section" style="display:none; margin-bottom: 25px; background: #fff; padding: 20px; border-radius: 8px; border-top: 4px solid #e67e22; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
-    <h3 style="margin-top: 0; color: #d35400;"><i class="fas fa-inbox"></i> คำขอเบิกจ่ายที่รอคุณรับทราบ (ในฐานะเจ้าของโครงการ)</h3>
-    <p style="font-size: 0.9rem; color: #7f8c8d; margin-bottom: 15px;">มีผู้ขอดำเนินการเบิกจ่ายโดยใช้งบประมาณจากโครงการที่คุณเป็นเจ้าของ กรุณาตรวจสอบและกดยืนยันเพื่อส่งเรื่องให้งานแผนงานต่อไป</p>
-    
-    <div style="overflow-x: auto;">
-      <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
-        <thead>
-          <tr style="background: #fdf2e9; color: #d35400; border-bottom: 2px solid #f5b041;">
-            <th style="padding: 12px; text-align: left;">รหัสคำขอ / เวลา</th>
-            <th style="padding: 12px; text-align: left;">ผู้ขอเบิก / รายการที่ขอ</th>
-            <th style="padding: 12px; text-align: right;">ยอดเงิน (บาท)</th>
-            <th style="padding: 12px; text-align: center;">จัดการ</th>
-          </tr>
-        </thead>
-        <tbody id="owner-approval-tbody">
-        </tbody>
-      </table>
-    </div>
-  </div>
   <!-- 🌟 กล่องหลักสำหรับโหลดการ์ดโครงการ (แทนที่ตารางเดิม) 🌟 -->
   <div id="disbursement-container" style="margin-top: 20px;">
     <!-- ไอคอนโหลดข้อมูลจะแสดงตรงนี้ตอนเปิดหน้าต่าง -->
@@ -467,8 +447,21 @@ function renderDisbursementDashboard(projects, allDisbursements) {
             
             if (h.items && h.items.length > 0) {
                 h.items.forEach(it => {
+                    if (it.name === '#SYS_VAT#') {
+                        itemsHtml += `<li style="color:#e67e22;">ภาษีมูลค่าเพิ่ม (VAT) = <b>${Number(it.price || 0).toLocaleString()}</b> บ.</li>`;
+                        return;
+                    }
+                    if (it.name === '#SYS_SHIPPING#') return;
                     let lineTotal = Number(it.qty) * Number(it.price);
-                    itemsHtml += `<li>${it.name} - ${it.qty} ${it.unit} (หน่วยละ ${Number(it.price).toLocaleString()} บ.) = <b style="color:#c0392b;">${lineTotal.toLocaleString()}</b> บ.</li>`;
+                    let isStrike = (it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว');
+                    let stTag = it.status === 'ยกเลิก'
+                        ? ' <span style="background:#fdedec; color:#c0392b; font-size:0.72rem; padding:1px 5px; border-radius:4px;">ไม่ได้ซื้อ</span>'
+                        : (it.status === 'แจงย่อยแล้ว'
+                            ? ' <span style="background:#ebf5fb; color:#2471a3; font-size:0.72rem; padding:1px 5px; border-radius:4px;">แจงย่อยแล้ว</span>'
+                            : (it.status === 'เพิ่มเติม'
+                                ? ' <span style="background:#fef9e7; color:#b7950b; border:1px solid #f7dc6f; font-size:0.72rem; padding:0 5px; border-radius:4px;">เพิ่มเติม</span>'
+                                : ''));
+                    itemsHtml += `<li style="${isStrike ? 'text-decoration:line-through; color:#95a5a6;' : ''}">${it.name} - ${it.qty} ${it.unit} (หน่วยละ ${Number(it.price).toLocaleString()} บ.) = <b style="color:${isStrike ? '#95a5a6' : '#c0392b'};">${lineTotal.toLocaleString()}</b> บ.${stTag}</li>`;
                 });
             } else {
                 if (h.isOldSystem) {

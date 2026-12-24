@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js?v=20261224-1"></script>
+  <script src="./gas-bridge.js?v=20261224-2"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <script src="./js/bill-items-excel.js?v=20261224-1"></script>
+  <script src="./js/bill-items-excel.js?v=20261224-2"></script>
   
   <style>
     html, body {
@@ -786,7 +786,7 @@
         window.open('help.html?topic=' + encodeURIComponent(t) + '&from=mobile', '_blank');
         return;
       }
-      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261224-1';
+      const embedUrl = './help.html?topic=' + encodeURIComponent(t) + '&embed=1&v=20261224-2';
       if (iframe.dataset.loadedUrl !== embedUrl) {
         iframe.src = embedUrl;
         iframe.dataset.loadedUrl = embedUrl;
@@ -1687,10 +1687,13 @@ function openMobileBillUploadModal_(reqId, projectName, totalAmount, parsedItems
       uid: 'orig_' + idx,
       name: String(it.name || '').trim(),
       qty: Number(it.qty) || 1,
+      origQty: Number(it.qty) || 1,
       unit: String(it.unit || '').trim(),
       price: Number(it.price) || 0,
+      origPrice: Number(it.price) || 0,
       status: it.status || 'ปกติ',
       note: it.note || '',
+      isEditingQtyPrice: false,
       isOriginal: (it.status !== 'เพิ่มเติม')
     }));
 
@@ -1872,15 +1875,40 @@ function renderMobileBillStep1_() {
   } else {
     origListEl.innerHTML = st.originalItems.map((it, idx) => {
       const isStrike = (it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว');
+      const isQpChanged = !isStrike && isMobOrigQtyPriceChanged_(it);
       const statusBadge = it.status === 'ยกเลิก'
         ? `<span style="background:#fdedec; color:#c0392b; font-size:0.74rem; font-weight:700; padding:2px 8px; border-radius:8px;">✕ ไม่ได้จัดซื้อ</span>`
         : (it.status === 'แจงย่อยแล้ว'
             ? `<span style="background:#ebf5fb; color:#2471a3; font-size:0.74rem; font-weight:700; padding:2px 8px; border-radius:8px;">↳ แจงย่อยแล้ว</span>`
-            : `<span style="background:#eafaf1; color:#1e8449; font-size:0.74rem; font-weight:700; padding:2px 8px; border-radius:8px;">✓ ปกติ</span>`);
+            : (isQpChanged
+                ? `<span style="background:#fef5e7; color:#b95800; font-size:0.74rem; font-weight:700; padding:2px 8px; border-radius:8px;">✏️ ปรับซื้อจริง</span>`
+                : `<span style="background:#eafaf1; color:#1e8449; font-size:0.74rem; font-weight:700; padding:2px 8px; border-radius:8px;">✓ ปกติ</span>`));
 
       const lineTotal = getMobItemTotal_(it);
+      const qpEditHtml = (!isStrike && (it.isEditingQtyPrice || isQpChanged))
+        ? `<div style="background:#fffdf2; border:1px solid #f7dc6f; border-radius:10px; padding:10px; margin-bottom:10px;">
+             <div style="font-size:0.76rem; color:#9a7d0a; font-weight:700; margin-bottom:6px;">
+               ระบุยอดซื้อจริง (เดิม ${it.origQty} ${escMobAttr_(it.unit)} × ${fmtMobMoney_(it.origPrice)} บ.)
+             </div>
+             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+               <div>
+                 <label class="mob-fs-label">จำนวนซื้อจริง</label>
+                 <input type="number" inputmode="decimal" step="any" min="0" class="mob-fs-input" value="${escMobAttr_(it.qty)}" oninput="updateMobileOrigQtyPrice('${it.uid}','qty',this.value)">
+               </div>
+               <div>
+                 <label class="mob-fs-label">ราคา/หน่วยจริง</label>
+                 <input type="number" inputmode="decimal" step="0.01" min="0" class="mob-fs-input" value="${escMobAttr_(it.price)}" oninput="updateMobileOrigQtyPrice('${it.uid}','price',this.value)">
+               </div>
+             </div>
+             <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+               <span style="font-size:0.82rem; color:#2c3e50;">รวมใหม่: <b id="bw-orig-sub-${it.uid}" style="color:#c0392b;">${fmtMobMoney2_(lineTotal)} ฿</b></span>
+               <button type="button" onclick="resetMobileOrigQtyPrice('${it.uid}')" style="background:#fff; color:#64748b; border:1px solid #cbd5e1; border-radius:7px; padding:4px 10px; font-family:'Kanit'; font-size:0.76rem; cursor:pointer;">↺ คืนค่าเดิม</button>
+             </div>
+           </div>`
+        : '';
+
       return `
-        <div class="mob-fs-card" style="background:${isStrike ? '#f8f9fa' : '#fff'}; border-color:${isStrike ? '#d5dbdb' : '#e2e8f0'};">
+        <div class="mob-fs-card" style="background:${isStrike ? '#f8f9fa' : (isQpChanged ? '#fffef7' : '#fff')}; border-color:${isStrike ? '#d5dbdb' : (isQpChanged ? '#f7dc6f' : '#e2e8f0')};">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:6px;">
             <div style="font-weight:700; font-size:0.96rem; color:${isStrike ? '#95a5a6' : '#2c3e50'}; ${isStrike ? 'text-decoration:line-through;' : ''} line-height:1.35;">
               ${idx + 1}. ${escMobAttr_(it.name)}
@@ -1890,12 +1918,16 @@ function renderMobileBillStep1_() {
           <div style="font-size:0.82rem; color:#64748b; margin-bottom:10px;">
             จำนวน ${it.qty} ${escMobAttr_(it.unit)} × ${fmtMobMoney_(it.price)} บ. = <b>${fmtMobMoney_(lineTotal)} บ.</b>
           </div>
-          <div style="display:flex; gap:8px;">
+          ${qpEditHtml}
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
             ${!isStrike ? `
-              <button type="button" onclick="splitMobileOrigItem('${it.uid}')" style="flex:1; min-height:42px; background:#ebf5fb; color:#1f618d; border:1.5px solid #aed6f1; border-radius:10px; font-family:'Kanit'; font-size:0.86rem; font-weight:600; cursor:pointer;">
+              <button type="button" onclick="toggleMobileOrigEditQtyPrice('${it.uid}')" style="flex:1.1; min-height:42px; background:#fef9e7; color:#b7950b; border:1.5px solid #f7dc6f; border-radius:10px; font-family:'Kanit'; font-size:0.82rem; font-weight:700; cursor:pointer;">
+                ✏️ ปรับจำนวน/ราคา
+              </button>
+              <button type="button" onclick="splitMobileOrigItem('${it.uid}')" style="flex:0.95; min-height:42px; background:#ebf5fb; color:#1f618d; border:1.5px solid #aed6f1; border-radius:10px; font-family:'Kanit'; font-size:0.82rem; font-weight:600; cursor:pointer;">
                 <i class="fas fa-sitemap"></i> แจงย่อย
               </button>
-              <button type="button" onclick="cancelMobileOrigItem('${it.uid}')" style="flex:1; min-height:42px; background:#fdedec; color:#c0392b; border:1.5px solid #f5b7b1; border-radius:10px; font-family:'Kanit'; font-size:0.86rem; font-weight:600; cursor:pointer;">
+              <button type="button" onclick="cancelMobileOrigItem('${it.uid}')" style="flex:0.95; min-height:42px; background:#fdedec; color:#c0392b; border:1.5px solid #f5b7b1; border-radius:10px; font-family:'Kanit'; font-size:0.82rem; font-weight:600; cursor:pointer;">
                 <i class="fas fa-times"></i> ไม่ได้ซื้อ
               </button>
             ` : `
@@ -1992,12 +2024,51 @@ function cancelMobileOrigItem(uid) {
   renderMobileBillStep1_();
 }
 
+function isMobOrigQtyPriceChanged_(it) {
+  return !!(it && it.isOriginal && (Math.abs((parseFloat(it.qty) || 0) - (Number(it.origQty) || 0)) > 0.0001 || Math.abs((parseFloat(it.price) || 0) - (Number(it.origPrice) || 0)) > 0.005));
+}
+
+function toggleMobileOrigEditQtyPrice(uid) {
+  const st = window._mobBillWizard;
+  if (!st) return;
+  const it = st.originalItems.find(x => x.uid === uid);
+  if (!it) return;
+  it.isEditingQtyPrice = !it.isEditingQtyPrice;
+  renderMobileBillStep1_();
+}
+
+function updateMobileOrigQtyPrice(uid, field, val) {
+  const st = window._mobBillWizard;
+  if (!st) return;
+  const it = st.originalItems.find(x => x.uid === uid);
+  if (!it) return;
+  it[field] = val === '' ? 0 : parseFloat(val);
+  const subEl = document.getElementById('bw-orig-sub-' + uid);
+  if (subEl) subEl.textContent = fmtMobMoney2_(getMobItemTotal_(it)) + ' ฿';
+  updateMobileBillBadgesAndSummary_();
+}
+
+function resetMobileOrigQtyPrice(uid) {
+  const st = window._mobBillWizard;
+  if (!st) return;
+  const it = st.originalItems.find(x => x.uid === uid);
+  if (!it) return;
+  it.qty = it.origQty;
+  it.price = it.origPrice;
+  it.isEditingQtyPrice = false;
+  if (String(it.note || '').startsWith('ปรับซื้อจริง')) it.note = '';
+  renderMobileBillStep1_();
+}
+
 function restoreMobileOrigItem(uid) {
   const st = window._mobBillWizard;
   if (!st) return;
   const it = st.originalItems.find(x => x.uid === uid);
   if (!it) return;
   it.status = 'ปกติ';
+  it.qty = it.origQty;
+  it.price = it.origPrice;
+  it.isEditingQtyPrice = false;
   it.note = '';
   renderMobileBillStep1_();
 }
@@ -2118,6 +2189,10 @@ async function importMobileBillAdjustExcel(event) {
       if (u) {
         it.status = u.status;
         it.note = u.note;
+        if (u.qty !== undefined && u.qty > 0) it.qty = u.qty;
+        if (u.unit) it.unit = u.unit;
+        if (u.price !== undefined && u.price >= 0) it.price = u.price;
+        if (u.qtyPriceChanged) it.isEditingQtyPrice = true;
         if (it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว') {
           st.billList.forEach(b => b.selectedItems.delete(it.name));
         }
@@ -2769,9 +2844,24 @@ async function submitMobileBillWizard() {
     const hasAnyFileBill = bills.some(b => !b.noBill);
     const modifiedOriginals = st.originalItems
       .filter(it => it.isOriginal)
-      .map(it => ({ name: it.name, status: it.status, note: it.note }));
+      .map(it => {
+        const qpChanged = isMobOrigQtyPriceChanged_(it);
+        let finalNote = String(it.note || '').trim();
+        if (it.status === 'ปกติ' && qpChanged && !finalNote.includes('เดิม')) {
+          const origTag = `ปรับซื้อจริง (เดิม ${it.origQty} ${it.unit} × ${fmtMobMoney_(it.origPrice)} บ.)`;
+          finalNote = finalNote ? `${origTag} • ${finalNote}` : origTag;
+        }
+        return {
+          name: it.name,
+          qty: Number(it.qty) || 1,
+          unit: it.unit,
+          price: Number(it.price) || 0,
+          status: it.status,
+          note: finalNote
+        };
+      });
 
-    const hasChanges = st.originalItems.some(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว') || mergedAddedItems.length > 0;
+    const hasChanges = st.originalItems.some(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว' || isMobOrigQtyPriceChanged_(it)) || mergedAddedItems.length > 0;
 
     if (hasChanges) {
       const textEl = Swal.getHtmlContainer();

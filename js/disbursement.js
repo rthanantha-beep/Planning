@@ -1207,7 +1207,7 @@ function openBillPopup(reqId, projectName, totalAmount, itemsJsonStr) {
             ✅ มีบิลร้านค้า — ตรงตามรายการที่เสนอทั้งหมด
           </button>
           <button type="button" id="desk-choice-modify" style="width:100%; padding:11px 14px; border:none; border-radius:8px; background:#8e44ad; color:#fff; font-family:'Kanit'; font-size:0.94rem; font-weight:bold; cursor:pointer; box-shadow:0 2px 6px rgba(142,68,173,0.25);">
-            ✏️ มีบิลร้านค้า — ปรับรายการ / แจงย่อย / ซื้อเพิ่ม
+            ✏️ มีบิลร้านค้า — ปรับจำนวน / ยกเลิก / แจงย่อย / ซื้อเพิ่ม (รองรับ Excel)
           </button>
           <button type="button" id="desk-choice-nobill" style="width:100%; padding:11px 14px; border:none; border-radius:8px; background:#148f77; color:#fff; font-family:'Kanit'; font-size:0.94rem; font-weight:bold; cursor:pointer; box-shadow:0 2px 6px rgba(20,143,119,0.25);">
             📄 ไม่มีบิลร้านค้า — งานจ้างซ่อม / จ้างเหมา (ยืนยันยอดดำเนินการจริง)
@@ -1399,10 +1399,13 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
        uid: 'orig_' + idx,
        name: String(it.name || '').trim(),
        qty: Number(it.qty) || 1,
+       origQty: Number(it.qty) || 1,
        unit: String(it.unit || '').trim(),
        price: Number(it.price) || 0,
+       origPrice: Number(it.price) || 0,
        status: it.status || 'ปกติ',
        note: it.note || '',
+       isEditingQtyPrice: false,
        isOriginal: (it.status !== 'เพิ่มเติม')
      }));
 
@@ -1518,19 +1521,25 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
        }
    };
 
+   const isOrigModifiedQtyPrice_ = (it) => (
+       it.isOriginal && (Math.abs((parseFloat(it.qty) || 0) - (Number(it.origQty) || 0)) > 0.0001 || Math.abs((parseFloat(it.price) || 0) - (Number(it.origPrice) || 0)) > 0.005)
+   );
+
    const renderAdjustPanel = () => {
        const wrapper = document.getElementById('billAdjustWrapper');
        const panel = document.getElementById('billAdjustBody');
        const badge = document.getElementById('billAdjustBadge');
+       const topExcelBanner = document.getElementById('billExcelStatusBannerTop');
+       if (topExcelBanner) topExcelBanner.innerHTML = excelStatusBannerHtml;
        if (!panel || !wrapper) return;
 
        wrapper.style.display = isAdjustOpen ? 'block' : 'none';
        const quickSwitch = document.getElementById('quickSwitchToAdjust');
        if (quickSwitch) quickSwitch.style.display = isAdjustOpen ? 'none' : 'block';
 
-       const changedCount = originalItems.filter(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว').length + addedItems.length;
+       const changedCount = originalItems.filter(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว' || isOrigModifiedQtyPrice_(it)).length + addedItems.length;
        if (badge) {
-           badge.textContent = changedCount > 0 ? `ปรับปรุงแล้ว ${changedCount} รายการ` : 'เลือกยกเลิก / แจงย่อย / เพิ่มใหม่';
+           badge.textContent = changedCount > 0 ? `ปรับปรุงแล้ว ${changedCount} รายการ` : 'แก้จำนวน/ราคา • ยกเลิก • แจงย่อย • เพิ่มใหม่';
            badge.style.background = changedCount > 0 ? '#8e44ad' : '#eef2f7';
            badge.style.color = changedCount > 0 ? '#fff' : '#566573';
        }
@@ -1539,30 +1548,48 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
 
        const origHtml = originalItems.map((it) => {
            const isStrike = (it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว');
+           const isQtyPriceAdj = !isStrike && isOrigModifiedQtyPrice_(it);
            const statusTag = it.status === 'ยกเลิก'
                ? `<span style="background:#fdedec; color:#c0392b; font-size:0.72rem; padding:1px 6px; border-radius:4px; margin-left:4px;">ไม่ได้จัดซื้อ</span>`
                : (it.status === 'แจงย่อยแล้ว'
                    ? `<span style="background:#ebf5fb; color:#2471a3; font-size:0.72rem; padding:1px 6px; border-radius:4px; margin-left:4px;">แจงย่อยแล้ว</span>`
-                   : '');
+                   : (isQtyPriceAdj
+                       ? `<span style="background:#fef5e7; color:#b95800; border:1px solid #f5cba7; font-size:0.71rem; font-weight:bold; padding:1px 6px; border-radius:4px; margin-left:4px;">ปรับซื้อจริง (เดิม ${it.origQty} × ${fmtDeskBillCur_(it.origPrice)})</span>`
+                       : ''));
 
            const billTagNo = !isStrike ? itemBillTagMap[it.name] : null;
            const billTagHtml = billTagNo
                ? `<span style="background:#e8f8f5; color:#117864; border:1px solid #a3e4d7; font-size:0.7rem; font-weight:bold; padding:1px 6px; border-radius:6px; margin-left:4px;">บิลที่ ${billTagNo}</span>`
                : '';
 
+           const inlineEditBox = (!isStrike && (it.isEditingQtyPrice || isQtyPriceAdj))
+               ? `<div style="margin-top:5px; padding:6px 8px; background:#fffdf2; border:1px solid #f7dc6f; border-radius:6px; display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:0.76rem; color:#7d6608;">
+                    <span>ซื้อจริง:</span>
+                    <input type="number" step="any" min="0" class="inp-orig-qty" data-uid="${it.uid}" value="${it.qty}" style="width:64px; padding:3px 5px; border:1px solid #d4ac0d; border-radius:4px; text-align:center; font-family:'Kanit'; font-size:0.8rem; font-weight:bold;">
+                    <span>${it.unit || 'หน่วย'} ×</span>
+                    <input type="number" step="0.01" min="0" class="inp-orig-price" data-uid="${it.uid}" value="${it.price}" style="width:84px; padding:3px 5px; border:1px solid #d4ac0d; border-radius:4px; text-align:right; font-family:'Kanit'; font-size:0.8rem; font-weight:bold;">
+                    <span>บ. = <b id="orig-sub-${it.uid}" style="color:#c0392b;">${fmtDeskBillCur2_(getDeskItemTotal_(it))} บ.</b></span>
+                    <button type="button" class="btn-reset-orig-qp" data-uid="${it.uid}" style="margin-left:auto; background:#fff; color:#7f8c8d; border:1px solid #cbd5e1; border-radius:4px; padding:2px 7px; font-size:0.72rem; cursor:pointer; font-family:'Kanit';">↺ คืนค่าเดิม</button>
+                  </div>`
+               : '';
+
            return `
-             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:6px 8px; border-bottom:1px solid #eee; background:${isStrike ? '#f8f9f9' : '#fff'};">
-               <div style="flex:1; font-size:0.82rem; color:${isStrike ? '#95a5a6' : '#2c3e50'}; ${isStrike ? 'text-decoration:line-through;' : ''}">
-                 ${it.name} <span style="font-size:0.75rem; color:#7f8c8d;">(${it.qty} ${it.unit} × ${fmtDeskBillCur_(it.price)} = <b>${fmtDeskBillCur_(getDeskItemTotal_(it))} บ.</b>)</span>${statusTag}${billTagHtml}
+             <div style="padding:6px 8px; border-bottom:1px solid #eee; background:${isStrike ? '#f8f9f9' : (isQtyPriceAdj ? '#fffef8' : '#fff')};">
+               <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                 <div style="flex:1; min-width:220px; font-size:0.82rem; color:${isStrike ? '#95a5a6' : '#2c3e50'}; ${isStrike ? 'text-decoration:line-through;' : ''}">
+                   ${it.name} <span style="font-size:0.75rem; color:#7f8c8d;">(${it.qty} ${it.unit} × ${fmtDeskBillCur_(it.price)} = <b>${fmtDeskBillCur_(getDeskItemTotal_(it))} บ.</b>)</span>${statusTag}${billTagHtml}
+                 </div>
+                 <div style="display:flex; gap:4px; flex-shrink:0;">
+                   ${!isStrike ? `
+                     <button type="button" class="btn-edit-orig-qp" data-uid="${it.uid}" style="background:#fef9e7; color:#b7950b; border:1px solid #f7dc6f; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit'; font-weight:600;">✏️ ปรับจำนวน/ราคา</button>
+                     <button type="button" class="btn-split-orig" data-uid="${it.uid}" style="background:#ebf5fb; color:#2980b9; border:1px solid #aed6f1; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit';">↳ แจงย่อย</button>
+                     <button type="button" class="btn-cancel-orig" data-uid="${it.uid}" style="background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit';">✕ ไม่ได้ซื้อ</button>
+                   ` : `
+                     <button type="button" class="btn-restore-orig" data-uid="${it.uid}" style="background:#eafaf1; color:#27ae60; border:1px solid #a9dfbf; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit';">↺ คืนค่า</button>
+                   `}
+                 </div>
                </div>
-               <div style="display:flex; gap:4px; flex-shrink:0;">
-                 ${!isStrike ? `
-                   <button type="button" class="btn-split-orig" data-uid="${it.uid}" style="background:#ebf5fb; color:#2980b9; border:1px solid #aed6f1; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit';">↳ แจงย่อย</button>
-                   <button type="button" class="btn-cancel-orig" data-uid="${it.uid}" style="background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit';">✕ ไม่ได้ซื้อ</button>
-                 ` : `
-                   <button type="button" class="btn-restore-orig" data-uid="${it.uid}" style="background:#eafaf1; color:#27ae60; border:1px solid #a9dfbf; border-radius:5px; padding:2px 7px; font-size:0.73rem; cursor:pointer; font-family:'Kanit';">↺ คืนค่า</button>
-                 `}
-               </div>
+               ${inlineEditBox}
              </div>`;
        }).join('');
 
@@ -1581,21 +1608,6 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
        `).join('');
 
        panel.innerHTML = `
-         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; padding:7px 9px; margin-bottom:8px; background:#eef7f2; border:1px solid #a9dfbf; border-radius:7px;">
-           <span style="font-size:0.76rem; color:#1e8449; font-weight:600;">
-             <i class="fas fa-file-excel"></i> รายการเยอะ? ส่งออกไฟล์ Excel (มี Dropdown + เลขบิล) ไปกรอกแล้วนำเข้ากลับได้
-           </span>
-           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-             <button type="button" id="btnExportBillAdjustXlsx" style="background:#1e8449; color:#fff; border:none; border-radius:6px; padding:4px 10px; font-family:'Kanit'; font-size:0.76rem; font-weight:bold; cursor:pointer;">
-               <i class="fas fa-file-download"></i> ส่งออก Excel (.xlsx)
-             </button>
-             <label for="inpImportBillAdjustXlsx" style="background:#2980b9; color:#fff; border-radius:6px; padding:4px 10px; font-family:'Kanit'; font-size:0.76rem; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
-               <i class="fas fa-file-upload"></i> นำเข้า Excel (.xlsx)
-               <input type="file" id="inpImportBillAdjustXlsx" accept=".xlsx,.xls" style="display:none;">
-             </label>
-           </div>
-         </div>
-         <div id="billExcelStatusBanner">${excelStatusBannerHtml}</div>
          <div style="border:1px solid #e5e8e8; border-radius:6px; overflow:hidden; margin-bottom:8px;">
            ${origHtml || '<div style="padding:8px; font-size:0.8rem; color:#95a5a6;">ไม่มีรายการเดิม</div>'}
          </div>
@@ -1630,11 +1642,56 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
                }
            });
        });
+       panel.querySelectorAll('.btn-edit-orig-qp').forEach(btn => {
+           btn.addEventListener('click', () => {
+               const it = originalItems.find(x => x.uid === btn.dataset.uid);
+               if (it) {
+                   it.isEditingQtyPrice = !it.isEditingQtyPrice;
+                   renderAdjustPanel();
+               }
+           });
+       });
+       panel.querySelectorAll('.btn-reset-orig-qp').forEach(btn => {
+           btn.addEventListener('click', () => {
+               const it = originalItems.find(x => x.uid === btn.dataset.uid);
+               if (it) {
+                   it.qty = it.origQty;
+                   it.price = it.origPrice;
+                   it.isEditingQtyPrice = false;
+                   if (String(it.note || '').startsWith('ปรับซื้อจริง')) it.note = '';
+                   renderAdjustPanel();
+                   renderBillList();
+               }
+           });
+       });
+       panel.querySelectorAll('.inp-orig-qty').forEach(inp => {
+           inp.addEventListener('input', () => {
+               const it = originalItems.find(x => x.uid === inp.dataset.uid);
+               if (!it) return;
+               it.qty = inp.value === '' ? 0 : parseFloat(inp.value);
+               const subEl = document.getElementById('orig-sub-' + it.uid);
+               if (subEl) subEl.textContent = fmtDeskBillCur2_(getDeskItemTotal_(it)) + ' บ.';
+               renderBillList();
+           });
+       });
+       panel.querySelectorAll('.inp-orig-price').forEach(inp => {
+           inp.addEventListener('input', () => {
+               const it = originalItems.find(x => x.uid === inp.dataset.uid);
+               if (!it) return;
+               it.price = inp.value === '' ? 0 : parseFloat(inp.value);
+               const subEl = document.getElementById('orig-sub-' + it.uid);
+               if (subEl) subEl.textContent = fmtDeskBillCur2_(getDeskItemTotal_(it)) + ' บ.';
+               renderBillList();
+           });
+       });
        panel.querySelectorAll('.btn-restore-orig').forEach(btn => {
            btn.addEventListener('click', () => {
                const it = originalItems.find(x => x.uid === btn.dataset.uid);
                if (it) {
                    it.status = 'ปกติ';
+                   it.qty = it.origQty;
+                   it.price = it.origPrice;
+                   it.isEditingQtyPrice = false;
                    it.note = '';
                    renderAdjustPanel();
                    renderBillList();
@@ -1675,116 +1732,7 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
            });
        }
 
-       const btnExpXlsx = document.getElementById('btnExportBillAdjustXlsx');
-       if (btnExpXlsx) {
-           btnExpXlsx.addEventListener('click', async () => {
-               if (!window.BillItemsExcel) {
-                   Swal.showValidationMessage('ไม่พบโมดูลส่งออก Excel กรุณารีเฟรชหน้าเว็บ (Ctrl+Shift+R)');
-                   return;
-               }
-               const origTxt = btnExpXlsx.innerHTML;
-               btnExpXlsx.disabled = true;
-               btnExpXlsx.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังสร้าง...';
-               try {
-                   const res = await window.BillItemsExcel.exportTemplate({
-                       reqId,
-                       projectName,
-                       totalAmount,
-                       vatAmount: reqVatAmount,
-                       originalItems,
-                       addedItems,
-                       itemBillMap: buildCurrentItemBillMap_()
-                   });
-                   excelStatusBannerHtml = `<div style="margin-bottom:8px; padding:6px 10px; border-radius:6px; background:#eafaf1; border:1px solid #82e0aa; color:#1e8449; font-size:0.78rem;">
-                     <i class="fas fa-check-circle"></i> ดาวน์โหลดไฟล์ <b>${res.fileName}</b> แล้ว — กรอกเสร็จให้กดปุ่มสีฟ้า <b>"นำเข้า Excel (.xlsx)"</b> ได้เลยครับ
-                   </div>`;
-                   const bEl = document.getElementById('billExcelStatusBanner');
-                   if (bEl) bEl.innerHTML = excelStatusBannerHtml;
-               } catch (err) {
-                   Swal.showValidationMessage('ส่งออก Excel ไม่สำเร็จ: ' + err.message);
-               } finally {
-                   btnExpXlsx.disabled = false;
-                   btnExpXlsx.innerHTML = origTxt;
-               }
-           });
-       }
 
-       const inpImpXlsx = document.getElementById('inpImportBillAdjustXlsx');
-       if (inpImpXlsx) {
-           inpImpXlsx.addEventListener('change', async (e) => {
-               const file = e.target.files && e.target.files[0];
-               inpImpXlsx.value = '';
-               if (!file) return;
-               if (!window.BillItemsExcel) {
-                   Swal.showValidationMessage('ไม่พบโมดูลนำเข้า Excel กรุณารีเฟรชหน้าเว็บ (Ctrl+Shift+R)');
-                   return;
-               }
-               try {
-                   Swal.resetValidationMessage();
-                   const parsed = await window.BillItemsExcel.importFile(file, {
-                       reqId,
-                       originalItems,
-                       defaultAddedNote: 'เพิ่มรายการตอนส่งบิล'
-                   });
-
-                   // อัปเดตรายการเดิม
-                   const updMap = {};
-                   parsed.originalUpdates.forEach(u => { updMap[u.name] = u; });
-                   originalItems.forEach(it => {
-                       const u = updMap[it.name];
-                       if (u) {
-                           it.status = u.status;
-                           it.note = u.note;
-                           if (it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว') {
-                               billList.forEach(b => b.selectedItems.delete(it.name));
-                           }
-                       }
-                   });
-
-                   // แทนที่รายการซื้อเพิ่ม / แจงย่อยด้วยชุดที่นำเข้าจาก Excel
-                   addedItems = parsed.addedItems.map(ad => {
-                       addedCounter++;
-                       return {
-                           id: addedCounter,
-                           name: ad.name,
-                           qty: ad.qty,
-                           unit: ad.unit,
-                           price: ad.price,
-                           note: ad.note,
-                           billNo: ad.billNo || null
-                       };
-                   });
-
-                   importedBillAssignMap = parsed.billAssignments || {};
-                   itemBillTagMap = parsed.itemBillMap || {};
-                   applyImportedBillsToExistingCards_();
-
-                   const parts = [];
-                   if (parsed.summary.splitOrigCount > 0) parts.push(`แจงย่อย ${parsed.summary.splitOrigCount} รายการ`);
-                   if (parsed.summary.cancelledCount > 0) parts.push(`ยกเลิก ${parsed.summary.cancelledCount} รายการ`);
-                   parts.push(`รายการใหม่/แจงย่อย ${parsed.summary.addedCount} รายการ`);
-                   if (parsed.summary.billGroupCount > 0) parts.push(`จัดกลุ่มบิลไว้ ${parsed.summary.billGroupCount} บิล (ติ๊กจับคู่ให้อัตโนมัติ)`);
-
-                   const autoFlipTxt = parsed.autoFlippedOriginals.length > 0
-                       ? `<div style="margin-top:3px; color:#7d6608;"><i class="fas fa-magic"></i> ปรับสถานะรายการเดิมที่ถูกแจงย่อยให้อัตโนมัติ: <b>${parsed.autoFlippedOriginals.join(', ')}</b></div>`
-                       : '';
-
-                   excelStatusBannerHtml = `<div style="margin-bottom:8px; padding:7px 10px; border-radius:6px; background:#eafaf1; border:1.5px solid #27ae60; color:#145a32; font-size:0.78rem; line-height:1.45;">
-                     <b><i class="fas fa-check-circle"></i> นำเข้าข้อมูลจาก Excel สำเร็จ:</b> ${parts.join(' • ')}${autoFlipTxt}
-                   </div>`;
-
-                   isAdjustOpen = true;
-                   renderAdjustPanel();
-                   renderBillList();
-               } catch (err) {
-                   excelStatusBannerHtml = `<div style="margin-bottom:8px; padding:7px 10px; border-radius:6px; background:#fdedec; border:1px solid #f5b7b1; color:#c0392b; font-size:0.78rem; white-space:pre-line;">
-                     <b><i class="fas fa-exclamation-triangle"></i> นำเข้าไม่สำเร็จ:</b> ${err.message}
-                   </div>`;
-                   const bEl = document.getElementById('billExcelStatusBanner');
-                   if (bEl) bEl.innerHTML = excelStatusBannerHtml;
-               }
-           });
-       }
    };
 
    const renderBillList = () => {
@@ -2168,12 +2116,28 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
           </div>
         </div>
 
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; padding:7px 10px; margin-bottom:8px; background:#eef7f2; border:1.5px solid #82e0aa; border-radius:8px; text-align:left;">
+          <span style="font-size:0.78rem; color:#1e8449; font-weight:600;">
+            <i class="fas fa-file-excel"></i> ปรับรายการด้วย Excel (มี Dropdown สถานะ / แก้จำนวน-ราคา / ระบุบิลที่):
+          </span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" id="btnExportBillAdjustXlsx" style="background:#1e8449; color:#fff; border:none; border-radius:6px; padding:5px 11px; font-family:'Kanit'; font-size:0.78rem; font-weight:bold; cursor:pointer;">
+              <i class="fas fa-file-download"></i> ส่งออก Excel (.xlsx)
+            </button>
+            <label for="inpImportBillAdjustXlsx" style="background:#2980b9; color:#fff; border-radius:6px; padding:5px 11px; font-family:'Kanit'; font-size:0.78rem; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+              <i class="fas fa-file-upload"></i> นำเข้า Excel (.xlsx)
+              <input type="file" id="inpImportBillAdjustXlsx" accept=".xlsx,.xls" style="display:none;">
+            </label>
+          </div>
+        </div>
+        <div id="billExcelStatusBannerTop" style="text-align:left;"></div>
+
         <div id="billAdjustWrapper" style="border:2px solid #d2b4de; border-radius:10px; margin-bottom:10px; overflow:hidden; text-align:left; display:${isModifiedMode ? 'block' : 'none'};">
           <div style="padding:8px 12px; background:#f5eef8; display:flex; justify-content:space-between; align-items:center; font-size:0.86rem; font-weight:bold; color:#6c3483;">
-            <span>1. ปรับปรุงรายการจัดซื้อจริง (ยกเลิก / แจงย่อย / เพิ่มใหม่)</span>
+            <span>1. ปรับปรุงรายการจัดซื้อจริง (ปรับจำนวน-ราคา / ยกเลิก / แจงย่อย / เพิ่มใหม่)</span>
             <span id="billAdjustBadge" style="padding:2px 8px; border-radius:10px; font-size:0.74rem; font-weight:normal;"></span>
           </div>
-          <div id="billAdjustBody" style="padding:10px; background:#fff; border-top:1px solid #e8daef; max-height:220px; overflow-y:auto;"></div>
+          <div id="billAdjustBody" style="padding:10px; background:#fff; border-top:1px solid #e8daef; max-height:240px; overflow-y:auto;"></div>
         </div>
 
         ${uploadTriggerHtml}
@@ -2198,6 +2162,121 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
       didOpen: () => {
          renderAdjustPanel();
          renderBillList();
+
+         const btnExpXlsx = document.getElementById('btnExportBillAdjustXlsx');
+         if (btnExpXlsx) {
+             btnExpXlsx.addEventListener('click', async () => {
+                 if (!window.BillItemsExcel) {
+                     Swal.showValidationMessage('ไม่พบโมดูลส่งออก Excel กรุณากด Ctrl+Shift+R รีเฟรชหน้าเว็บครับ');
+                     return;
+                 }
+                 const origTxt = btnExpXlsx.innerHTML;
+                 btnExpXlsx.disabled = true;
+                 btnExpXlsx.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังสร้าง...';
+                 try {
+                     const res = await window.BillItemsExcel.exportTemplate({
+                         reqId,
+                         projectName,
+                         totalAmount,
+                         vatAmount: reqVatAmount,
+                         originalItems,
+                         addedItems,
+                         itemBillMap: buildCurrentItemBillMap_(),
+                         allowEditOrigNumbers: true
+                     });
+                     excelStatusBannerHtml = `<div style="margin-bottom:8px; padding:6px 10px; border-radius:6px; background:#eafaf1; border:1px solid #82e0aa; color:#1e8449; font-size:0.78rem;">
+                       <i class="fas fa-check-circle"></i> ดาวน์โหลดไฟล์ <b>${res.fileName}</b> แล้ว — กรอกเสร็จให้กดปุ่มสีฟ้า <b>"นำเข้า Excel (.xlsx)"</b> ได้เลยครับ
+                     </div>`;
+                     const bEl = document.getElementById('billExcelStatusBannerTop');
+                     if (bEl) bEl.innerHTML = excelStatusBannerHtml;
+                 } catch (err) {
+                     Swal.showValidationMessage('ส่งออก Excel ไม่สำเร็จ: ' + err.message);
+                 } finally {
+                     btnExpXlsx.disabled = false;
+                     btnExpXlsx.innerHTML = origTxt;
+                 }
+             });
+         }
+
+         const inpImpXlsx = document.getElementById('inpImportBillAdjustXlsx');
+         if (inpImpXlsx) {
+             inpImpXlsx.addEventListener('change', async (e) => {
+                 const file = e.target.files && e.target.files[0];
+                 inpImpXlsx.value = '';
+                 if (!file) return;
+                 if (!window.BillItemsExcel) {
+                     Swal.showValidationMessage('ไม่พบโมดูลนำเข้า Excel กรุณากด Ctrl+Shift+R รีเฟรชหน้าเว็บครับ');
+                     return;
+                 }
+                 try {
+                     Swal.resetValidationMessage();
+                     const parsed = await window.BillItemsExcel.importFile(file, {
+                         reqId,
+                         originalItems,
+                         defaultAddedNote: 'เพิ่มรายการตอนส่งบิล'
+                     });
+
+                     const updMap = {};
+                     parsed.originalUpdates.forEach(u => { updMap[u.name] = u; });
+                     originalItems.forEach(it => {
+                         const u = updMap[it.name];
+                         if (u) {
+                             it.status = u.status;
+                             it.note = u.note;
+                             if (u.qty !== undefined && u.qty > 0) it.qty = u.qty;
+                             if (u.unit) it.unit = u.unit;
+                             if (u.price !== undefined && u.price >= 0) it.price = u.price;
+                             if (u.qtyPriceChanged) it.isEditingQtyPrice = true;
+                             if (it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว') {
+                                 billList.forEach(b => b.selectedItems.delete(it.name));
+                             }
+                         }
+                     });
+
+                     addedItems = parsed.addedItems.map(ad => {
+                         addedCounter++;
+                         return {
+                             id: addedCounter,
+                             name: ad.name,
+                             qty: ad.qty,
+                             unit: ad.unit,
+                             price: ad.price,
+                             note: ad.note,
+                             billNo: ad.billNo || null
+                         };
+                     });
+
+                     importedBillAssignMap = parsed.billAssignments || {};
+                     itemBillTagMap = parsed.itemBillMap || {};
+                     applyImportedBillsToExistingCards_();
+
+                     const parts = [];
+                     if (parsed.summary.adjustedQtyPriceCount > 0) parts.push(`ปรับจำนวน/ราคา ${parsed.summary.adjustedQtyPriceCount} รายการ`);
+                     if (parsed.summary.splitOrigCount > 0) parts.push(`แจงย่อย ${parsed.summary.splitOrigCount} รายการ`);
+                     if (parsed.summary.cancelledCount > 0) parts.push(`ยกเลิก ${parsed.summary.cancelledCount} รายการ`);
+                     if (parsed.summary.addedCount > 0) parts.push(`รายการใหม่/แจงย่อย ${parsed.summary.addedCount} รายการ`);
+                     if (parsed.summary.billGroupCount > 0) parts.push(`จัดกลุ่มบิลไว้ ${parsed.summary.billGroupCount} บิล (ติ๊กจับคู่ให้อัตโนมัติ)`);
+
+                     const autoFlipTxt = parsed.autoFlippedOriginals.length > 0
+                         ? `<div style="margin-top:3px; color:#7d6608;"><i class="fas fa-magic"></i> ปรับสถานะรายการเดิมที่ถูกแจงย่อยให้อัตโนมัติ: <b>${parsed.autoFlippedOriginals.join(', ')}</b></div>`
+                         : '';
+
+                     excelStatusBannerHtml = `<div style="margin-bottom:8px; padding:7px 10px; border-radius:6px; background:#eafaf1; border:1.5px solid #27ae60; color:#145a32; font-size:0.78rem; line-height:1.45;">
+                       <b><i class="fas fa-check-circle"></i> นำเข้าข้อมูลจาก Excel สำเร็จ:</b> ${parts.join(' • ') || 'อัปเดตเรียบร้อย'}${autoFlipTxt}
+                     </div>`;
+
+                     isAdjustOpen = true;
+                     renderAdjustPanel();
+                     renderBillList();
+                 } catch (err) {
+                     excelStatusBannerHtml = `<div style="margin-bottom:8px; padding:7px 10px; border-radius:6px; background:#fdedec; border:1px solid #f5b7b1; color:#c0392b; font-size:0.78rem; white-space:pre-line;">
+                       <b><i class="fas fa-exclamation-triangle"></i> นำเข้าไม่สำเร็จ:</b> ${err.message}
+                     </div>`;
+                     const bEl = document.getElementById('billExcelStatusBannerTop');
+                     if (bEl) bEl.innerHTML = excelStatusBannerHtml;
+                 }
+             });
+         }
          const btnSwitch = document.getElementById('btnSwitchToAdjust');
          if (btnSwitch) {
              btnSwitch.addEventListener('click', () => {
@@ -2383,7 +2462,22 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
 
          const modifiedOriginals = originalItems
            .filter(it => it.isOriginal)
-           .map(it => ({ name: it.name, status: it.status, note: it.note }));
+           .map(it => {
+               const qpChanged = isOrigModifiedQtyPrice_(it);
+               let finalNote = String(it.note || '').trim();
+               if (it.status === 'ปกติ' && qpChanged && !finalNote.includes('เดิม')) {
+                   const origTag = `ปรับซื้อจริง (เดิม ${it.origQty} ${it.unit} × ${fmtDeskBillCur_(it.origPrice)} บ.)`;
+                   finalNote = finalNote ? `${origTag} • ${finalNote}` : origTag;
+               }
+               return {
+                   name: it.name,
+                   qty: Number(it.qty) || 1,
+                   unit: it.unit,
+                   price: Number(it.price) || 0,
+                   status: it.status,
+                   note: finalNote
+               };
+           });
 
          const mergedAddedItems = [...addedItems, ...allBillExtraAddedItems];
 
@@ -2431,7 +2525,7 @@ function openBillUploadModal_(reqId, projectName, totalAmount, parsedItems, mode
              bills,
              hasAnyFileBill: bills.some(b => !b.noBill),
              itemUpdates: {
-                 hasChanges: originalItems.some(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว') || mergedAddedItems.length > 0,
+                 hasChanges: originalItems.some(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว' || isOrigModifiedQtyPrice_(it)) || mergedAddedItems.length > 0,
                  modifiedOriginals,
                  addedItems: mergedAddedItems
              }
