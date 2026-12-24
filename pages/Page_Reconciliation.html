@@ -112,16 +112,16 @@
   </div>
 </div>
 
-<!-- 🌟 Modal: บันทึกรายจ่ายตรง (พักบิล) + นำเข้า/ส่งออก Excel 🌟 -->
-<div id="expenseModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.7); z-index:9999; justify-content:center; align-items:center; padding:16px; box-sizing:border-box; font-family:'Kanit', sans-serif;">
-  <div style="background:white; width:100%; max-width:980px; max-height:92vh; border-radius:12px; overflow:hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.28); display:flex; flex-direction:column;">
+<!-- 🌟 Modal: บันทึกรายจ่ายตรง (พักบิล / ผูกโครงการตัดงบทันที) + นำเข้า/ส่งออก Excel 🌟 -->
+<div id="expenseModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.7); z-index:9999; justify-content:center; align-items:center; padding:14px; box-sizing:border-box; font-family:'Kanit', sans-serif;">
+  <div style="background:white; width:100%; max-width:1160px; max-height:92vh; border-radius:12px; overflow:hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.28); display:flex; flex-direction:column;">
     
     <div style="background:linear-gradient(135deg, #d35400, #e67e22); color:white; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0;">
-      <h3 style="margin:0; font-size:1.22rem;"><i class="fas fa-file-invoice-dollar"></i> บันทึกรายจ่ายนอกโครงการ (รอผูกงบ)</h3>
+      <h3 style="margin:0; font-size:1.22rem;"><i class="fas fa-file-invoice-dollar"></i> บันทึกรายจ่ายนอกโครงการ (รอผูกงบ / ผูกโครงการส่วนกลางทันที)</h3>
       <button type="button" onclick="document.getElementById('expenseModal').style.display='none'" style="background:rgba(255,255,255,0.2); border:none; color:white; width:34px; height:34px; border-radius:8px; font-size:1.45rem; cursor:pointer; line-height:1;">&times;</button>
     </div>
     
-    <div style="padding:18px 22px; overflow-y:auto; flex:1;">
+    <div style="padding:16px 20px; overflow-y:auto; flex:1;">
       <!-- 🌟 DataList: ข้อความกึ่งสำเร็จ (พิมพ์ค้นหาหรือกดเลือกได้) -->
       <datalist id="preset-expenses">
         <option value="ค่าขนขยะเดือน "></option>
@@ -133,25 +133,26 @@
         <option value="ค่าเบี้ยเลี้ยงครู "></option>
       </datalist>
 
-      <div style="background:#fff3e0; border-left:4px solid #f39c12; padding:11px 14px; margin-bottom:14px; border-radius:6px;">
-         <p style="margin:0; color:#555; font-size:0.9rem; line-height:1.5;">
-           ใช้บันทึก <b>ค่าใช้จ่ายที่เบิกจ่ายตรงโดยงานการเงิน</b> เช่น ค่าน้ำ ค่าไฟ ค่าเบี้ยเลี้ยง ฯลฯ
-           รายการเหล่านี้จะถูกส่งไปที่ <b>"ตะกร้ารอกำหนดโครงการ"</b> เพื่อให้งานแผนงานนำไปจับคู่ตัดยอดกับโครงการ/งบกลางต่อไป
+      <div style="background:#fff3e0; border-left:4px solid #f39c12; padding:10px 14px; margin-bottom:12px; border-radius:6px;">
+         <p style="margin:0; color:#555; font-size:0.88rem; line-height:1.5;">
+           ใช้บันทึก <b>ค่าใช้จ่ายที่เบิกจ่ายตรง</b> เช่น ค่าจ้างครู ค่าน้ำ ค่าไฟ ค่าเบี้ยเลี้ยง ฯลฯ •
+           หาก <b>ไม่ระบุโครงการ</b> ระบบจะส่งไปที่แท็บ <b>"รอกำหนดโครงการ (แผน)"</b> •
+           หาก <b>แผนงานระบุโครงการส่วนกลาง (Central)</b> (ทั้งใน Excel หรือในตารางด้านล่าง) ระบบจะ <b>ผูกโครงการและตัดยอดงบทันทีในขั้นตอนเดียว</b>
          </p>
       </div>
 
       <!-- 🌟 แถบเครื่องมือ Export / Import Excel (.xlsx) -->
-      <div style="background:#eef7f2; border:1.5px solid #a9dfbf; border-radius:10px; padding:11px 14px; margin-bottom:14px;">
+      <div style="background:#eef7f2; border:1.5px solid #a9dfbf; border-radius:10px; padding:10px 14px; margin-bottom:12px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <div style="font-size:0.86rem; color:#145a32; line-height:1.4;">
+          <div style="font-size:0.85rem; color:#145a32; line-height:1.4;">
             <b style="font-size:0.92rem;"><i class="fas fa-file-excel" style="color:#1e8449;"></i> นำเข้า / ส่งออก Excel (.xlsx)</b><br>
-            <span style="color:#2e7d32;">ดาวน์โหลดแบบฟอร์มพร้อม Dropdown แหล่งงบไปกรอกหลายรายการ แล้วนำเข้ากลับเข้าตารางได้ทันที</span>
+            <span style="color:#2e7d32;">แบบฟอร์มมี Dropdown <b>แหล่งงบประมาณ</b> และ <b>โครงการส่วนกลาง (Central)</b> ครบในไฟล์เดียว</span>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <button type="button" id="btn-export-finance-xlsx" onclick="exportFinanceExpensesExcel()" style="background:#1e8449; color:#fff; border:none; padding:8px 14px; border-radius:8px; font-family:'Kanit'; font-size:0.86rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 5px rgba(30,132,73,0.22);">
+            <button type="button" id="btn-export-finance-xlsx" onclick="exportFinanceExpensesExcel()" style="background:#1e8449; color:#fff; border:none; padding:8px 14px; border-radius:8px; font-family:'Kanit'; font-size:0.85rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 5px rgba(30,132,73,0.22);">
               <i class="fas fa-file-download"></i> ส่งออก Excel (.xlsx)
             </button>
-            <label for="inp-import-finance-xlsx" style="background:#2980b9; color:#fff; padding:8px 14px; border-radius:8px; font-family:'Kanit'; font-size:0.86rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 5px rgba(41,128,185,0.22); margin:0;">
+            <label for="inp-import-finance-xlsx" style="background:#2980b9; color:#fff; padding:8px 14px; border-radius:8px; font-family:'Kanit'; font-size:0.85rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 5px rgba(41,128,185,0.22); margin:0;">
               <i class="fas fa-file-upload"></i> นำเข้า Excel (.xlsx)
               <input type="file" id="inp-import-finance-xlsx" accept=".xlsx,.xls" onchange="importFinanceExpensesExcel(event)" style="display:none;">
             </label>
@@ -160,19 +161,32 @@
             </button>
           </div>
         </div>
+
+        <!-- แถบเลือกโครงการเดียวกันให้ทุกแถว (สำหรับแผนงาน) -->
+        <div style="margin-top:9px; padding-top:9px; border-top:1px dashed #a9dfbf; display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.83rem; color:#1b4f72;">
+          <span style="font-weight:700;"><i class="fas fa-link" style="color:#8e44ad;"></i> กำหนดโครงการส่วนกลาง (Central) ให้ทุกแถวพร้อมกัน:</span>
+          <select id="finance-bulk-project" style="flex:1; min-width:240px; max-width:440px; padding:6px 10px; border:1px solid #bb8fce; border-radius:6px; font-family:'Kanit'; font-size:0.84rem; background:#fff;">
+            <option value="">-- เลือกโครงการส่วนกลาง (Central) --</option>
+          </select>
+          <button type="button" onclick="applyBulkFinanceProject()" style="background:#8e44ad; color:#fff; border:none; padding:6px 12px; border-radius:6px; font-family:'Kanit'; font-size:0.82rem; font-weight:600; cursor:pointer;">
+            <i class="fas fa-check-double"></i> ใช้กับทุกแถว
+          </button>
+        </div>
+
         <div id="finance-excel-status" style="margin-top:8px; display:none;"></div>
       </div>
 
-      <div style="border:1px solid #e2e8f0; border-radius:8px; overflow-x:auto; max-height:46vh; overflow-y:auto;">
-        <table style="width:100%; border-collapse:collapse; min-width:760px;">
+      <div style="border:1px solid #e2e8f0; border-radius:8px; overflow-x:auto; max-height:44vh; overflow-y:auto;">
+        <table style="width:100%; border-collapse:collapse; min-width:980px;">
           <thead style="position:sticky; top:0; z-index:2;">
             <tr style="background:#f4f6f8; border-bottom: 2px solid #cbd5e1;">
-              <th style="padding:10px 6px; text-align:center; width:5%; font-size:0.86rem; color:#475569;">#</th>
-              <th style="padding:10px 6px; text-align:left; width:16%; font-size:0.88rem;">วันที่</th>
-              <th style="padding:10px 6px; text-align:left; width:30%; font-size:0.88rem;">รายการ / คำอธิบาย</th>
-              <th style="padding:10px 6px; text-align:left; width:24%; font-size:0.88rem;">แหล่งงบประมาณ</th>
-              <th style="padding:10px 6px; text-align:right; width:17%; font-size:0.88rem;">ยอดเงิน (บาท)</th>
-              <th style="padding:10px 6px; text-align:center; width:8%;">
+              <th style="padding:10px 5px; text-align:center; width:4%; font-size:0.84rem; color:#475569;">#</th>
+              <th style="padding:10px 5px; text-align:left; width:13%; font-size:0.86rem;">วันที่</th>
+              <th style="padding:10px 5px; text-align:left; width:24%; font-size:0.86rem;">รายการ / คำอธิบาย</th>
+              <th style="padding:10px 5px; text-align:left; width:18%; font-size:0.86rem;">แหล่งงบประมาณ</th>
+              <th style="padding:10px 5px; text-align:right; width:12%; font-size:0.86rem;">ยอดเงิน (บาท)</th>
+              <th style="padding:10px 5px; text-align:left; width:23%; font-size:0.86rem; color:#6c3483;"><i class="fas fa-link"></i> โครงการที่ตัดงบ (Central)</th>
+              <th style="padding:10px 5px; text-align:center; width:6%;">
                 <button type="button" onclick="addFinanceRow()" style="background:#3498db; color:white; border:none; padding:5px 10px; border-radius:5px; cursor:pointer; font-size:0.9rem;" title="เพิ่มบรรทัด"><i class="fas fa-plus"></i></button>
               </th>
             </tr>
@@ -182,10 +196,11 @@
       </div>
     </div>
     
-    <div style="padding:12px 22px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; flex-shrink:0;">
-      <div style="font-size:0.92rem; color:#334155; display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
-        <span>รายการทั้งหมด: <b id="finance-row-count" style="color:#2980b9;">1</b> แถว</span>
-        <span>ยอดรวม: <b id="finance-total-sum" style="color:#d35400; font-size:1.08rem;">0.00</b> บาท</span>
+    <div style="padding:12px 20px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; flex-shrink:0;">
+      <div style="font-size:0.88rem; color:#334155; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+        <span>ทั้งหมด: <b id="finance-row-count" style="color:#2980b9;">1</b> แถว</span>
+        <span id="finance-assign-breakdown" style="font-size:0.82rem;"></span>
+        <span>ยอดรวม: <b id="finance-total-sum" style="color:#d35400; font-size:1.06rem;">0.00</b> บาท</span>
       </div>
       <div style="display:flex; gap:10px;">
         <button type="button" onclick="document.getElementById('expenseModal').style.display='none'" style="background:#bdc3c7; color:#2c3e50; border:none; padding:10px 16px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:bold;">ยกเลิก</button>
