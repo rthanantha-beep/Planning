@@ -400,7 +400,7 @@ function parseFinanceExcelDate_(raw) {
     return buildIso(shifted.getUTCFullYear(), shifted.getUTCMonth() + 1, shifted.getUTCDate());
   }
 
-  if (typeof val === 'number' && val > 20000 && val < 80000) {
+  if (typeof val === 'number' && val > 20000 && val < 400000) {
     // Excel serial date (epoch 1899-12-30)
     const ms = Math.round((val - 25569) * 86400 * 1000) + 12 * 3600 * 1000;
     const dt = new Date(ms);
@@ -732,22 +732,28 @@ async function importFinanceExpensesExcel(event) {
       throw new Error('ไม่พบข้อมูลในไฟล์ Excel ที่เลือกครับ');
     }
 
-    // ค้นหาแถวหัวตารางอัตโนมัติ (รองรับทั้งแบบฟอร์มระบบและไฟล์ที่สร้างเอง)
+    // ค้นหาแถวหัวตารางอัตโนมัติแบบให้คะแนน (เลือกแถวที่ตรงหัวคอลัมน์มากที่สุด ไม่หลงจับแถวสรุปยอด/วิธีใช้ด้านบน)
     let headerEntryIdx = -1;
+    let bestHits = 0;
     let colIdx = { date: -1, desc: -1, source: -1, amount: -1 };
 
-    for (let i = 0; i < Math.min(20, rawMatrix.length); i++) {
+    const isMetaSummaryLabel_ = (t) => !t || t.endsWith(':') || t.length > 35 ||
+      t.includes('วิธีใช้') || t.includes('แบบฟอร์ม') || t.includes('จำนวนรายการ') || t.includes('ยอดเงินรวม');
+
+    for (let i = 0; i < Math.min(25, rawMatrix.length); i++) {
       const texts = rawMatrix[i].vals.map(v => String(unwrapExcelCellVal_(v) || '').replace(/\s+/g, '').toLowerCase());
-      const iDate = texts.findIndex(t => t.includes('วันที่') || t === 'date');
-      const iDesc = texts.findIndex(t => t.includes('รายการ') || t.includes('คำอธิบาย') || t.includes('description'));
-      const iSrc = texts.findIndex(t => t.includes('แหล่งงบ') || t.includes('แหล่งเงิน') || t.includes('fundingsource') || t === 'source');
-      const iAmt = texts.findIndex(t => t.includes('ยอดเงิน') || t.includes('จำนวนเงิน') || t.includes('amount'));
+      const iDate = texts.findIndex(t => !isMetaSummaryLabel_(t) && (t.includes('วันที่') || t === 'date'));
+      const iDesc = texts.findIndex((t, idx) => idx !== iDate && !isMetaSummaryLabel_(t) && (t.includes('รายการ') || t.includes('คำอธิบาย') || t.includes('description')));
+      const iSrc = texts.findIndex((t, idx) => idx !== iDate && idx !== iDesc && !isMetaSummaryLabel_(t) && (t.includes('แหล่งงบ') || t.includes('แหล่งเงิน') || t.includes('fundingsource') || t === 'source'));
+      const iAmt = texts.findIndex((t, idx) => idx !== iDate && idx !== iDesc && idx !== iSrc && !isMetaSummaryLabel_(t) && (t.includes('ยอดเงิน') || t.includes('จำนวนเงิน') || t.includes('amount')));
 
       const hits = [iDate, iDesc, iSrc, iAmt].filter(x => x !== -1).length;
-      if (hits >= 3 || (iDesc !== -1 && iAmt !== -1)) {
+      const validCandidate = (hits >= 3) || (hits === 2 && iDesc !== -1 && iAmt !== -1);
+      if (validCandidate && hits > bestHits) {
+        bestHits = hits;
         headerEntryIdx = i;
         colIdx = { date: iDate, desc: iDesc, source: iSrc, amount: iAmt };
-        break;
+        if (hits === 4) break;
       }
     }
 
