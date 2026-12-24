@@ -204,37 +204,673 @@
   }
 
 
-function addFinanceRow() {
+const DIRECT_EXPENSE_FUNDING_SOURCES = [
+  'เงินอุดหนุนรายหัว',
+  'เงินรายได้สถานศึกษา',
+  'เงินอุดหนุนปัจจัยพื้นฐาน',
+  'เงินอุดหนุนเรียนฟรี 15 ปี',
+  'เงินค่ากิจกรรมพัฒนาผู้เรียน'
+];
+
+const DIRECT_EXPENSE_PRESETS = [
+  'ค่าขนขยะเดือน ',
+  'ค่าไฟฟ้าเดือน ',
+  'ค่าโทรศัพท์เดือน ',
+  'ค่าน้ำประปาเดือน ',
+  'เงินเดือน ',
+  'ค่าเบี้ยเลี้ยงนักเรียน ',
+  'ค่าเบี้ยเลี้ยงครู '
+];
+
+function escFinanceAttr_(s) {
+  return String(s === undefined || s === null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function getLocalTodayIso_() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function updateFinanceExpenseSummary() {
+  const rows = document.querySelectorAll('#finance-expense-tbody tr');
+  let total = 0;
+  rows.forEach((r, idx) => {
+    const idxEl = r.querySelector('.f-row-no');
+    if (idxEl) idxEl.textContent = String(idx + 1);
+    const amt = parseFloat(r.querySelector('.f-amt')?.value);
+    if (!isNaN(amt) && amt > 0) total += amt;
+  });
+  const cntEl = document.getElementById('finance-row-count');
+  const sumEl = document.getElementById('finance-total-sum');
+  if (cntEl) cntEl.textContent = String(rows.length);
+  if (sumEl) sumEl.textContent = total.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function addFinanceRow(prefill) {
   const tbody = document.getElementById('finance-expense-tbody');
+  if (!tbody) return;
   const tr = document.createElement('tr');
   tr.style.borderBottom = "1px dashed #e0e6ed";
-  const today = new Date().toISOString().split('T')[0];
+
+  const dateVal = (prefill && prefill.date) ? String(prefill.date).trim() : getLocalTodayIso_();
+  const descVal = (prefill && prefill.desc) ? String(prefill.desc).trim() : '';
+  const srcVal = (prefill && prefill.source) ? String(prefill.source).trim() : '';
+  const amtVal = (prefill && prefill.amount !== undefined && prefill.amount !== '')
+    ? Number(prefill.amount)
+    : 0;
+  const hasWarn = !!(prefill && prefill.warn);
+
+  if (hasWarn) {
+    tr.style.background = '#fff8eb';
+  }
+
+  const sourceList = [...DIRECT_EXPENSE_FUNDING_SOURCES];
+  if (srcVal && !sourceList.includes(srcVal)) {
+    sourceList.push(srcVal);
+  }
+  const sourceOptionsHtml = `<option value="">-- เลือกแหล่งงบ --</option>` +
+    sourceList.map(s => `<option value="${escFinanceAttr_(s)}" ${s === srcVal ? 'selected' : ''}>${escFinanceAttr_(s)}</option>`).join('');
 
   tr.innerHTML = `
-      <td style="padding:10px 5px;"><input type="date" class="f-date" value="${today}" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; font-size:0.9rem; box-sizing: border-box;"></td>
+      <td class="f-row-no" style="padding:8px 5px; text-align:center; font-size:0.84rem; color:#64748b; font-weight:600;">1</td>
+      <td style="padding:8px 5px;"><input type="date" class="f-date" value="${escFinanceAttr_(dateVal)}" onchange="this.closest('tr').style.background='';" style="width:100%; padding:7px 8px; border:1px solid #cbd5e1; border-radius:6px; font-family:'Kanit'; font-size:0.88rem; box-sizing: border-box;"></td>
       
-      <td style="padding:10px 5px;">
+      <td style="padding:8px 5px;">
         <!-- 🌟 เรียกใช้ Autocomplete จาก list="preset-expenses" -->
-        <input type="text" class="f-desc" list="preset-expenses" placeholder="เลือกหรือพิมพ์ชื่อรายการ..." style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; font-size:0.95rem; box-sizing: border-box;">
+        <input type="text" class="f-desc" list="preset-expenses" value="${escFinanceAttr_(descVal)}" oninput="this.closest('tr').style.background='';" placeholder="เลือกหรือพิมพ์ชื่อรายการ..." style="width:100%; padding:7px 8px; border:1px solid #cbd5e1; border-radius:6px; font-family:'Kanit'; font-size:0.92rem; box-sizing: border-box;">
       </td>
       
-      <td style="padding:10px 5px;">
+      <td style="padding:8px 5px;">
         <!-- 🌟 Dropdown เลือกแหล่งงบประมาณ -->
-        <select class="f-source" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; font-size:0.9rem; box-sizing: border-box;">
-            <option value="">-- เลือกแหล่งงบ --</option>
-            <option value="เงินอุดหนุนรายหัว">เงินอุดหนุนรายหัว</option>
-            <option value="เงินรายได้สถานศึกษา">เงินรายได้สถานศึกษา</option>
-            <option value="เงินอุดหนุนปัจจัยพื้นฐาน">เงินอุดหนุนปัจจัยพื้นฐาน</option>
-            <option value="เงินอุดหนุนเรียนฟรี 15 ปี">เงินอุดหนุนเรียนฟรี 15 ปี</option>
-            <option value="เงินค่ากิจกรรมพัฒนาผู้เรียน">เงินค่ากิจกรรมพัฒนาผู้เรียน</option>
+        <select class="f-source" onchange="this.closest('tr').style.background='';" style="width:100%; padding:7px 8px; border:1px solid ${hasWarn && !srcVal ? '#e67e22' : '#cbd5e1'}; border-radius:6px; font-family:'Kanit'; font-size:0.88rem; box-sizing: border-box;">
+          ${sourceOptionsHtml}
         </select>
       </td>
       
-      <td style="padding:10px 5px;"><input type="number" class="f-amt" min="0" value="0" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit'; text-align:right; font-size:1rem; font-weight:bold; color:#e67e22; box-sizing: border-box;"></td>
+      <td style="padding:8px 5px;"><input type="number" class="f-amt" min="0" step="0.01" value="${isNaN(amtVal) ? 0 : amtVal}" oninput="this.closest('tr').style.background=''; updateFinanceExpenseSummary();" style="width:100%; padding:7px 8px; border:1px solid #cbd5e1; border-radius:6px; font-family:'Kanit'; text-align:right; font-size:0.96rem; font-weight:bold; color:#d35400; box-sizing: border-box;"></td>
       
-      <td style="padding:10px 5px; text-align:center;"><button type="button" onclick="this.closest('tr').remove()" style="background:#e74c3c; color:white; border:none; padding:6px 12px; border-radius:4px; cursor:pointer;" title="ลบรายการนี้"><i class="fas fa-trash"></i></button></td>
+      <td style="padding:8px 5px; text-align:center;"><button type="button" onclick="this.closest('tr').remove(); updateFinanceExpenseSummary();" style="background:#e74c3c; color:white; border:none; padding:6px 10px; border-radius:6px; cursor:pointer;" title="ลบรายการนี้"><i class="fas fa-trash"></i></button></td>
   `;
   tbody.appendChild(tr);
+  updateFinanceExpenseSummary();
+}
+
+function setFinanceExcelBanner_(html, type) {
+  const el = document.getElementById('finance-excel-status');
+  if (!el) return;
+  if (!html) {
+    el.style.display = 'none';
+    el.innerHTML = '';
+    return;
+  }
+  const styles = {
+    success: 'background:#eafaf1; border:1.5px solid #27ae60; color:#145a32;',
+    warning: 'background:#fff8eb; border:1.5px solid #f39c12; color:#7e5109;',
+    error: 'background:#fdedec; border:1.5px solid #e74c3c; color:#922b21;'
+  };
+  el.style.display = 'block';
+  el.innerHTML = `<div style="${styles[type] || styles.success} padding:8px 11px; border-radius:8px; font-size:0.82rem; line-height:1.45;">${html}</div>`;
+}
+
+function clearFinanceExpenseRows() {
+  const rows = Array.from(document.querySelectorAll('#finance-expense-tbody tr'));
+  const hasFilled = rows.some(r => {
+    const d = (r.querySelector('.f-desc')?.value || '').trim();
+    const s = (r.querySelector('.f-source')?.value || '').trim();
+    const a = Number(r.querySelector('.f-amt')?.value || 0);
+    return d || s || a > 0;
+  });
+
+  const doReset = () => {
+    const tbody = document.getElementById('finance-expense-tbody');
+    if (tbody) tbody.innerHTML = '';
+    setFinanceExcelBanner_('', 'success');
+    addFinanceRow();
+  };
+
+  if (!hasFilled) {
+    doReset();
+    return;
+  }
+  Swal.fire({
+    icon: 'question',
+    title: 'ล้างข้อมูลในตาราง?',
+    text: 'รายการทั้งหมดที่กรอกไว้ในหน้าต่างนี้จะถูกล้างออก',
+    showCancelButton: true,
+    confirmButtonText: 'ล้างตาราง',
+    cancelButtonText: 'ยกเลิก',
+    confirmButtonColor: '#e74c3c',
+    customClass: { container: 'kanit-font' }
+  }).then(r => { if (r.isConfirmed) doReset(); });
+}
+
+// =========================================================================
+// 📊 Export / Import Excel (.xlsx) สำหรับหน้ารายจ่ายนอกโครงการ (รอผูกงบ)
+// =========================================================================
+async function ensureFinanceExcelJs_() {
+  if (window.ExcelJS) return window.ExcelJS;
+  await new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    s.onload = () => (window.ExcelJS ? resolve() : reject(new Error('โหลดไลบรารี ExcelJS ไม่สำเร็จ')));
+    s.onerror = () => reject(new Error('ไม่สามารถเชื่อมต่อ CDN เพื่อโหลด ExcelJS ได้'));
+    document.head.appendChild(s);
+  });
+  return window.ExcelJS;
+}
+
+function unwrapExcelCellVal_(val) {
+  if (val === undefined || val === null) return '';
+  if (val instanceof Date) return val;
+  if (typeof val === 'object') {
+    if (Array.isArray(val.richText)) return val.richText.map(r => r.text || '').join('').trim();
+    if (val.result !== undefined && val.result !== null) return unwrapExcelCellVal_(val.result);
+    if (val.text !== undefined) return String(val.text).trim();
+  }
+  return val;
+}
+
+function parseFinanceExcelDate_(raw) {
+  const val = unwrapExcelCellVal_(raw);
+  if (val === '' || val === null || val === undefined) return '';
+
+  const buildIso = (y, m, d) => {
+    let yr = parseInt(y, 10);
+    const mo = parseInt(m, 10);
+    const dy = parseInt(d, 10);
+    if (isNaN(yr) || isNaN(mo) || isNaN(dy)) return '';
+    if (yr >= 2400) yr -= 543; // พ.ศ. 4 หลัก -> ค.ศ.
+    else if (yr > 0 && yr < 100) yr = (yr >= 50) ? (2500 + yr - 543) : (2000 + yr); // พ.ศ. 2 หลัก เช่น 69, 70
+    if (yr < 1990 || yr > 2100 || mo < 1 || mo > 12 || dy < 1 || dy > 31) return '';
+    const dt = new Date(yr, mo - 1, dy);
+    if (dt.getFullYear() !== yr || dt.getMonth() !== mo - 1 || dt.getDate() !== dy) return '';
+    return `${yr}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`;
+  };
+
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    // ExcelJS ส่ง Date เป็น UTC midnight -> เพิ่ม 12 ชม. กันวันคลาดเคลื่อนตาม Timezone
+    const shifted = new Date(val.getTime() + 12 * 3600 * 1000);
+    return buildIso(shifted.getUTCFullYear(), shifted.getUTCMonth() + 1, shifted.getUTCDate());
+  }
+
+  if (typeof val === 'number' && val > 20000 && val < 80000) {
+    // Excel serial date (epoch 1899-12-30)
+    const ms = Math.round((val - 25569) * 86400 * 1000) + 12 * 3600 * 1000;
+    const dt = new Date(ms);
+    if (!isNaN(dt.getTime())) {
+      return buildIso(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+    }
+  }
+
+  const s = String(val).trim();
+  if (!s) return '';
+
+  // YYYY-MM-DD หรือ YYYY/MM/DD (รองรับทั้ง ค.ศ. และ พ.ศ.)
+  let m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if (m) return buildIso(m[1], m[2], m[3]);
+
+  // DD/MM/YYYY หรือ DD-MM-YYYY หรือ DD.MM.YYYY (รองรับ พ.ศ. 2 และ 4 หลัก)
+  m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/);
+  if (m) return buildIso(m[3], m[2], m[1]);
+
+  // รูปแบบเดือนภาษาไทย เช่น 15 ต.ค. 2569 หรือ 15 ตุลาคม 69
+  const thMonths = {
+    'ม.ค.': 1, 'มกราคม': 1, 'ก.พ.': 2, 'กุมภาพันธ์': 2, 'มี.ค.': 3, 'มีนาคม': 3,
+    'เม.ย.': 4, 'เมษายน': 4, 'พ.ค.': 5, 'พฤษภาคม': 5, 'มิ.ย.': 6, 'มิถุนายน': 6,
+    'ก.ค.': 7, 'กรกฎาคม': 7, 'ส.ค.': 8, 'สิงหาคม': 8, 'ก.ย.': 9, 'กันยายน': 9,
+    'ต.ค.': 10, 'ตุลาคม': 10, 'พ.ย.': 11, 'พฤศจิกายน': 11, 'ธ.ค.': 12, 'ธันวาคม': 12
+  };
+  const tm = s.match(/^(\d{1,2})\s*([^\s\d]+)\s*(\d{2,4})/);
+  if (tm) {
+    const moKey = tm[2].trim();
+    const moNum = thMonths[moKey] || thMonths[moKey + '.'];
+    if (moNum) return buildIso(tm[3], moNum, tm[1]);
+  }
+
+  return '';
+}
+
+function parseFinanceExcelAmount_(raw) {
+  const val = unwrapExcelCellVal_(raw);
+  if (typeof val === 'number') return isNaN(val) ? 0 : Number(val.toFixed(2));
+  const clean = String(val || '').replace(/[,฿บาท\s]/g, '').trim();
+  if (!clean) return 0;
+  const num = parseFloat(clean);
+  return isNaN(num) ? 0 : Number(num.toFixed(2));
+}
+
+function matchFinanceFundingSource_(raw) {
+  const s = String(unwrapExcelCellVal_(raw) || '').replace(/\s+/g, ' ').trim();
+  if (!s || s === '-' || s.startsWith('--')) return { matched: '', isExact: false };
+  const exact = DIRECT_EXPENSE_FUNDING_SOURCES.find(opt => opt === s);
+  if (exact) return { matched: exact, isExact: true };
+
+  const norm = s.replace(/\s+/g, '');
+  const partial = DIRECT_EXPENSE_FUNDING_SOURCES.find(opt => {
+    const oNorm = opt.replace(/\s+/g, '');
+    return oNorm === norm || oNorm.includes(norm) || norm.includes(oNorm);
+  });
+  if (partial) return { matched: partial, isExact: true };
+
+  // คำย่อยอดฮิต
+  if (norm.includes('รายหัว')) return { matched: 'เงินอุดหนุนรายหัว', isExact: true };
+  if (norm.includes('รายได้')) return { matched: 'เงินรายได้สถานศึกษา', isExact: true };
+  if (norm.includes('ปัจจัย')) return { matched: 'เงินอุดหนุนปัจจัยพื้นฐาน', isExact: true };
+  if (norm.includes('เรียนฟรี') || norm.includes('15ปี')) return { matched: 'เงินอุดหนุนเรียนฟรี 15 ปี', isExact: true };
+  if (norm.includes('กิจกรรม') || norm.includes('พัฒนาผู้เรียน')) return { matched: 'เงินค่ากิจกรรมพัฒนาผู้เรียน', isExact: true };
+
+  return { matched: s, isExact: false };
+}
+
+async function exportFinanceExpensesExcel() {
+  const btn = document.getElementById('btn-export-finance-xlsx');
+  const origHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังสร้างไฟล์...';
+  }
+  try {
+    const ExcelJS = await ensureFinanceExcelJs_();
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'ระบบงานแผนงานออนไลน์ โรงเรียนโสภณศิริราษฎร์';
+    wb.created = new Date();
+
+    // อ่านรายการที่มีอยู่แล้วในตารางหน้าเว็บ (ถ้ามีข้อมูลกรอกไว้จะส่งออกไปด้วยเลย)
+    const currentRows = [];
+    document.querySelectorAll('#finance-expense-tbody tr').forEach(r => {
+      const date = (r.querySelector('.f-date')?.value || '').trim();
+      const desc = (r.querySelector('.f-desc')?.value || '').trim();
+      const source = (r.querySelector('.f-source')?.value || '').trim();
+      const amt = parseFloat(r.querySelector('.f-amt')?.value) || 0;
+      if (desc || source || amt > 0) {
+        currentRows.push({ date, desc, source, amount: amt });
+      }
+    });
+
+    // 1. ชีตซ่อนสำหรับ Dropdown แหล่งงบประมาณ
+    const listSheet = wb.addWorksheet('_Lists', { state: 'veryHidden' });
+    listSheet.getCell('A1').value = 'FundingSources';
+    DIRECT_EXPENSE_FUNDING_SOURCES.forEach((src, i) => {
+      listSheet.getCell(`A${i + 2}`).value = src;
+    });
+    const sourceFormula = `_Lists!$A$2:$A$${DIRECT_EXPENSE_FUNDING_SOURCES.length + 1}`;
+
+    // 2. ชีตหลักสำหรับกรอกข้อมูล
+    const ws = wb.addWorksheet('รายจ่ายนอกโครงการ', {
+      views: [{ state: 'frozen', ySplit: 5 }]
+    });
+
+    ws.columns = [
+      { key: 'no', width: 9 },
+      { key: 'date', width: 18 },
+      { key: 'desc', width: 42 },
+      { key: 'source', width: 30 },
+      { key: 'amount', width: 20 }
+    ];
+
+    const thinBorder = {
+      top: { style: 'thin', color: { argb: 'FFD5DBDB' } },
+      left: { style: 'thin', color: { argb: 'FFD5DBDB' } },
+      bottom: { style: 'thin', color: { argb: 'FFD5DBDB' } },
+      right: { style: 'thin', color: { argb: 'FFD5DBDB' } }
+    };
+
+    const startDataRow = 6;
+    const totalRowsCount = Math.max(100, currentRows.length + 30);
+    const endDataRow = startDataRow + totalRowsCount - 1;
+
+    // แถว 1: หัวเรื่อง
+    ws.mergeCells('A1:E1');
+    const cTitle = ws.getCell('A1');
+    cTitle.value = 'แบบฟอร์มบันทึกรายจ่ายนอกโครงการ (รอผูกงบ) — ระบบงานแผนงานออนไลน์';
+    cTitle.font = { name: 'TH Sarabun New', size: 18, bold: true, color: { argb: 'FFFFFFFF' } };
+    cTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD35400' } };
+    cTitle.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(1).height = 32;
+
+    // แถว 2: คำแนะนำสั้น
+    ws.mergeCells('A2:E2');
+    const cHint = ws.getCell('A2');
+    cHint.value = 'วิธีใช้: กรอกข้อมูลตั้งแต่แถวที่ 6 เป็นต้นไป • วันที่พิมพ์ได้ทั้ง 2026-10-15 หรือ 15/10/2569 • ช่อง "แหล่งงบประมาณ" กดเลือกจาก Dropdown • เสร็จแล้วบันทึกและกดปุ่ม "นำเข้า Excel (.xlsx)" ในระบบ';
+    cHint.font = { name: 'TH Sarabun New', size: 13, color: { argb: 'FF7E5109' } };
+    cHint.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF3E0' } };
+    cHint.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+    ws.getRow(2).height = 28;
+
+    // แถว 3: แถบสรุปอัตโนมัติ
+    ws.mergeCells('A3:B3');
+    ws.getCell('A3').value = 'จำนวนรายการที่กรอก:';
+    ws.getCell('A3').font = { name: 'TH Sarabun New', size: 14, bold: true, color: { argb: 'FF2C3E50' } };
+    ws.getCell('A3').alignment = { vertical: 'middle', horizontal: 'right' };
+
+    ws.getCell('C3').value = { formula: `COUNTA(C${startDataRow}:C${endDataRow})`, result: currentRows.length };
+    ws.getCell('C3').font = { name: 'TH Sarabun New', size: 15, bold: true, color: { argb: 'FF2980B9' } };
+    ws.getCell('C3').alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getCell('C3').numFmt = '#,##0" รายการ"';
+
+    ws.getCell('D3').value = 'ยอดเงินรวมทั้งหมด (บาท):';
+    ws.getCell('D3').font = { name: 'TH Sarabun New', size: 14, bold: true, color: { argb: 'FF2C3E50' } };
+    ws.getCell('D3').alignment = { vertical: 'middle', horizontal: 'right' };
+
+    const initSum = currentRows.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+    ws.getCell('E3').value = { formula: `SUM(E${startDataRow}:E${endDataRow})`, result: initSum };
+    ws.getCell('E3').font = { name: 'TH Sarabun New', size: 16, bold: true, color: { argb: 'FFC0392B' } };
+    ws.getCell('E3').alignment = { vertical: 'middle', horizontal: 'right' };
+    ws.getCell('E3').numFmt = '#,##0.00';
+    for (let col = 1; col <= 5; col++) {
+      ws.getRow(3).getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF2F8' } };
+      ws.getRow(3).getCell(col).border = thinBorder;
+    }
+    ws.getRow(3).height = 26;
+    ws.getRow(4).height = 8;
+
+    // แถว 5: หัวตาราง
+    const headers = ['ลำดับ', 'วันที่จ่าย', 'รายการ / คำอธิบาย', 'แหล่งงบประมาณ', 'ยอดเงิน (บาท)'];
+    const hdrRow = ws.getRow(5);
+    hdrRow.height = 28;
+    headers.forEach((h, idx) => {
+      const cell = hdrRow.getCell(idx + 1);
+      cell.value = h;
+      cell.font = { name: 'TH Sarabun New', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
+      cell.alignment = { vertical: 'middle', horizontal: idx === 4 ? 'right' : (idx === 0 || idx === 1 ? 'center' : 'left') };
+      cell.border = thinBorder;
+    });
+
+    // แถวข้อมูล (แถว 6..105+)
+    for (let i = 0; i < totalRowsCount; i++) {
+      const rNum = startDataRow + i;
+      const row = ws.getRow(rNum);
+      row.height = 23;
+      const item = currentRows[i] || null;
+      const zebraFill = (i % 2 === 1) ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAFBFD' } } : null;
+
+      row.getCell(1).value = i + 1;
+      row.getCell(1).alignment = { vertical: 'middle', horizontal: 'center' };
+      row.getCell(1).font = { name: 'TH Sarabun New', size: 14, color: { argb: 'FF7F8C8D' } };
+
+      const cDate = row.getCell(2);
+      if (item && item.date) {
+        cDate.value = item.date;
+      }
+      cDate.numFmt = 'yyyy-mm-dd';
+      cDate.alignment = { vertical: 'middle', horizontal: 'center' };
+      cDate.font = { name: 'TH Sarabun New', size: 14 };
+
+      const cDesc = row.getCell(3);
+      if (item && item.desc) cDesc.value = item.desc;
+      cDesc.alignment = { vertical: 'middle', horizontal: 'left' };
+      cDesc.font = { name: 'TH Sarabun New', size: 14 };
+
+      const cSrc = row.getCell(4);
+      if (item && item.source) cSrc.value = item.source;
+      cSrc.alignment = { vertical: 'middle', horizontal: 'left' };
+      cSrc.font = { name: 'TH Sarabun New', size: 14, color: { argb: 'FF1F618D' } };
+      cSrc.dataValidation = {
+        type: 'list',
+        allowBlank: true,
+        formulae: [sourceFormula],
+        showErrorMessage: true,
+        errorStyle: 'warning',
+        errorTitle: 'แหล่งงบประมาณไม่อยู่ในรายการมาตรฐาน',
+        error: 'กรุณาเลือกแหล่งงบประมาณจาก Dropdown เพื่อความถูกต้องครับ'
+      };
+
+      const cAmt = row.getCell(5);
+      if (item && item.amount > 0) cAmt.value = Number(item.amount);
+      cAmt.numFmt = '#,##0.00';
+      cAmt.alignment = { vertical: 'middle', horizontal: 'right' };
+      cAmt.font = { name: 'TH Sarabun New', size: 14, bold: true, color: { argb: 'FFD35400' } };
+
+      for (let col = 1; col <= 5; col++) {
+        const cell = row.getCell(col);
+        cell.border = thinBorder;
+        if (zebraFill) cell.fill = zebraFill;
+      }
+    }
+
+    // 3. ชีตคำแนะนำและตัวอย่างข้อความสำเร็จรูป
+    const refWs = wb.addWorksheet('คำแนะนำและตัวอย่าง');
+    refWs.columns = [{ width: 34 }, { width: 42 }];
+    refWs.getCell('A1').value = 'รายชื่อแหล่งงบประมาณ (ใช้ในช่อง Dropdown)';
+    refWs.getCell('B1').value = 'ตัวอย่างคำอธิบายรายการที่ใช้บ่อย';
+    ['A1', 'B1'].forEach(addr => {
+      const c = refWs.getCell(addr);
+      c.font = { name: 'TH Sarabun New', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E8449' } };
+      c.alignment = { vertical: 'middle', horizontal: 'left' };
+      c.border = thinBorder;
+    });
+    refWs.getRow(1).height = 28;
+    const maxRef = Math.max(DIRECT_EXPENSE_FUNDING_SOURCES.length, DIRECT_EXPENSE_PRESETS.length);
+    for (let i = 0; i < maxRef; i++) {
+      const r = refWs.getRow(i + 2);
+      r.height = 22;
+      r.getCell(1).value = DIRECT_EXPENSE_FUNDING_SOURCES[i] || '';
+      r.getCell(2).value = DIRECT_EXPENSE_PRESETS[i] ? (DIRECT_EXPENSE_PRESETS[i] + 'ตุลาคม 2569') : '';
+      r.getCell(1).font = { name: 'TH Sarabun New', size: 14 };
+      r.getCell(2).font = { name: 'TH Sarabun New', size: 14 };
+      r.getCell(1).border = thinBorder;
+      r.getCell(2).border = thinBorder;
+    }
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const todayTag = getLocalTodayIso_().replace(/-/g, '');
+    const fileName = `รายจ่ายนอกโครงการ_${todayTag}.xlsx`;
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+    const exportNote = currentRows.length > 0
+      ? `ส่งออกข้อมูลปัจจุบัน <b>${currentRows.length} รายการ</b> เป็นไฟล์ <b>${escFinanceAttr_(fileName)}</b> เรียบร้อยแล้ว`
+      : `ดาวน์โหลดแบบฟอร์มเปล่า (พร้อม Dropdown แหล่งงบ) <b>${escFinanceAttr_(fileName)}</b> เรียบร้อยแล้ว — กรอกเสร็จกดปุ่มสีฟ้า <b>"นำเข้า Excel (.xlsx)"</b> ได้เลยครับ`;
+    setFinanceExcelBanner_(`<i class="fas fa-check-circle"></i> ${exportNote}`, 'success');
+  } catch (err) {
+    console.error('exportFinanceExpensesExcel error:', err);
+    Swal.fire({ icon: 'error', title: 'ส่งออก Excel ไม่สำเร็จ', text: err.message || 'กรุณาลองใหม่อีกครั้ง', customClass: { container: 'kanit-font' } });
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  }
+}
+
+async function importFinanceExpensesExcel(event) {
+  const inp = event && event.target;
+  const file = inp && inp.files && inp.files[0];
+  if (inp) inp.value = '';
+  if (!file) return;
+
+  try {
+    const arrayBuf = await file.arrayBuffer();
+    const isLegacyXls = /\.xls$/i.test(file.name || '') && !/\.xlsx$/i.test(file.name || '');
+    let rawMatrix = [];
+
+    if (!isLegacyXls) {
+      const ExcelJS = await ensureFinanceExcelJs_();
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(arrayBuf);
+      // เลือกชีต "รายจ่ายนอกโครงการ" ก่อน หากไม่มีเลือกชีตแรกที่ไม่ใช่ชีตซ่อน/คำแนะนำ
+      let ws = wb.getWorksheet('รายจ่ายนอกโครงการ');
+      if (!ws) {
+        ws = wb.worksheets.find(s => s.state !== 'veryHidden' && s.state !== 'hidden' && s.name !== '_Lists' && !s.name.includes('คำแนะนำ')) || wb.worksheets[0];
+      }
+      if (!ws) throw new Error('ไม่พบชีตข้อมูลในไฟล์ Excel');
+
+      ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+        const vals = [];
+        for (let c = 1; c <= Math.max(8, row.cellCount); c++) {
+          vals.push(row.getCell(c).value);
+        }
+        rawMatrix.push({ rowNumber, vals });
+      });
+    } else if (window.XLSX) {
+      const wb = window.XLSX.read(arrayBuf, { type: 'array', cellDates: true });
+      const shName = wb.SheetNames.includes('รายจ่ายนอกโครงการ') ? 'รายจ่ายนอกโครงการ' : wb.SheetNames[0];
+      const rowsArr = window.XLSX.utils.sheet_to_json(wb.Sheets[shName], { header: 1, raw: true, defval: '' });
+      rowsArr.forEach((vals, idx) => rawMatrix.push({ rowNumber: idx + 1, vals }));
+    } else {
+      throw new Error('กรุณาบันทึกไฟล์เป็นนามสกุล .xlsx ก่อนนำเข้าครับ');
+    }
+
+    if (rawMatrix.length === 0) {
+      throw new Error('ไม่พบข้อมูลในไฟล์ Excel ที่เลือกครับ');
+    }
+
+    // ค้นหาแถวหัวตารางอัตโนมัติ (รองรับทั้งแบบฟอร์มระบบและไฟล์ที่สร้างเอง)
+    let headerEntryIdx = -1;
+    let colIdx = { date: -1, desc: -1, source: -1, amount: -1 };
+
+    for (let i = 0; i < Math.min(20, rawMatrix.length); i++) {
+      const texts = rawMatrix[i].vals.map(v => String(unwrapExcelCellVal_(v) || '').replace(/\s+/g, '').toLowerCase());
+      const iDate = texts.findIndex(t => t.includes('วันที่') || t === 'date');
+      const iDesc = texts.findIndex(t => t.includes('รายการ') || t.includes('คำอธิบาย') || t.includes('description'));
+      const iSrc = texts.findIndex(t => t.includes('แหล่งงบ') || t.includes('แหล่งเงิน') || t.includes('fundingsource') || t === 'source');
+      const iAmt = texts.findIndex(t => t.includes('ยอดเงิน') || t.includes('จำนวนเงิน') || t.includes('amount'));
+
+      const hits = [iDate, iDesc, iSrc, iAmt].filter(x => x !== -1).length;
+      if (hits >= 3 || (iDesc !== -1 && iAmt !== -1)) {
+        headerEntryIdx = i;
+        colIdx = { date: iDate, desc: iDesc, source: iSrc, amount: iAmt };
+        break;
+      }
+    }
+
+    if (headerEntryIdx === -1) {
+      throw new Error('ไม่พบหัวตารางที่รองรับ (ต้องมีคอลัมน์ วันที่, รายการ/คำอธิบาย, แหล่งงบประมาณ, ยอดเงิน) — แนะนำให้กดปุ่ม "ส่งออก Excel (.xlsx)" เพื่อใช้แบบฟอร์มมาตรฐานครับ');
+    }
+
+    const parsedRows = [];
+    const warnings = [];
+
+    for (let i = headerEntryIdx + 1; i < rawMatrix.length; i++) {
+      const { rowNumber, vals } = rawMatrix[i];
+      const rawDate = colIdx.date !== -1 ? vals[colIdx.date] : '';
+      const rawDesc = colIdx.desc !== -1 ? unwrapExcelCellVal_(vals[colIdx.desc]) : '';
+      const rawSrc = colIdx.source !== -1 ? vals[colIdx.source] : '';
+      const rawAmt = colIdx.amount !== -1 ? vals[colIdx.amount] : '';
+
+      const descStr = String(rawDesc || '').trim();
+      const srcRes = matchFinanceFundingSource_(rawSrc);
+      const amtNum = parseFinanceExcelAmount_(rawAmt);
+      const dateStr = parseFinanceExcelDate_(rawDate);
+
+      // ข้ามแถวว่างหรือแถวสรุปยอดรวมท้ายตาราง
+      if (!descStr && !srcRes.matched && amtNum <= 0) continue;
+      if (/^(รวม|รวมทั้งสิ้น|ยอดรวม|total)/i.test(descStr) && !srcRes.matched) continue;
+
+      const rowIssues = [];
+      let finalDate = dateStr;
+      if (!finalDate) {
+        finalDate = getLocalTodayIso_();
+        if (String(unwrapExcelCellVal_(rawDate) || '').trim()) {
+          rowIssues.push(`รูปแบบวันที่ไม่ถูกต้อง ("${String(unwrapExcelCellVal_(rawDate)).trim()}") -> ใส่วันนี้แทน`);
+        } else {
+          rowIssues.push('ไม่ได้กรอกวันที่ -> ใส่วันนี้แทน');
+        }
+      }
+      if (!descStr) rowIssues.push('ไม่ได้ระบุรายการ/คำอธิบาย');
+      if (!srcRes.matched) rowIssues.push('ไม่ได้เลือกแหล่งงบประมาณ');
+      else if (!srcRes.isExact) rowIssues.push(`แหล่งงบ "${srcRes.matched}" ไม่อยู่ในรายการมาตรฐาน`);
+      if (amtNum <= 0) rowIssues.push('ยอดเงินต้องมากกว่า 0');
+
+      if (rowIssues.length > 0) {
+        warnings.push(`แถวที่ ${rowNumber}: ${rowIssues.join(', ')}`);
+      }
+
+      parsedRows.push({
+        date: finalDate,
+        desc: descStr,
+        source: srcRes.matched,
+        amount: amtNum,
+        warn: rowIssues.length > 0
+      });
+    }
+
+    if (parsedRows.length === 0) {
+      throw new Error('ไม่พบแถวข้อมูลรายการค่าใช้จ่ายในไฟล์ Excel (กรุณากรอกข้อมูลตั้งแต่แถวที่ 6 เป็นต้นไปครับ)');
+    }
+
+    // เช็กว่าตารางปัจจุบันมีข้อมูลกรอกไว้แล้วหรือไม่
+    const existingRows = Array.from(document.querySelectorAll('#finance-expense-tbody tr'));
+    const hasExistingData = existingRows.some(r => {
+      const d = (r.querySelector('.f-desc')?.value || '').trim();
+      const s = (r.querySelector('.f-source')?.value || '').trim();
+      const a = Number(r.querySelector('.f-amt')?.value || 0);
+      return d || s || a > 0;
+    });
+
+    let mode = 'replace';
+    if (hasExistingData) {
+      const choice = await Swal.fire({
+        icon: 'question',
+        title: `พบข้อมูลใน Excel ${parsedRows.length} รายการ`,
+        text: 'ตารางปัจจุบันมีรายการที่กรอกค้างอยู่ ต้องการนำเข้าแบบใดครับ?',
+        showDenyButton: true,
+        showCancelButton: true,
+        confirmButtonText: 'แทนที่รายการเดิมทั้งหมด',
+        denyButtonText: 'เพิ่มต่อท้ายรายการเดิม',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#2980b9',
+        denyButtonColor: '#27ae60',
+        customClass: { container: 'kanit-font' }
+      });
+      if (choice.isConfirmed) mode = 'replace';
+      else if (choice.isDenied) mode = 'append';
+      else return;
+    }
+
+    const tbody = document.getElementById('finance-expense-tbody');
+    if (mode === 'replace' && tbody) {
+      tbody.innerHTML = '';
+    } else if (tbody) {
+      // ถ้าเลือกเพิ่มต่อท้าย ให้ลบบรรทัดว่างเปล่าทิ้งก่อน
+      existingRows.forEach(r => {
+        const d = (r.querySelector('.f-desc')?.value || '').trim();
+        const s = (r.querySelector('.f-source')?.value || '').trim();
+        const a = Number(r.querySelector('.f-amt')?.value || 0);
+        if (!d && !s && a <= 0) r.remove();
+      });
+    }
+
+    parsedRows.forEach(item => addFinanceRow(item));
+
+    const importSum = parsedRows.reduce((acc, x) => acc + (Number(x.amount) || 0), 0);
+    const sumFormatted = importSum.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    if (warnings.length > 0) {
+      const warnPreview = warnings.slice(0, 5).map(w => `• ${escFinanceAttr_(w)}`).join('<br>') +
+        (warnings.length > 5 ? `<br>...และอีก ${warnings.length - 5} รายการ (แถวที่ต้องตรวจสอบถูกไฮไลต์สีส้มอ่อนไว้แล้ว)` : '');
+      setFinanceExcelBanner_(
+        `<b><i class="fas fa-exclamation-triangle"></i> นำเข้า ${parsedRows.length} รายการ (รวม ${sumFormatted} บ.) — พบ ${warnings.length} แถวที่ควรตรวจสอบก่อนกดส่ง:</b><br>${warnPreview}`,
+        'warning'
+      );
+    } else {
+      setFinanceExcelBanner_(
+        `<b><i class="fas fa-check-circle"></i> นำเข้า Excel สำเร็จ ${parsedRows.length} รายการ!</b> (ยอดรวม ${sumFormatted} บาท) — ตรวจสอบรายการด้านล่างแล้วกด <b>"ส่งให้แผนผูกตัดงบ"</b> ได้เลยครับ`,
+        'success'
+      );
+    }
+  } catch (err) {
+    console.error('importFinanceExpensesExcel error:', err);
+    setFinanceExcelBanner_(`<b><i class="fas fa-times-circle"></i> นำเข้าไม่สำเร็จ:</b> ${escFinanceAttr_(err.message || 'ไฟล์ไม่ถูกต้อง')}`, 'error');
+    Swal.fire({ icon: 'warning', title: 'นำเข้า Excel ไม่สำเร็จ', text: err.message || 'กรุณาตรวจสอบไฟล์อีกครั้งครับ', customClass: { container: 'kanit-font' } });
+  }
 }
 
 
@@ -242,40 +878,62 @@ function addFinanceRow() {
 // 🌟 ส่งข้อมูลรายจ่ายตรงไปบันทึกหลังบ้าน
 // =========================================================================
 function submitFinanceExpenses() {
-  const rows = document.querySelectorAll('#finance-expense-tbody tr');
+  const rows = Array.from(document.querySelectorAll('#finance-expense-tbody tr'));
   let expenses = [];
-  
-  for (let r of rows) {
-     let date = r.querySelector('.f-date').value;
-     let desc = r.querySelector('.f-desc').value.trim();
-     let source = r.querySelector('.f-source').value;
-     let amt = Number(r.querySelector('.f-amt').value);
-     
-     if (desc && amt > 0 && source) {
-         expenses.push({ date: date, desc: desc, source: source, amount: amt });
+
+  for (let i = 0; i < rows.length; i++) {
+     const r = rows[i];
+     const date = (r.querySelector('.f-date')?.value || '').trim();
+     const desc = (r.querySelector('.f-desc')?.value || '').trim();
+     const source = (r.querySelector('.f-source')?.value || '').trim();
+     const amt = Number(r.querySelector('.f-amt')?.value);
+
+     r.style.background = '';
+     if (date && desc && amt > 0 && source) {
+         expenses.push({ date: date, desc: desc, source: source, amount: Number(amt.toFixed(2)) });
      } else if (desc || amt > 0 || source) {
-         Swal.fire('ข้อมูลไม่ครบ', 'กรุณาระบุคำอธิบาย เลือกแหล่งงบ และใส่ยอดเงินให้ครบถ้วนครับ', 'warning');
+         r.style.background = '#fdedec';
+         r.scrollIntoView({ behavior: 'smooth', block: 'center' });
+         Swal.fire({
+           icon: 'warning',
+           title: 'ข้อมูลไม่ครบ',
+           text: `แถวที่ ${i + 1}: กรุณาระบุวันที่ คำอธิบาย แหล่งงบประมาณ และยอดเงิน (> 0) ให้ครบถ้วนครับ`,
+           customClass: { container: 'kanit-font' }
+         });
          return;
      }
   }
-  
-  if (expenses.length === 0) { 
-      Swal.fire('แจ้งเตือน', 'กรุณาระบุรายการอย่างน้อย 1 รายการ', 'warning'); 
-      return; 
+
+  if (expenses.length === 0) {
+      Swal.fire({ icon: 'warning', title: 'แจ้งเตือน', text: 'กรุณาระบุรายการอย่างน้อย 1 รายการ', customClass: { container: 'kanit-font' } });
+      return;
   }
 
-  Swal.fire({ title: 'กำลังบันทึก...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-  
+  const saveBtn = document.getElementById('btn-save-finance');
+  const origBtnHtml = saveBtn ? saveBtn.innerHTML : '';
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึก...';
+  }
+
+  Swal.fire({ title: `กำลังบันทึก ${expenses.length} รายการ...`, allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { container: 'kanit-font' } });
+
   google.script.run
     .withSuccessHandler(res => {
-        if(res.success) {
-            Swal.fire('สำเร็จ', res.message, 'success');
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = origBtnHtml; }
+        if (res && res.success) {
+            Swal.fire({ icon: 'success', title: 'สำเร็จ', text: res.message, customClass: { container: 'kanit-font' } });
             document.getElementById('expenseModal').style.display = 'none';
+            if (typeof loadReconInbox === 'function') loadReconInbox(true);
+            if (typeof updateNavBadges === 'function') updateNavBadges();
         } else {
-            Swal.fire('ผิดพลาด', res.message, 'error'); 
+            Swal.fire({ icon: 'error', title: 'ผิดพลาด', text: (res && res.message) || 'บันทึกไม่สำเร็จ', customClass: { container: 'kanit-font' } });
         }
     })
-    .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
+    .withFailureHandler(err => {
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = origBtnHtml; }
+        Swal.fire({ icon: 'error', title: 'ผิดพลาด', text: err.message, customClass: { container: 'kanit-font' } });
+    })
     .savePendingExpenses(expenses); // ส่ง Object ที่มี source ไปให้หลังบ้าน
 }
 
@@ -1119,6 +1777,7 @@ function openExpenseModal() {
   const tbody = document.getElementById('finance-expense-tbody');
   // ล้างข้อมูลตารางเดิมออกให้หมด
   if (tbody) tbody.innerHTML = '';
+  setFinanceExcelBanner_('', 'success');
   
   // เพิ่มบรรทัดว่างให้ 1 บรรทัดเสมอเมื่อเปิดหน้าต่างขึ้นมา
   addFinanceRow();
