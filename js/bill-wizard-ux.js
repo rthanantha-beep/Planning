@@ -589,7 +589,7 @@
       autoPreselectedOnce: false,
       excelExpanded: items.length > 8,
       excelBannerHtml: '',
-      unmatchedAction: 'cancel' // 'cancel' | 'keep'
+      unmatchedAction: '' // '' (ยังไม่เลือก) | 'keep' | 'cancel'
     };
 
     const modal = ensureWizardDom_();
@@ -1659,22 +1659,28 @@
         </div>`;
     }).join('');
 
+    const hasPickedUnmatched = st.unmatchedAction === 'keep' || st.unmatchedAction === 'cancel';
     const unmatchedBoxHtml = unmatchedOrigs.length > 0
-      ? `<div class="bux-card" style="border:2px solid #f5b041; background:#fffaf2;">
-           <div style="font-weight:700; color:#b95800; font-size:0.94rem; margin-bottom:6px;">
-             <i class="fas fa-question-circle"></i> พบ ${unmatchedOrigs.length} รายการเดิมที่ไม่ได้อยู่ในบิลใดเลย — ต้องการจัดการอย่างไรครับ?
+      ? `<div id="bux-unmatched-box" class="bux-card" style="border:2px solid ${hasPickedUnmatched ? '#82e0aa' : '#e67e22'}; background:${hasPickedUnmatched ? '#f8fdf9' : '#fffaf2'}; transition:box-shadow 0.2s;">
+           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+             <div style="font-weight:700; color:${hasPickedUnmatched ? '#1e8449' : '#b95800'}; font-size:0.94rem;">
+               <i class="fas fa-exclamation-circle"></i> พบ ${unmatchedOrigs.length} รายการเดิมที่ไม่ได้อยู่ในบิลใดเลย — ต้องการจัดการอย่างไรครับ?
+             </div>
+             ${!hasPickedUnmatched
+               ? `<span style="background:#e74c3c; color:#fff; font-size:0.72rem; font-weight:700; padding:2px 8px; border-radius:10px;">* กรุณาเลือก 1 ข้อก่อนส่ง</span>`
+               : `<span style="background:#27ae60; color:#fff; font-size:0.72rem; font-weight:700; padding:2px 8px; border-radius:10px;">✓ เลือกแล้ว</span>`}
            </div>
            <div style="background:#fff; border:1px solid #fad7a1; border-radius:8px; padding:8px 10px; margin-bottom:10px; font-size:0.82rem; color:#475569;">
              ${unmatchedOrigs.map((it, i) => `<div>${i + 1}. ${esc_(it.name)} (${it.qty} ${esc_(it.unit)} = ${fmt_(itemTotal_(it))} บ.)</div>`).join('')}
            </div>
            <div style="display:flex; flex-direction:column; gap:8px;">
-             <label style="display:flex; align-items:flex-start; gap:8px; padding:9px 11px; border-radius:9px; cursor:pointer; border:1.5px solid ${st.unmatchedAction === 'cancel' ? '#e67e22' : '#cbd5e1'}; background:${st.unmatchedAction === 'cancel' ? '#fef5e7' : '#fff'}; font-size:0.84rem;">
-               <input type="radio" name="bux_unmatched" class="bux-unmatched-rad" value="cancel" ${st.unmatchedAction === 'cancel' ? 'checked' : ''} style="margin-top:3px; accent-color:#e67e22;">
-               <span><b>ไม่ได้จัดซื้อรายการเหล่านี้แล้ว</b><br><span style="font-size:0.76rem; color:#64748b;">ระบบจะมาร์กเป็น "ยกเลิก (ไม่ได้ซื้อ)" ให้อัตโนมัติ และไม่นำไปรวมยอดใน Excel งานพัสดุ</span></span>
-             </label>
              <label style="display:flex; align-items:flex-start; gap:8px; padding:9px 11px; border-radius:9px; cursor:pointer; border:1.5px solid ${st.unmatchedAction === 'keep' ? '#2980b9' : '#cbd5e1'}; background:${st.unmatchedAction === 'keep' ? '#ebf5fb' : '#fff'}; font-size:0.84rem;">
                <input type="radio" name="bux_unmatched" class="bux-unmatched-rad" value="keep" ${st.unmatchedAction === 'keep' ? 'checked' : ''} style="margin-top:3px; accent-color:#2980b9;">
                <span><b>รอแนบบิลเพิ่มเติมภายหลัง</b><br><span style="font-size:0.76rem; color:#64748b;">คงสถานะ "ปกติ" ไว้ เพื่อกลับมาแนบบิลใบถัดไปในภายหลัง</span></span>
+             </label>
+             <label style="display:flex; align-items:flex-start; gap:8px; padding:9px 11px; border-radius:9px; cursor:pointer; border:1.5px solid ${st.unmatchedAction === 'cancel' ? '#e67e22' : '#cbd5e1'}; background:${st.unmatchedAction === 'cancel' ? '#fef5e7' : '#fff'}; font-size:0.84rem;">
+               <input type="radio" name="bux_unmatched" class="bux-unmatched-rad" value="cancel" ${st.unmatchedAction === 'cancel' ? 'checked' : ''} style="margin-top:3px; accent-color:#e67e22;">
+               <span><b>ไม่ได้จัดซื้อรายการเหล่านี้แล้ว</b><br><span style="font-size:0.76rem; color:#64748b;">ระบบจะมาร์กเป็น "ยกเลิก (ไม่ได้ซื้อ)" และไม่นำไปรวมยอดใน Excel งานพัสดุ</span></span>
              </label>
            </div>
          </div>`
@@ -1747,6 +1753,55 @@
     }
   }
 
+  async function confirmUnmatchedActionSwal_(unmatchedOrigs) {
+    return new Promise((resolve) => {
+      let picked = '';
+      const listHtml = unmatchedOrigs
+        .map((it, i) => `<div style="padding:2px 0;">${i + 1}. <b>${esc_(it.name)}</b> <span style="color:#64748b;">(${it.qty} ${esc_(it.unit)} = ${fmt_(itemTotal_(it))} บ.)</span></div>`)
+        .join('');
+
+      Swal.fire({
+        icon: 'warning',
+        title: `พบ ${unmatchedOrigs.length} รายการเดิมที่ยังไม่ถูกผูกบิล`,
+        width: 520,
+        showConfirmButton: false,
+        showCancelButton: false,
+        showCloseButton: true,
+        allowOutsideClick: false,
+        customClass: { container: 'kanit-font' },
+        html: `
+          <div style="text-align:left; font-size:0.85rem; color:#334155; line-height:1.45;">
+            <div style="margin-bottom:8px;">คุณยังไม่ได้เลือกว่าจะจัดการกับรายการเดิมที่เหลือเหล่านี้อย่างไรครับ:</div>
+            <div style="background:#fffaf2; border:1px solid #fad7a1; border-radius:9px; padding:8px 11px; margin-bottom:13px; max-height:150px; overflow-y:auto; font-size:0.82rem;">
+              ${listHtml}
+            </div>
+            <div style="display:flex; flex-direction:column; gap:9px;">
+              <button type="button" id="bux-sw-keep" style="width:100%; text-align:left; padding:11px 13px; border-radius:10px; border:1.5px solid #2980b9; background:#ebf5fb; color:#1b4f72; font-family:'Kanit'; cursor:pointer;">
+                <div style="font-weight:700; font-size:0.92rem;"><i class="fas fa-clock"></i> รอแนบบิลเพิ่มเติมภายหลัง</div>
+                <div style="font-size:0.76rem; color:#2471a3; margin-top:2px;">คงสถานะ "ปกติ" ไว้ เพื่อกลับมาแนบบิลใบถัดไปในภายหลัง</div>
+              </button>
+              <button type="button" id="bux-sw-cancel" style="width:100%; text-align:left; padding:11px 13px; border-radius:10px; border:1.5px solid #e67e22; background:#fef5e7; color:#9c4a00; font-family:'Kanit'; cursor:pointer;">
+                <div style="font-weight:700; font-size:0.92rem;"><i class="fas fa-ban"></i> ไม่ได้จัดซื้อรายการเหล่านี้แล้ว</div>
+                <div style="font-size:0.76rem; color:#b95800; margin-top:2px;">มาร์กเป็น "ยกเลิก (ไม่ได้ซื้อ)" และไม่นำไปรวมยอดใน Excel งานพัสดุ</div>
+              </button>
+              <button type="button" id="bux-sw-back" style="width:100%; padding:9px 12px; border-radius:9px; border:1px solid #cbd5e1; background:#f8fafc; color:#475569; font-family:'Kanit'; font-size:0.86rem; font-weight:600; cursor:pointer;">
+                <i class="fas fa-arrow-left"></i> กลับไปตรวจสอบก่อน
+              </button>
+            </div>
+          </div>
+        `,
+        didOpen: () => {
+          document.getElementById('bux-sw-keep').addEventListener('click', () => { picked = 'keep'; Swal.close(); });
+          document.getElementById('bux-sw-cancel').addEventListener('click', () => { picked = 'cancel'; Swal.close(); });
+          document.getElementById('bux-sw-back').addEventListener('click', () => { picked = ''; Swal.close(); });
+        },
+        willClose: () => {
+          resolve(picked);
+        }
+      });
+    });
+  }
+
   async function submitWizardUx3_() {
     const st = wzState_;
     if (!st || st.isSubmitting) return;
@@ -1754,6 +1809,24 @@
     setWizardSubmittingUI_(true);
 
     const unmatchedOrigs = getUnmatchedOriginals_(st);
+    if (unmatchedOrigs.length > 0 && st.unmatchedAction !== 'keep' && st.unmatchedAction !== 'cancel') {
+      const pickedAction = await confirmUnmatchedActionSwal_(unmatchedOrigs);
+      if (pickedAction !== 'keep' && pickedAction !== 'cancel') {
+        st.isSubmitting = false;
+        setWizardSubmittingUI_(false);
+        const box = document.getElementById('bux-unmatched-box');
+        if (box) {
+          box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          box.style.boxShadow = '0 0 0 4px rgba(231, 76, 60, 0.32)';
+          setTimeout(() => { if (box) box.style.boxShadow = ''; }, 1800);
+        }
+        return;
+      }
+      st.unmatchedAction = pickedAction;
+      const rad = document.querySelector(`.bux-unmatched-rad[value="${pickedAction}"]`);
+      if (rad) rad.checked = true;
+    }
+
     const autoCancelUids = new Set(st.unmatchedAction === 'cancel' ? unmatchedOrigs.map(x => x.uid) : []);
 
     Swal.fire({
