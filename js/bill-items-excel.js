@@ -15,10 +15,11 @@
   const STATUS_OPTIONS = ['ปกติ', 'แจงย่อยแล้ว', 'ยกเลิก (ไม่ได้ซื้อ)'];
   const NEW_TYPE_OPTIONS = ['ซื้อเพิ่ม / ทำเพิ่ม', 'แจงย่อยจากรายการเดิม'];
   const UNIT_OPTIONS = [
-    'ชิ้น', 'อัน', 'ชุด', 'เครื่อง', 'กล่อง', 'แพ็ค', 'ห่อ', 'ซอง',
-    'ม้วน', 'เล่ม', 'แผ่น', 'ใบ', 'ขวด', 'กระป๋อง', 'แกลลอน', 'งาน',
-    'บาน', 'ช่อง', 'ห้อง', 'คน', 'มื้อ', 'ครั้ง', 'รายการ', 'โหล',
-    'กิโลกรัม', 'ลิตร', 'เมตร'
+    'ถัง', 'แกลลอน', 'กระป๋อง', 'ถุง', 'กระสอบ', 'เส้น', 'ท่อน', 'แผ่น',
+    'บาน', 'ลูก', 'ม้วน', 'กล่อง', 'ลัง', 'แพ็ค', 'ชุด', 'ชิ้น', 'อัน',
+    'เครื่อง', 'ตัว', 'ด้าม', 'ขวด', 'หลอด', 'ตลับ', 'ห่อ', 'ซอง', 'เล่ม',
+    'ใบ', 'ช่อง', 'ห้อง', 'คน', 'มื้อ', 'ครั้ง', 'งาน', 'รายการ', 'โหล',
+    'กิโลกรัม', 'ลิตร', 'เมตร', 'ตารางเมตร', 'คิว'
   ];
   const BILL_NO_OPTIONS = Array.from({ length: 10 }, (_, i) => `บิลที่ ${i + 1}`);
   const NEW_ROWS_MIN = 40;
@@ -275,7 +276,7 @@
       'ลำดับ',
       'ชื่อรายการเดิม (ห้ามแก้)',
       'จำนวนซื้อจริง',
-      'หน่วย',
+      'หน่วยซื้อจริง',
       'ราคา/หน่วยจริง',
       'รวมเงิน (สูตร)',
       'สถานะจริง * (เลือก)',
@@ -352,6 +353,14 @@
       r.getCell(10).font = fontBase({ size: 11, color: { argb: 'FF7F8C8D' } });
 
       if (!it._placeholder) {
+        if (allowEditOrigNumbers) {
+          r.getCell(4).dataValidation = {
+            type: 'list',
+            allowBlank: true,
+            formulae: [unitRange],
+            showErrorMessage: false
+          };
+        }
         r.getCell(7).dataValidation = {
           type: 'list',
           allowBlank: false,
@@ -869,14 +878,16 @@
       const orig = origByName[u.name];
       if (!orig || u.status !== 'ปกติ') return;
       const baseQty = Number(orig.origQty !== undefined ? orig.origQty : orig.qty) || 0;
+      const baseUnit = String(orig.origUnit !== undefined ? orig.origUnit : (orig.unit || '')).trim();
       const basePrice = Number(orig.origPrice !== undefined ? orig.origPrice : orig.price) || 0;
       const newQty = (u.qty !== undefined && u.qty > 0) ? u.qty : baseQty;
+      const newUnit = String(u.unit !== undefined ? u.unit : baseUnit).trim();
       const newPrice = (u.price !== undefined && u.price >= 0) ? u.price : basePrice;
-      if (Math.abs(newQty - baseQty) > 0.0001 || Math.abs(newPrice - basePrice) > 0.005) {
+      if (Math.abs(newQty - baseQty) > 0.0001 || Math.abs(newPrice - basePrice) > 0.005 || newUnit !== baseUnit) {
         adjustedQtyPriceCount++;
         u.qtyPriceChanged = true;
         if (!u.note || !u.note.includes('เดิม')) {
-          const origInfo = `ปรับซื้อจริง (เดิม ${baseQty} ${orig.unit || ''} × ${basePrice.toLocaleString('th-TH')} บ.)`;
+          const origInfo = `ปรับซื้อจริง (เดิม ${baseQty} ${baseUnit} × ${basePrice.toLocaleString('th-TH')} บ.)`;
           u.note = u.note ? `${origInfo} • ${u.note}` : origInfo;
         }
       }

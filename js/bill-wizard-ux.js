@@ -268,11 +268,19 @@
     return Number(((parseFloat(it && it.qty) || 0) * (parseFloat(it && it.price) || 0)).toFixed(2));
   }
 
+  const COMMON_UNITS_ = [
+    'ถัง', 'แกลลอน', 'กระป๋อง', 'ถุง', 'กระสอบ', 'เส้น', 'ท่อน', 'แผ่น', 'บาน', 'ลูก',
+    'ม้วน', 'กล่อง', 'ลัง', 'แพ็ค', 'ชุด', 'ชิ้น', 'อัน', 'เครื่อง', 'ตัว', 'ด้าม',
+    'ขวด', 'หลอด', 'ตลับ', 'ห่อ', 'ซอง', 'เล่ม', 'ใบ', 'โหล',
+    'กิโลกรัม', 'ลิตร', 'เมตร', 'ตารางเมตร', 'คิว', 'งาน', 'รายการ', 'คน', 'มื้อ', 'ครั้ง'
+  ];
+
   function isOrigQpChanged_(it) {
     if (!it || !it.isOriginal) return false;
     const qDiff = Math.abs((parseFloat(it.qty) || 0) - (Number(it.origQty) || 0));
     const pDiff = Math.abs((parseFloat(it.price) || 0) - (Number(it.origPrice) || 0));
-    return qDiff > 0.0001 || pDiff > 0.005;
+    const uDiff = String(it.unit || '').trim() !== String(it.origUnit !== undefined ? it.origUnit : (it.unit || '')).trim();
+    return qDiff > 0.0001 || pDiff > 0.005 || uDiff;
   }
 
   function isHeic_(file) {
@@ -485,6 +493,12 @@
         <div id="bux-footer" class="bux-footer"></div>
       </div>
     `;
+    if (!document.getElementById('bux-unit-list')) {
+      const dl = document.createElement('datalist');
+      dl.id = 'bux-unit-list';
+      dl.innerHTML = COMMON_UNITS_.map(u => `<option value="${esc_(u)}"></option>`).join('');
+      document.body.appendChild(dl);
+    }
     document.body.appendChild(el);
 
     document.getElementById('bux-help-btn').addEventListener('click', openHelpForBills_);
@@ -548,6 +562,7 @@
           qty: Number(it.qty) || 1,
           origQty: Number(it.qty) || 1,
           unit: String(it.unit || 'รายการ').trim(),
+          origUnit: String(it.unit || 'รายการ').trim(),
           price: Number(it.price) || 0,
           origPrice: Number(it.price) || 0,
           status: String(it.status || 'ปกติ').trim() || 'ปกติ',
@@ -1026,7 +1041,7 @@
                 <div style="padding-left:27px; display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:0.8rem; color:#475569;">
                   <span>จำนวน</span>
                   <input type="number" inputmode="decimal" step="any" min="0" class="bux-mini-inp bux-it-qty" data-bid="${bill.id}" data-uid="${it.uid}" value="${esc_(it.qty)}" style="width:66px; text-align:center;">
-                  <input type="text" class="bux-mini-inp bux-it-unit" data-bid="${bill.id}" data-uid="${it.uid}" value="${esc_(it.unit)}" placeholder="หน่วย" style="width:74px; text-align:center; border-color:#cbd5e1; font-weight:500;">
+                  <input type="text" list="bux-unit-list" class="bux-mini-inp bux-it-unit" data-bid="${bill.id}" data-uid="${it.uid}" value="${esc_(it.unit)}" placeholder="หน่วย" style="width:84px; text-align:center; border-color:#cbd5e1; font-weight:600;">
                   <span>× ราคา</span>
                   <input type="number" inputmode="decimal" step="0.01" min="0" class="bux-mini-inp bux-it-price" data-bid="${bill.id}" data-uid="${it.uid}" value="${esc_(it.price)}" placeholder="0.00" style="width:94px; text-align:right;">
                   <span>บ. = <b id="bux-it-sub-${bill.id}-${it.uid}" style="color:#c0392b;">${fmt2_(lineSub)} บ.</b></span>
@@ -1045,7 +1060,7 @@
                 <span style="font-size:0.88rem; color:#1e293b; font-weight:${checked ? '700' : '500'}; line-height:1.35;">
                   ${esc_(it.name)}
                   ${!checked ? `<span style="font-size:0.78rem; color:#64748b; font-weight:400;"> (${it.qty} ${esc_(it.unit)} × ${fmt_(it.price)} = ${fmt_(lineSub)} บ.)</span>` : ''}
-                  ${isAdj ? `<span style="background:#fef5e7; color:#b95800; border:1px solid #f5cba7; font-size:0.7rem; font-weight:700; padding:0 6px; border-radius:6px; margin-left:4px;">ปรับจากเดิม ${it.origQty} × ${fmt_(it.origPrice)}</span>` : ''}
+                  ${isAdj ? `<span style="background:#fef5e7; color:#b95800; border:1px solid #f5cba7; font-size:0.7rem; font-weight:700; padding:0 6px; border-radius:6px; margin-left:4px;">ปรับจากเดิม ${it.origQty} ${esc_(it.origUnit)} × ${fmt_(it.origPrice)}</span>` : ''}
                 </span>
               </span>
               <span id="bux-it-badge-${bill.id}-${it.uid}" style="font-size:0.84rem; font-weight:700; color:${checked ? '#6c3483' : '#64748b'}; white-space:nowrap;">${fmt_(lineSub)} บ.</span>
@@ -1054,7 +1069,8 @@
               <div style="margin-top:8px; padding:7px 9px; margin-left:26px; background:#fff; border:1px solid #e8daef; border-radius:8px; display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:0.8rem; color:#475569;">
                 <span>ซื้อจริง:</span>
                 <input type="number" inputmode="decimal" step="any" min="0" class="bux-mini-inp bux-it-qty" data-bid="${bill.id}" data-uid="${it.uid}" value="${esc_(it.qty)}" style="width:66px; text-align:center;">
-                <span>${esc_(it.unit || 'หน่วย')} ×</span>
+                <input type="text" list="bux-unit-list" class="bux-mini-inp bux-it-unit" data-bid="${bill.id}" data-uid="${it.uid}" value="${esc_(it.unit)}" placeholder="หน่วย" title="เปลี่ยนหน่วยนับได้ เช่น ถัง / แกลลอน / กระป๋อง" style="width:84px; text-align:center; border-color:#d4ac0d; font-weight:600;">
+                <span>×</span>
                 <input type="number" inputmode="decimal" step="0.01" min="0" class="bux-mini-inp bux-it-price" data-bid="${bill.id}" data-uid="${it.uid}" value="${esc_(it.price)}" style="width:94px; text-align:right;">
                 <span>บ. = <b id="bux-it-sub-${bill.id}-${it.uid}" style="color:#c0392b;">${fmt2_(lineSub)} บ.</b></span>
                 <div style="margin-left:auto; display:flex; gap:5px; flex-wrap:wrap;">
@@ -1119,7 +1135,7 @@
           <!-- หัวข้อเลือกรายการ -->
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:7px;">
             <span style="font-size:0.82rem; font-weight:700; color:#334155;">
-              ติ๊กรายการที่อยู่ในบิลใบนี้ <span style="font-weight:400; color:#64748b;">(แก้จำนวน/ราคาซื้อจริงในแถวได้เลย)</span>
+              ติ๊กรายการที่อยู่ในบิลใบนี้ <span style="font-weight:400; color:#64748b;">(แก้จำนวน/หน่วย/ราคาซื้อจริงในแถวได้เลย)</span>
             </span>
             ${availUids.length > 0 ? `
               <button type="button" class="bux-toggle-all" data-bid="${bill.id}" style="background:${allAvailChecked ? '#2980b9' : '#fff'}; color:${allAvailChecked ? '#fff' : '#2980b9'}; border:1.5px solid #2980b9; border-radius:16px; padding:3px 11px; font-family:'Kanit'; font-size:0.76rem; font-weight:700; cursor:pointer;">
@@ -1469,6 +1485,15 @@
     };
     bindItemEdit('.bux-it-name', 'name', false);
     bindItemEdit('.bux-it-unit', 'unit', false);
+    body.querySelectorAll('.bux-it-unit').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const it = st.items.find(x => x.uid === inp.dataset.uid);
+        if (it && it.isOriginal) {
+          it.unit = String(inp.value || '').trim() || it.origUnit || 'รายการ';
+          renderStep2_();
+        }
+      });
+    });
     bindItemEdit('.bux-it-qty', 'qty', true);
     bindItemEdit('.bux-it-price', 'price', true);
 
@@ -1478,6 +1503,7 @@
         const it = st.items.find(x => x.uid === btn.dataset.uid);
         if (!it) return;
         it.qty = it.origQty;
+        it.unit = it.origUnit || it.unit;
         it.price = it.origPrice;
         if (String(it.note || '').startsWith('ปรับซื้อจริง')) it.note = '';
         renderStep2_();
@@ -1533,6 +1559,7 @@
         if (!it) return;
         it.status = 'ปกติ';
         it.qty = it.origQty;
+        it.unit = it.origUnit || it.unit;
         it.price = it.origPrice;
         it.note = '';
         renderStep2_();
@@ -1722,14 +1749,15 @@
           const finalStatus = isAutoCancel ? 'ยกเลิก' : it.status;
           const qpChanged = !isAutoCancel && finalStatus === 'ปกติ' && isOrigQpChanged_(it);
           let finalNote = isAutoCancel ? 'ไม่ได้จัดซื้อ' : String(it.note || '').trim();
+          const cleanUnit = String(it.unit || '').trim() || it.origUnit || 'รายการ';
           if (qpChanged && !finalNote.includes('เดิม')) {
-            const origTag = `ปรับซื้อจริง (เดิม ${it.origQty} ${it.unit} × ${fmt_(it.origPrice)} บ.)`;
+            const origTag = `ปรับซื้อจริง (เดิม ${it.origQty} ${it.origUnit || cleanUnit} × ${fmt_(it.origPrice)} บ.)`;
             finalNote = finalNote ? `${origTag} • ${finalNote}` : origTag;
           }
           return {
             name: it.name,
             qty: Number(it.qty) || 1,
-            unit: it.unit,
+            unit: cleanUnit,
             price: Number(it.price) || 0,
             status: finalStatus,
             note: finalNote
