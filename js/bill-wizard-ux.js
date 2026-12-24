@@ -398,8 +398,116 @@
   // --------------------------------------------------------------------------
   // 🧠 Core Calculation & Smart VAT 7% Detector
   // --------------------------------------------------------------------------
+  function normItemText_(s) {
+    return String(s === undefined || s === null ? '' : s).replace(/\s+/g, ' ').trim();
+  }
+
+  function escapeRegex_(s) {
+    return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function matchItemNameInBillText_(itemName, matchedItemsRaw) {
+    const target = normItemText_(itemName);
+    const raw = normItemText_(matchedItemsRaw);
+    if (!target || !raw || raw === '-' || raw === 'ไม่ได้ระบุ') return false;
+
+    const parts = raw.split(',').map(p => p.trim()).filter(Boolean);
+    if (parts.includes(target)) return true;
+
+    // รองรับชื่อรายการที่มีเครื่องหมายจุลภาค (,) อยู่ในชื่อสินค้าเอง
+    if (target.includes(',')) {
+      const re = new RegExp('(?:^|,\\s*)' + escapeRegex_(target) + '(?:\\s*,|$)');
+      if (re.test(raw)) return true;
+    }
+    return false;
+  }
+
+  function buildPreviouslyBilledMap_(items, existingBills) {
+    const prevMap = {};
+    (existingBills || []).forEach((b, idx) => {
+      const matchedRaw = b && b.matchedItems;
+      if (!matchedRaw) return;
+      const url = String(b.url || '').trim();
+      const info = {
+        billIndex: idx + 1,
+        billId: String(b.billId || '').trim(),
+        actualAmount: Number(b.actualAmount) || 0,
+        url: url,
+        isNoBill: !url || url === 'NO_BILL' || !url.startsWith('http')
+      };
+      (items || []).forEach(it => {
+        if (!it || prevMap[it.uid]) return;
+        if (matchItemNameInBillText_(it.name, matchedRaw)) {
+          prevMap[it.uid] = info;
+        }
+      });
+    });
+    return prevMap;
+  }
+
   function getActiveItems_(st) {
     return (st.items || []).filter(it => it.status !== 'ยกเลิก' && it.status !== 'แจงย่อยแล้ว');
+  }
+
+  function getUnbilledActiveItems_(st) {
+    const prevMap = (st && st.previouslyBilledMap) || {};
+    return getActiveItems_(st).filter(it => !prevMap[it.uid]);
+  }
+
+  function loadExistingBillsForWizard_(st) {
+    return new Promise((resolve) => {
+      if (!st || !st.reqId || typeof google === 'undefined' || !google.script || !google.script.run) {
+        if (st) st.existingBillsLoaded = true;
+        resolve([]);
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(bills => {
+          const list = Array.isArray(bills) ? bills : [];
+          if (wzState_ === st) {
+            st.existingBills = list;
+            st.previouslyBilledMap = buildPreviouslyBilledMap_(st.items, list);
+            st.existingBillsLoaded = true;
+            // อัปเดตแถบแจ้งเตือนบิลเดิมในหน้า 1 แบบไม่รบกวนช่องที่กำลังพิมพ์
+            if (st.step === 1) {
+              const banner = document.getElementById('bux-s1-prev-banner');
+              if (banner) banner.innerHTML = buildStep1PrevBillsBannerHtml_(st);
+            }
+          }
+          resolve(list);
+        })
+        .withFailureHandler(err => {
+          console.warn('loadExistingBillsForWizard_ warning:', err);
+          if (wzState_ === st) {
+            st.existingBillsLoaded = true;
+            st.existingBillsLoadFailed = true;
+            if (st.step === 1) {
+              const banner = document.getElementById('bux-s1-prev-banner');
+              if (banner) banner.innerHTML = '';
+            }
+          }
+          resolve([]);
+        })
+        .getDisbursementBillsByReqId(st.reqId);
+    });
+  }
+
+  function buildStep1PrevBillsBannerHtml_(st) {
+    if (!st) return '';
+    if (!st.existingBillsLoaded) {
+      return `<div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:7px 11px; margin-bottom:10px; font-size:0.78rem; color:#64748b;">
+        <i class="fas fa-spinner fa-spin"></i> กำลังตรวจสอบบิลที่เคยแนบไว้ก่อนหน้า...
+      </div>`;
+    }
+    const prevBills = st.existingBills || [];
+    if (prevBills.length === 0) return '';
+    const prevSum = prevBills.reduce((acc, b) => acc + (Number(b.actualAmount) || 0), 0);
+    const prevItemCount = Object.keys(st.previouslyBilledMap || {}).length;
+    const remainCount = getUnbilledActiveItems_(st).length;
+    return `<div style="background:#e8f8f5; border:1.5px solid #76d7c4; border-radius:10px; padding:9px 12px; margin-bottom:10px; font-size:0.82rem; color:#0e6251; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+      <span><i class="fas fa-check-circle" style="color:#148f77;"></i> <b>เคยแนบบิลไว้แล้ว ${prevBills.length} ชุด</b> (รวม <b>${fmt2_(prevSum)} บ.</b> • จับคู่แล้ว <b>${prevItemCount}</b> รายการ)</span>
+      <span style="background:#fff; border:1px solid #a3e4d7; border-radius:8px; padding:2px 9px; font-weight:700; color:#117864;">เหลือรอแนบบิล ${remainCount} รายการ</span>
+    </div>`;
   }
 
   function computeBillStats_(st, bill) {
@@ -572,6 +680,7 @@
           status: String(it.status || 'ปกติ').trim() || 'ปกติ',
           note: String(it.note || '').trim(),
           isOriginal: String(it.status || '').trim() !== 'เพิ่มเติม',
+          isNewThisSession: false,
           splitFrom: ''
         };
       });
@@ -586,11 +695,18 @@
       billSeq: 0,
       items: items,
       bills: [],
+      existingBills: [],
+      existingBillsLoaded: false,
+      existingBillsLoadFailed: false,
+      existingBillsPromise: null,
+      previouslyBilledMap: {},
       autoPreselectedOnce: false,
       excelExpanded: items.length > 8,
       excelBannerHtml: '',
       unmatchedAction: '' // '' (ยังไม่เลือก) | 'keep' | 'cancel'
     };
+
+    wzState_.existingBillsPromise = loadExistingBillsForWizard_(wzState_);
 
     const modal = ensureWizardDom_();
     document.getElementById('bux-reqid').textContent = wzState_.reqId;
@@ -610,24 +726,39 @@
     });
   }
 
-  function goToStep_(stepNum) {
+  async function goToStep_(stepNum) {
     if (!wzState_) return;
-    wzState_.step = stepNum;
+    const st = wzState_;
 
-    // ✨ Auto-convenience สำหรับเคสยอดฮิต: แนบแค่ 1 บิล -> ติ๊กรายการทั้งหมดให้เลยอัตโนมัติ (ครูแค่ตรวจแล้วกดถัดไป)
-    if (stepNum === 2 && !wzState_.autoPreselectedOnce && wzState_.bills.length === 1) {
-      const b0 = wzState_.bills[0];
-      const activeItems = getActiveItems_(wzState_);
-      if (b0.selectedUids.size === 0 && activeItems.length > 0) {
-        activeItems.forEach(it => b0.selectedUids.add(it.uid));
-        const itemsSum = activeItems.reduce((acc, it) => acc + itemTotal_(it), 0);
+    // รอโหลดบิลเดิมที่เคยแนบไว้ให้เสร็จก่อนเข้าหน้า 2 หรือ 3 เพื่อให้ล็อกรายการที่แนบไปแล้วได้แม่นยำ 100%
+    if (stepNum >= 2 && !st.existingBillsLoaded && st.existingBillsPromise) {
+      const body = document.getElementById('bux-body');
+      if (body) {
+        body.innerHTML = `<div class="bux-card" style="text-align:center; padding:36px 16px; color:#64748b;">
+          <i class="fas fa-spinner fa-spin" style="font-size:1.8rem; color:#8e44ad; margin-bottom:10px;"></i>
+          <div style="font-weight:700; color:#334155;">กำลังตรวจสอบบิลที่เคยแนบไว้ก่อนหน้า...</div>
+        </div>`;
+      }
+      await st.existingBillsPromise;
+      if (wzState_ !== st) return;
+    }
+
+    st.step = stepNum;
+
+    // ✨ Auto-convenience: แนบแค่ 1 บิล -> ติ๊กเฉพาะรายการที่ "ยังไม่เคยแนบบิล" ให้อัตโนมัติ
+    if (stepNum === 2 && !st.autoPreselectedOnce && st.bills.length === 1) {
+      const b0 = st.bills[0];
+      const unbilledItems = getUnbilledActiveItems_(st);
+      if (b0.selectedUids.size === 0 && unbilledItems.length > 0) {
+        unbilledItems.forEach(it => b0.selectedUids.add(it.uid));
+        const itemsSum = unbilledItems.reduce((acc, it) => acc + itemTotal_(it), 0);
         const bAmt = parseFloat(b0.amount) || 0;
         // ถ้าเดิมคำขอมี VAT และยอดบิลเท่ากับ ค่าสินค้า + VAT เดิม -> เปิดแยก VAT ให้อัตโนมัติเลย
-        if (wzState_.reqVatAmount > 0 && bAmt > 0 && Math.abs(bAmt - (itemsSum + wzState_.reqVatAmount)) <= 2) {
+        if (st.reqVatAmount > 0 && bAmt > 0 && Math.abs(bAmt - (itemsSum + st.reqVatAmount)) <= 2) {
           b0.vatMode = 'exclusive';
           b0.vatAmount = String(Number((bAmt - itemsSum).toFixed(2)));
         }
-        wzState_.autoPreselectedOnce = true;
+        st.autoPreselectedOnce = true;
       }
     }
 
@@ -724,10 +855,11 @@
         }).join('');
 
     body.innerHTML = `
-      <div style="background:#f5eef8; border-left:4px solid #8e44ad; border-radius:10px; padding:10px 13px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.84rem; color:#4a235a;">
+      <div style="background:#f5eef8; border-left:4px solid #8e44ad; border-radius:10px; padding:10px 13px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.84rem; color:#4a235a;">
         <span><b>ขั้นตอนที่ 1:</b> แนบรูปใบเสร็จและพิมพ์ <b>ยอดสุทธิที่จ่ายจริงท้ายบิล</b> (มีกี่ใบแนบให้ครบได้เลย)</span>
         <span style="background:#fff; border:1px solid #d2b4de; border-radius:8px; padding:3px 10px; font-weight:700; color:#6c3483;">ขอเบิกไว้: ${fmt2_(st.totalAmount)} บ.</span>
       </div>
+      <div id="bux-s1-prev-banner">${buildStep1PrevBillsBannerHtml_(st)}</div>
 
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-bottom:12px;">
         <label for="bux-file-input" style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:16px 12px; border:2px dashed #2980b9; border-radius:12px; background:#ebf5fb; color:#1f618d; font-weight:700; cursor:pointer; text-align:center; font-size:0.92rem;">
@@ -975,13 +1107,19 @@
     const body = document.getElementById('bux-body');
     const footer = document.getElementById('bux-footer');
 
-    const activeItems = getActiveItems_(st);
+    const prevMap = st.previouslyBilledMap || {};
+    const allActiveItems = getActiveItems_(st);
+    const activeItems = allActiveItems.filter(it => !prevMap[it.uid]);
+    const prevBilledItems = allActiveItems.filter(it => !!prevMap[it.uid]);
     const splitOrCancelledItems = st.items.filter(it => it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว');
 
-    // แผนที่เจ้าของรายการ (1 รายการผูกได้ 1 บิลตามหลักการพัสดุ)
+    // แผนที่เจ้าของรายการในรอบนี้ (1 รายการผูกได้ 1 บิลตามหลักการพัสดุ)
     const ownerMap = {};
     st.bills.forEach((b, idx) => {
-      b.selectedUids.forEach(uid => { if (!ownerMap[uid]) ownerMap[uid] = idx + 1; });
+      b.selectedUids.forEach(uid => {
+        if (prevMap[uid]) { b.selectedUids.delete(uid); return; }
+        if (!ownerMap[uid]) ownerMap[uid] = idx + 1;
+      });
     });
 
     const totalBillsAmt = st.bills.reduce((acc, b) => acc + (parseFloat(b.amount) || 0), 0);
@@ -1148,7 +1286,7 @@
             ` : ''}
           </div>
 
-          ${itemsListHtml || `<div style="padding:10px; text-align:center; font-size:0.82rem; color:#94a3b8; border:1px dashed #cbd5e1; border-radius:8px;">ไม่มีรายการเดิม — กดปุ่ม "+ เพิ่มรายการซื้อเพิ่ม" ด้านล่าง</div>`}
+          ${itemsListHtml || `<div style="padding:10px; text-align:center; font-size:0.82rem; color:#117864; background:#f4fcfb; border:1px dashed #76d7c4; border-radius:8px;">${prevBilledItems.length > 0 ? '✓ รายการเดิมทั้งหมดมีบิลแนบไว้แล้วก่อนหน้านี้ — หากซื้อเพิ่มกดปุ่มด้านล่างได้เลยครับ' : 'ไม่มีรายการเดิม — กดปุ่ม "+ เพิ่มรายการซื้อเพิ่ม" ด้านล่าง'}</div>`}
 
           <button type="button" class="bux-add-extra-item" data-bid="${bill.id}" style="width:100%; margin-top:4px; padding:8px; background:#fef9e7; color:#9a7d0a; border:1.5px dashed #f1c40f; border-radius:9px; font-family:'Kanit'; font-size:0.84rem; font-weight:700; cursor:pointer;">
             <i class="fas fa-plus-circle"></i> เพิ่มรายการซื้อเพิ่ม / ทำเพิ่มในบิลใบนี้
@@ -1178,6 +1316,26 @@
         <span>จับคู่รายการ+VAT แล้ว: <b id="bux-s2-matchsum" style="color:#1e8449;">${fmt2_(totalMatchedWithVat)}</b> บ.</span>
       </div>
       ${excelBarHtml}
+      ${prevBilledItems.length > 0 ? `
+        <details style="background:#e8f8f5; border:1.5px solid #76d7c4; border-radius:10px; padding:9px 12px; margin-bottom:12px;">
+          <summary style="cursor:pointer; font-size:0.83rem; font-weight:700; color:#0e6251; list-style:none; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span><i class="fas fa-check-circle" style="color:#148f77;"></i> รายการที่แนบบิลไปแล้วก่อนหน้านี้ (${prevBilledItems.length} รายการ) — ซ่อนจากรายการให้เลือกเพื่อกันซ้ำ</span>
+            <span style="font-size:0.75rem; font-weight:600; color:#117864; text-decoration:underline;">แตะดูรายชื่อ</span>
+          </summary>
+          <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #a3e4d7; display:flex; flex-direction:column; gap:5px;">
+            ${prevBilledItems.map((it, idx) => {
+              const info = prevMap[it.uid];
+              const linkHtml = (!info.isNoBill && info.url)
+                ? `<a href="${esc_(info.url)}" target="_blank" style="color:#1f618d; text-decoration:none; font-weight:700; margin-left:4px;"><i class="fas fa-external-link-alt"></i> ดูบิลเดิม #${info.billIndex}</a>`
+                : `<span style="color:#117864; font-weight:600; margin-left:4px;">(ชุดเดิม #${info.billIndex})</span>`;
+              return `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; background:#fff; border:1px solid #d1f2eb; border-radius:8px; padding:6px 10px; font-size:0.8rem; color:#2c3e50;">
+                <span>${idx + 1}. <b>${esc_(it.name)}</b> <span style="color:#64748b;">(${it.qty} ${esc_(it.unit)} = ${fmt_(itemTotal_(it))} บ.)</span></span>
+                <span style="background:#d1f2eb; color:#0e6251; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700; white-space:nowrap;">✓ แนบบิลแล้ว${linkHtml}</span>
+              </div>`;
+            }).join('')}
+          </div>
+        </details>
+      ` : ''}
       ${billCardsHtml}
       ${restoreSectionHtml}
     `;
@@ -1256,6 +1414,7 @@
         status: 'เพิ่มเติม',
         note: 'เพิ่มรายการตอนส่งบิล',
         isOriginal: false,
+        isNewThisSession: true,
         splitFrom: ''
       });
       b.selectedUids.add(uid);
@@ -1348,6 +1507,7 @@
               status: 'เพิ่มเติม',
               note: ad.note,
               isOriginal: false,
+              isNewThisSession: true,
               splitFrom: ad.refOriginal || ''
             };
           });
@@ -1357,7 +1517,7 @@
           const assignKeys = Object.keys(parsed.billAssignments || {});
           if (assignKeys.length > 0) {
             const nameToUid = {};
-            getActiveItems_(st).forEach(it => { nameToUid[it.name] = it.uid; });
+            getUnbilledActiveItems_(st).forEach(it => { nameToUid[it.name] = it.uid; });
             st.bills.forEach((b, idx) => {
               const targetNames = parsed.billAssignments[idx + 1];
               if (Array.isArray(targetNames) && targetNames.length > 0) {
@@ -1537,6 +1697,7 @@
           status: 'เพิ่มเติม',
           note: `แจงย่อยจาก: ${it.name}`,
           isOriginal: false,
+          isNewThisSession: true,
           splitFrom: it.name
         });
         b.selectedUids.add(subUid);
@@ -1590,7 +1751,7 @@
       }
     }
 
-    const activeCount = getActiveItems_(st).length;
+    const activeCount = getUnbilledActiveItems_(st).length;
     for (let i = 0; i < st.bills.length; i++) {
       const b = st.bills[i];
       const lbl = b.isNoBill ? `ชุดที่ ${i + 1} (ไม่มีบิล)` : `บิลใบที่ ${i + 1}`;
@@ -1624,7 +1785,13 @@
   function getUnmatchedOriginals_(st) {
     const allSelectedUids = new Set();
     st.bills.forEach(b => b.selectedUids.forEach(u => allSelectedUids.add(u)));
-    return st.items.filter(it => it.isOriginal && it.status === 'ปกติ' && !allSelectedUids.has(it.uid));
+    const prevMap = (st && st.previouslyBilledMap) || {};
+    return st.items.filter(it =>
+      it.isOriginal &&
+      it.status === 'ปกติ' &&
+      !allSelectedUids.has(it.uid) &&
+      !prevMap[it.uid]
+    );
   }
 
   function renderStep3_() {
@@ -1632,10 +1799,17 @@
     const body = document.getElementById('bux-body');
     const footer = document.getElementById('bux-footer');
 
-    const totalActual = st.bills.reduce((acc, b) => acc + (parseFloat(b.amount) || 0), 0);
+    const prevBills = st.existingBills || [];
+    const prevActualTotal = Number(prevBills.reduce((acc, b) => acc + (Number(b.actualAmount) || 0), 0).toFixed(2));
+    const prevBilledCount = Object.keys(st.previouslyBilledMap || {}).length;
+    const totalActual = Number(st.bills.reduce((acc, b) => acc + (parseFloat(b.amount) || 0), 0).toFixed(2));
+    const combinedActual = Number((prevActualTotal + totalActual).toFixed(2));
     const totalVat = st.bills.reduce((acc, b) => acc + computeBillStats_(st, b).vatAmt, 0);
     const totalGoods = st.bills.reduce((acc, b) => acc + computeBillStats_(st, b).itemsSum, 0);
-    const diffReq = Number((totalActual - st.totalAmount).toFixed(2));
+    const diffReq = Number((combinedActual - st.totalAmount).toFixed(2));
+    if (!st.existingBillsLoaded && st.existingBillsPromise) {
+      await st.existingBillsPromise;
+    }
     const unmatchedOrigs = getUnmatchedOriginals_(st);
 
     const billsSummaryHtml = st.bills.map((b, idx) => {
@@ -1688,24 +1862,32 @@
 
     body.innerHTML = `
       <div class="bux-card" style="background:linear-gradient(135deg, #f8f4fb, #eef7f2); border:1.5px solid #d2b4de;">
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; text-align:center;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; text-align:center;">
           <div style="background:#fff; border-radius:10px; padding:10px; border:1px solid #e2e8f0;">
             <div style="font-size:0.74rem; color:#64748b;">ยอดขออนุมัติเดิม</div>
-            <div style="font-size:1.15rem; font-weight:700; color:#334155;">${fmt2_(st.totalAmount)} บ.</div>
+            <div style="font-size:1.12rem; font-weight:700; color:#334155;">${fmt2_(st.totalAmount)} บ.</div>
           </div>
+          ${prevBills.length > 0 ? `
+            <div style="background:#fff; border-radius:10px; padding:10px; border:1px solid #a3e4d7;">
+              <div style="font-size:0.74rem; color:#117864;">บิลเดิมที่ส่งไว้แล้ว (${prevBills.length} ชุด)</div>
+              <div style="font-size:1.12rem; font-weight:700; color:#0e6251;">${fmt2_(prevActualTotal)} บ.</div>
+              <div style="font-size:0.7rem; color:#148f77;">จับคู่แล้ว ${prevBilledCount} รายการ</div>
+            </div>
+          ` : ''}
           <div style="background:#fff; border-radius:10px; padding:10px; border:1px solid #e2e8f0;">
-            <div style="font-size:0.74rem; color:#64748b;">ยอดจ่ายจริงรวม (${st.bills.length} ชุด)</div>
-            <div style="font-size:1.2rem; font-weight:700; color:${diffReq > 0 ? '#c0392b' : '#1e8449'};">${fmt2_(totalActual)} บ.</div>
+            <div style="font-size:0.74rem; color:#64748b;">${prevBills.length > 0 ? `แนบเพิ่มครั้งนี้ (${st.bills.length} ชุด)` : `ยอดจ่ายจริงรวม (${st.bills.length} ชุด)`}</div>
+            <div style="font-size:1.18rem; font-weight:700; color:${diffReq > 0 ? '#c0392b' : '#1e8449'};">${fmt2_(totalActual)} บ.</div>
             <div style="font-size:0.7rem; color:#64748b;">สินค้า ${fmt2_(totalGoods)}${totalVat > 0 ? ` + VAT ${fmt2_(totalVat)}` : ''}</div>
           </div>
           <div style="background:#fff; border-radius:10px; padding:10px; border:1px solid #e2e8f0;">
-            <div style="font-size:0.74rem; color:#64748b;">เทียบยอดขอเดิม</div>
-            <div style="font-size:1.1rem; font-weight:700; color:${diffReq > 0 ? '#e67e22' : '#16a085'};">
+            <div style="font-size:0.74rem; color:#64748b;">${prevBills.length > 0 ? `รวมทั้งหมด (${fmt2_(combinedActual)} บ.)` : 'เทียบยอดขอเดิม'}</div>
+            <div style="font-size:1.06rem; font-weight:700; color:${diffReq > 0 ? '#e67e22' : '#16a085'};">
               ${Math.abs(diffReq) < 0.01 ? '✓ ตรงยอดพอดี' : (diffReq < 0 ? `ประหยัด ${fmt2_(Math.abs(diffReq))} บ.` : `สูงกว่า +${fmt2_(diffReq)} บ.`)}
             </div>
           </div>
         </div>
         ${diffReq > 0 ? `<div style="margin-top:8px; font-size:0.78rem; color:#b95800; text-align:center;"><i class="fas fa-info-circle"></i> ยอดจ่ายจริงรวมสูงกว่าที่ขอไว้ — บันทึกส่งได้ปกติ งานบัญชีจะหักส่วนต่างจากงบโครงการตอนกระทบยอดครับ</div>` : ''}
+        ${prevBills.length > 0 && unmatchedOrigs.length === 0 ? `<div style="margin-top:8px; font-size:0.8rem; color:#0e6251; background:#d1f2eb; border-radius:8px; padding:6px 10px; text-align:center; font-weight:600;"><i class="fas fa-check-double"></i> รายการเดิมทั้งหมดมีบิลแนบครบถ้วนแล้ว (รวมบิลเดิมที่ส่งไว้ก่อนหน้า)</div>` : ''}
       </div>
 
       ${unmatchedBoxHtml}
@@ -1862,8 +2044,9 @@
           };
         });
 
+      const prevMapForSubmit = st.previouslyBilledMap || {};
       const addedItems = st.items
-        .filter(it => !it.isOriginal && String(it.name || '').trim() !== '')
+        .filter(it => !it.isOriginal && !prevMapForSubmit[it.uid] && String(it.name || '').trim() !== '')
         .map(it => ({
           name: String(it.name).trim(),
           qty: Number(it.qty) || 1,
@@ -2040,15 +2223,25 @@
           Swal.fire('ไม่พบบิล', 'ยังไม่มีบิลสำหรับคำขอนี้ครับ', 'info');
           return;
         }
-        const realNameSet = new Set(realItems.map(it => String(it.name).trim()));
         editState_ = {
           reqId,
           projectName,
           realItems,
           bills: bills.map(b => {
-            const parts = String(b.matchedItems || '').split(',').map(s => s.trim()).filter(Boolean);
-            const selectedNames = new Set(parts.filter(p => realNameSet.has(p)));
-            const extraNotes = parts.filter(p => p !== '-' && p !== 'ไม่ได้ระบุ' && !realNameSet.has(p) && !p.startsWith('[แยก VAT ท้ายบิล'));
+            const rawStr = String(b.matchedItems || '').trim();
+            const selectedNames = new Set();
+            let remainingStr = normItemText_(rawStr);
+            realItems.forEach(it => {
+              if (matchItemNameInBillText_(it.name, rawStr)) {
+                selectedNames.add(it.name);
+                const reStrip = new RegExp('(?:^|,\\s*)' + escapeRegex_(normItemText_(it.name)) + '(?=\\s*,|$)');
+                remainingStr = remainingStr.replace(reStrip, '').replace(/^,\s*|,\s*$/g, '').trim();
+              }
+            });
+            const extraNotes = remainingStr
+              .split(',')
+              .map(s => s.trim())
+              .filter(p => p && p !== '-' && p !== 'ไม่ได้ระบุ' && !p.startsWith('[แยก VAT ท้ายบิล'));
             const vMode = String(b.vatMode || '').toLowerCase() === 'exclusive' ? 'exclusive' : 'inclusive';
             return {
               billId: b.billId,
