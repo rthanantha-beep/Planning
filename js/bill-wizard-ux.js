@@ -19,11 +19,14 @@
     const style = document.createElement('style');
     style.id = 'bill-ux3-styles';
     style.textContent = `
+      .swal2-container {
+        z-index: 100200 !important;
+      }
       .bux-overlay {
         display: none;
         position: fixed;
         inset: 0;
-        z-index: 100050;
+        z-index: 95000;
         background: rgba(15, 23, 42, 0.7);
         justify-content: center;
         align-items: center;
@@ -506,7 +509,7 @@
     el.querySelectorAll('.bux-step-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const target = Number(btn.dataset.step);
-        if (!wzState_ || target === wzState_.step) return;
+        if (!wzState_ || wzState_.isSubmitting || target === wzState_.step) return;
         if (target > wzState_.step) {
           if (wzState_.step === 1 && !validateStep1_()) return;
           if (target === 3 && !validateStep2_()) return;
@@ -521,6 +524,7 @@
   function closeWizard_(skipConfirm) {
     const modal = document.getElementById('billUx3Modal');
     if (!modal) return;
+    if (!skipConfirm && wzState_ && wzState_.isSubmitting) return;
     const hasData = wzState_ && (wzState_.bills.length > 0 || wzState_.items.some(it => !it.isOriginal || isOrigQpChanged_(it)));
     const doClose = () => {
       modal.style.display = 'none';
@@ -1725,9 +1729,29 @@
     });
   }
 
+  function setWizardSubmittingUI_(isBusy) {
+    const submitBtn = document.getElementById('bux-s3-submit');
+    const backBtn = document.getElementById('bux-s3-back');
+    const closeBtn = document.getElementById('bux-close-btn');
+    const modal = document.getElementById('billUx3Modal');
+    if (submitBtn) {
+      submitBtn.disabled = !!isBusy;
+      submitBtn.innerHTML = isBusy
+        ? '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึกและส่งข้อมูล...'
+        : '<i class="fas fa-check-circle"></i> ยืนยันและส่งข้อมูลทั้งหมด';
+    }
+    if (backBtn) backBtn.disabled = !!isBusy;
+    if (closeBtn) closeBtn.disabled = !!isBusy;
+    if (modal) {
+      modal.querySelectorAll('.bux-step-btn').forEach(b => { b.disabled = !!isBusy; });
+    }
+  }
+
   async function submitWizardUx3_() {
     const st = wzState_;
-    if (!st) return;
+    if (!st || st.isSubmitting) return;
+    st.isSubmitting = true;
+    setWizardSubmittingUI_(true);
 
     const unmatchedOrigs = getUnmatchedOriginals_(st);
     const autoCancelUids = new Set(st.unmatchedAction === 'cancel' ? unmatchedOrigs.map(x => x.uid) : []);
@@ -1736,6 +1760,7 @@
       title: 'กำลังบันทึกข้อมูล...',
       text: 'กำลังเตรียมรูปบิลและรายการพัสดุ...',
       allowOutsideClick: false,
+      allowEscapeKey: false,
       didOpen: () => Swal.showLoading(),
       customClass: { container: 'kanit-font' }
     });
@@ -1841,6 +1866,8 @@
 
       const doneReqId = st.reqId;
       const hasAnyFileBill = preparedBills.some(b => !b.noBill);
+      st.isSubmitting = false;
+      setWizardSubmittingUI_(false);
       closeWizard_(true);
 
       if (hasAnyFileBill) {
@@ -1874,6 +1901,8 @@
         }).then(refreshParentDashboard_);
       }
     } catch (err) {
+      if (wzState_) wzState_.isSubmitting = false;
+      setWizardSubmittingUI_(false);
       Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: err.message || 'กรุณาลองใหม่อีกครั้ง', customClass: { container: 'kanit-font' } });
     }
   }
@@ -1909,7 +1938,7 @@
         </div>
       </div>`;
     document.body.appendChild(el);
-    const closeFn = () => { el.style.display = 'none'; editState_ = null; };
+    const closeFn = () => { if (editState_ && editState_.isSaving) return; el.style.display = 'none'; editState_ = null; };
     document.getElementById('bux-ed-close').addEventListener('click', closeFn);
     document.getElementById('bux-ed-cancel').addEventListener('click', closeFn);
     document.getElementById('bux-ed-save').addEventListener('click', saveEditedBillsUx3_);
@@ -2131,9 +2160,23 @@
     });
   }
 
+  function setEditSavingUI_(isBusy) {
+    const saveBtn = document.getElementById('bux-ed-save');
+    const cancelBtn = document.getElementById('bux-ed-cancel');
+    const closeBtn = document.getElementById('bux-ed-close');
+    if (saveBtn) {
+      saveBtn.disabled = !!isBusy;
+      saveBtn.innerHTML = isBusy
+        ? '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึกการแก้ไข...'
+        : '<i class="fas fa-save"></i> บันทึกการแก้ไขบิล';
+    }
+    if (cancelBtn) cancelBtn.disabled = !!isBusy;
+    if (closeBtn) closeBtn.disabled = !!isBusy;
+  }
+
   function saveEditedBillsUx3_() {
     const st = editState_;
-    if (!st) return;
+    if (!st || st.isSaving) return;
 
     const updates = [];
     for (let i = 0; i < st.bills.length; i++) {
@@ -2162,15 +2205,22 @@
       });
     }
 
-    Swal.fire({ title: 'กำลังบันทึกการแก้ไข...', allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { container: 'kanit-font' } });
+    st.isSaving = true;
+    setEditSavingUI_(true);
+    Swal.fire({ title: 'กำลังบันทึกการแก้ไข...', allowOutsideClick: false, allowEscapeKey: false, didOpen: () => Swal.showLoading(), customClass: { container: 'kanit-font' } });
     google.script.run
       .withSuccessHandler(res => {
+        setEditSavingUI_(false);
         const modal = document.getElementById('billUx3EditModal');
         if (modal) modal.style.display = 'none';
         editState_ = null;
         Swal.fire({ icon: 'success', title: 'สำเร็จ', text: res.message, customClass: { container: 'kanit-font' } }).then(refreshParentDashboard_);
       })
-      .withFailureHandler(err => Swal.fire('ผิดพลาด', err.message, 'error'))
+      .withFailureHandler(err => {
+        if (editState_) editState_.isSaving = false;
+        setEditSavingUI_(false);
+        Swal.fire('ผิดพลาด', err.message, 'error');
+      })
       .updateDisbursementBills(st.reqId, updates);
   }
 
