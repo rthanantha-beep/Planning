@@ -37,8 +37,27 @@
     </button>
   </div>
 </div>
-  <!-- 🌟 กล่องหลักสำหรับโหลดการ์ดโครงการ (แทนที่ตารางเดิม) 🌟 -->
-  <div id="disbursement-container" style="margin-top: 20px;">
+  <!-- 🌟 แถบค้นหา / กรองด่วน / กาง-ย่อทั้งหมด 🌟 -->
+  <div id="disb-filter-toolbar" style="display:none; background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; margin-bottom:14px; box-shadow:0 2px 6px rgba(15,23,42,0.04); font-family:'Kanit', sans-serif;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div style="position:relative; flex:1; min-width:220px; max-width:340px;">
+        <i class="fas fa-search" style="position:absolute; left:11px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem;"></i>
+        <input type="text" id="disb-search-input" oninput="applyDisbDashboardFilters()" placeholder="ค้นหาชื่อโครงการ, รหัสโครงการ, รหัส ผง.2..." style="width:100%; padding:7px 10px 7px 32px; border:1.5px solid #cbd5e1; border-radius:8px; font-family:'Kanit'; font-size:0.86rem; box-sizing:border-box; outline:none;">
+      </div>
+      <div id="disb-filter-pills" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+        <button type="button" class="disb-fpill" data-filter="all" onclick="setDisbFilterMode('all')" style="padding:6px 12px; border-radius:20px; border:1.5px solid #8e44ad; background:#8e44ad; color:#fff; font-family:'Kanit'; font-size:0.82rem; font-weight:600; cursor:pointer;">ทั้งหมด (<span id="disb-cnt-all">0</span>)</button>
+        <button type="button" class="disb-fpill" data-filter="action" onclick="setDisbFilterMode('action')" style="padding:6px 12px; border-radius:20px; border:1.5px solid #f5b041; background:#fff8eb; color:#b95800; font-family:'Kanit'; font-size:0.82rem; font-weight:600; cursor:pointer;"><i class="fas fa-bell"></i> มีงานค้างต้องทำ (<span id="disb-cnt-action">0</span>)</button>
+        <button type="button" class="disb-fpill" data-filter="has_history" onclick="setDisbFilterMode('has_history')" style="padding:6px 12px; border-radius:20px; border:1.5px solid #cbd5e1; background:#f8fafc; color:#475569; font-family:'Kanit'; font-size:0.82rem; font-weight:600; cursor:pointer;">มีประวัติเบิกแล้ว (<span id="disb-cnt-hist">0</span>)</button>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" onclick="toggleAllDisbProjects(true)" style="background:#f8fafc; color:#334155; border:1px solid #cbd5e1; padding:6px 10px; border-radius:7px; font-family:'Kanit'; font-size:0.8rem; font-weight:600; cursor:pointer;" title="กางการ์ดโครงการทั้งหมด"><i class="fas fa-angle-double-down"></i> กางทั้งหมด</button>
+        <button type="button" onclick="toggleAllDisbProjects(false)" style="background:#f8fafc; color:#334155; border:1px solid #cbd5e1; padding:6px 10px; border-radius:7px; font-family:'Kanit'; font-size:0.8rem; font-weight:600; cursor:pointer;" title="ย่อการ์ดโครงการทั้งหมด"><i class="fas fa-angle-double-up"></i> ย่อทั้งหมด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🌟 กล่องหลักสำหรับโหลดการ์ดโครงการ (ย่อการ์ดเป็น Default เพื่อความสะอาดตา) 🌟 -->
+  <div id="disbursement-container" style="margin-top: 12px;">
     <!-- ไอคอนโหลดข้อมูลจะแสดงตรงนี้ตอนเปิดหน้าต่าง -->
     <div style="text-align: center; padding: 50px; color: #7f8c8d;">
       <i class="fas fa-spinner fa-spin fa-3x"></i>
@@ -265,352 +284,572 @@ var observerDisb = new MutationObserver((mutations) => {
 });
 var pageDisbNode = document.getElementById('page-disbursement');
 if (pageDisbNode) observerDisb.observe(pageDisbNode, { attributes: true, attributeFilter: ['style'] });
-// 🌟 อัปเดตฟังก์ชัน renderDisbursementDashboard (ตรงปุ่มกดสร้างคำขอ/แก้ไข ให้แนบ section ไปด้วย)
+// 🌟 ระบบแสดงผลหน้า "การเบิกจ่ายของฉัน (ผง.2)" แบบ Compact Accordion (ย่อเป็น Default + Smart Sort + Filter + ย่อระดับ 2)
+window._disbDashState = {
+  projects: [],
+  disbursements: [],
+  filterMode: 'all',
+  openProjIds: new Set()
+};
+
+function escDisbHtml_(s) {
+  return String(s === undefined || s === null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function classifyDisbRequest_(proj, h) {
+  const st = String(h.status || '').trim();
+  const rc = String(h.reconStatus || '').trim();
+  const sup = String(h.supplyDocStatus || '').trim();
+  const isCancelled = st.includes('ยกเลิก') || st.includes('ไม่อนุมัติ');
+  const isOwnerWait = !proj.isCentral && st.includes('รอเจ้าของโครงการ');
+  const isReturned = st.includes('ส่งกลับแก้ไข');
+  const isDraft = st === 'แบบร่าง';
+  const isApproved = (typeof isDisbApprovedByDirector_ === 'function')
+    ? isDisbApprovedByDirector_(st, rc)
+    : (st.includes('อนุมัติเบิกจ่าย') || st.includes('อนุมัติสมบูรณ์'));
+  const clrInfo = (isApproved && typeof getClearanceStageInfo_ === 'function')
+    ? getClearanceStageInfo_(rc, sup)
+    : null;
+
+  const isReconDone = !isCancelled && (
+    (clrInfo && clrInfo.stage >= 5) ||
+    rc.includes('กระทบยอดแล้ว') ||
+    rc.includes('เสร็จสิ้น')
+  );
+  const isSupplyHold = !isCancelled && !isReconDone && isApproved && ((clrInfo && clrInfo.isSupplyHold) || sup.includes('รอบิลเพิ่มเติม'));
+  const isWaitBill = !isCancelled && !isReconDone && isApproved && (rc === 'รอแนบบิล' || (!rc && st.includes('รอแนบบิล')) || isSupplyHold);
+
+  const needsAction = isOwnerWait || isReturned || isWaitBill || isDraft;
+  const isDoneOrCancelled = isReconDone || isCancelled;
+
+  // สีและข้อความป้ายสถานะสรุป 1 จุดบนแถว
+  let badgeText = st || '-';
+  let badgeBg = '#64748b';
+  if (isCancelled) { badgeText = st; badgeBg = '#94a3b8'; }
+  else if (isOwnerWait) { badgeText = 'รอคุณรับทราบ'; badgeBg = '#d35400'; }
+  else if (isReturned) { badgeText = 'ส่งกลับแก้ไข'; badgeBg = '#e74c3c'; }
+  else if (isDraft) { badgeText = 'แบบร่าง'; badgeBg = '#64748b'; }
+  else if (clrInfo) { badgeText = clrInfo.badgeText; badgeBg = clrInfo.badgeColor; }
+  else if (st.includes('รอ')) { badgeText = st; badgeBg = '#2980b9'; }
+  else if (st.includes('อนุมัติ')) { badgeText = st; badgeBg = '#27ae60'; }
+
+  return {
+    isCancelled, isOwnerWait, isReturned, isDraft, isApproved,
+    isReconDone, isSupplyHold, isWaitBill, needsAction, isDoneOrCancelled,
+    clrInfo, badgeText, badgeBg
+  };
+}
+
+function summarizeProjectDisb_(proj, projHistory) {
+  let returnedCnt = 0, ownerWaitCnt = 0, waitBillCnt = 0, draftCnt = 0, inProgressCnt = 0, doneCnt = 0;
+  projHistory.forEach(h => {
+    const c = classifyDisbRequest_(proj, h);
+    if (c.isReturned) returnedCnt++;
+    else if (c.isOwnerWait) ownerWaitCnt++;
+    else if (c.isWaitBill) waitBillCnt++;
+    else if (c.isDraft) draftCnt++;
+    else if (c.isDoneOrCancelled) doneCnt++;
+    else inProgressCnt++;
+  });
+  const totalActionCnt = returnedCnt + ownerWaitCnt + waitBillCnt + draftCnt;
+  // ลำดับความเร่งด่วนสำหรับ Smart Sort
+  let urgencyScore = 0;
+  if (returnedCnt > 0 || ownerWaitCnt > 0) urgencyScore = 3;
+  else if (waitBillCnt > 0) urgencyScore = 2;
+  else if (draftCnt > 0) urgencyScore = 1;
+
+  return {
+    returnedCnt, ownerWaitCnt, waitBillCnt, draftCnt, inProgressCnt, doneCnt,
+    totalActionCnt, urgencyScore
+  };
+}
+
 function renderDisbursementDashboard(projects, allDisbursements) {
+  const safeProjs = Array.isArray(projects) ? projects : [];
+  const safeDisbs = Array.isArray(allDisbursements) ? allDisbursements : [];
+  window._disbDashState.projects = safeProjs;
+  window._disbDashState.disbursements = safeDisbs;
+  // ย่อการ์ดทั้งหมดเป็น Default เมื่อโหลดข้อมูลใหม่
+  window._disbDashState.openProjIds = new Set();
+
+  const toolbar = document.getElementById('disb-filter-toolbar');
+  if (toolbar) toolbar.style.display = safeProjs.length > 0 ? 'block' : 'none';
+
+  updateDisbFilterCounts_();
+  renderFilteredDisbCards_();
+}
+
+function updateDisbFilterCounts_() {
+  const st = window._disbDashState;
+  let actionProjs = 0;
+  let histProjs = 0;
+  st.projects.forEach(proj => {
+    const pHist = st.disbursements.filter(d => d.projectId === proj.id);
+    if (pHist.length > 0) histProjs++;
+    const sum = summarizeProjectDisb_(proj, pHist);
+    if (sum.totalActionCnt > 0) actionProjs++;
+  });
+
+  const elAll = document.getElementById('disb-cnt-all');
+  const elAct = document.getElementById('disb-cnt-action');
+  const elHist = document.getElementById('disb-cnt-hist');
+  if (elAll) elAll.textContent = String(st.projects.length);
+  if (elAct) elAct.textContent = String(actionProjs);
+  if (elHist) elHist.textContent = String(histProjs);
+
+  // อัปเดตสไตล์ปุ่ม Filter ที่เลือกอยู่
+  document.querySelectorAll('#disb-filter-pills .disb-fpill').forEach(btn => {
+    const f = btn.getAttribute('data-filter');
+    const active = f === st.filterMode;
+    if (f === 'action') {
+      btn.style.background = active ? '#e67e22' : (actionProjs > 0 ? '#fff3e0' : '#f8fafc');
+      btn.style.color = active ? '#fff' : (actionProjs > 0 ? '#b95800' : '#64748b');
+      btn.style.borderColor = active ? '#d35400' : (actionProjs > 0 ? '#f5b041' : '#cbd5e1');
+    } else {
+      btn.style.background = active ? '#8e44ad' : '#f8fafc';
+      btn.style.color = active ? '#fff' : '#475569';
+      btn.style.borderColor = active ? '#6c3483' : '#cbd5e1';
+    }
+  });
+}
+
+function setDisbFilterMode(mode) {
+  window._disbDashState.filterMode = mode || 'all';
+  updateDisbFilterCounts_();
+  renderFilteredDisbCards_();
+}
+
+function applyDisbDashboardFilters() {
+  renderFilteredDisbCards_();
+}
+
+function toggleAllDisbProjects(shouldOpen) {
+  const st = window._disbDashState;
+  document.querySelectorAll('.disb-proj-body').forEach(bodyEl => {
+    const pid = bodyEl.getAttribute('data-pid');
+    bodyEl.style.display = shouldOpen ? 'block' : 'none';
+    if (pid) {
+      if (shouldOpen) st.openProjIds.add(pid);
+      else st.openProjIds.delete(pid);
+    }
+    const btn = document.getElementById('disb-toggle-btn-' + pid);
+    if (btn) updateProjectToggleBtnLabel_(btn, shouldOpen);
+  });
+}
+
+function updateProjectToggleBtnLabel_(btn, isOpen) {
+  const cnt = Number(btn.getAttribute('data-count') || 0);
+  const label = cnt > 0
+    ? (isOpen ? `ซ่อนประวัติ ผง.2 (${cnt} รายการ)` : `ดูประวัติ ผง.2 (${cnt} รายการ)`)
+    : (isOpen ? 'ซ่อนรายละเอียด' : 'ดูรายละเอียด (ยังไม่มีคำขอ)');
+  btn.innerHTML = `<i class="fas fa-chevron-${isOpen ? 'up' : 'down'}"></i> ${label}`;
+  btn.style.background = isOpen ? '#f5eef8' : '#fff';
+  btn.style.color = isOpen ? '#6c3483' : '#334155';
+  btn.style.borderColor = isOpen ? '#bb8fce' : '#cbd5e1';
+}
+
+function toggleHistory(elementId, btnElement) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  const pid = el.getAttribute('data-pid') || elementId.replace(/^hist-/, '');
+  const isCurrentlyHidden = el.style.display === 'none';
+  el.style.display = isCurrentlyHidden ? 'block' : 'none';
+
+  if (window._disbDashState && window._disbDashState.openProjIds) {
+    if (isCurrentlyHidden) window._disbDashState.openProjIds.add(pid);
+    else window._disbDashState.openProjIds.delete(pid);
+  }
+
+  const targetBtn = (btnElement && btnElement.hasAttribute && btnElement.hasAttribute('data-count'))
+    ? btnElement
+    : document.getElementById('disb-toggle-btn-' + pid);
+  if (targetBtn && targetBtn.hasAttribute('data-count')) {
+    updateProjectToggleBtnLabel_(targetBtn, isCurrentlyHidden);
+  } else if (btnElement) {
+    const icon = btnElement.querySelector('i');
+    if (icon) {
+      icon.classList.toggle('fa-chevron-down', !isCurrentlyHidden);
+      icon.classList.toggle('fa-chevron-up', isCurrentlyHidden);
+    }
+  }
+}
+
+function toggleDisbReqDetail(reqDomId, btnEl) {
+  const el = document.getElementById(reqDomId);
+  if (!el) return;
+  const opening = el.style.display === 'none';
+  el.style.display = opening ? 'block' : 'none';
+  if (btnEl) {
+    btnEl.innerHTML = opening
+      ? '<i class="fas fa-chevron-up"></i> ย่อ'
+      : '<i class="fas fa-chevron-down"></i> รายละเอียด';
+    btnEl.style.background = opening ? '#f5eef8' : '#f8fafc';
+    btnEl.style.color = opening ? '#6c3483' : '#475569';
+  }
+}
+
+function renderFilteredDisbCards_() {
   const container = document.getElementById('disbursement-container');
+  const st = window._disbDashState;
+  const projects = st.projects || [];
+  const allDisbursements = st.disbursements || [];
+
   if (projects.length === 0) {
-    container.innerHTML = `<div style="text-align: center; color:#e74c3c; padding:30px; background:white; border-radius:8px;">ไม่พบโครงการที่สามารถเบิกจ่ายได้ (โครงการต้องมีสถานะ 'อนุมัติ' แล้วเท่านั้น)</div>`; 
+    container.innerHTML = `<div style="text-align: center; color:#e74c3c; padding:30px; background:white; border-radius:8px;">ไม่พบโครงการที่สามารถเบิกจ่ายได้ (โครงการต้องมีสถานะ 'อนุมัติ' แล้วเท่านั้น)</div>`;
+    return;
+  }
+
+  const q = (document.getElementById('disb-search-input')?.value || '').trim().toLowerCase();
+  const mode = st.filterMode || 'all';
+
+  // ผูกประวัติ + คำนวณความเร่งด่วน + กรอง + จัดเรียง (Smart Sort)
+  const enriched = projects.map((proj, origIdx) => {
+    const projHistory = allDisbursements.filter(d => d.projectId === proj.id);
+    const summary = summarizeProjectDisb_(proj, projHistory);
+    return { proj, projHistory, summary, origIdx };
+  }).filter(({ proj, projHistory, summary }) => {
+    if (mode === 'action' && summary.totalActionCnt === 0) return false;
+    if (mode === 'has_history' && projHistory.length === 0) return false;
+    if (q) {
+      const hay = [
+        proj.id, proj.name, proj.section, proj.source,
+        ...projHistory.map(h => `${h.reqId || ''} ${h.objective || ''} ${h.status || ''}`)
+      ].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  enriched.sort((a, b) => {
+    if (b.summary.urgencyScore !== a.summary.urgencyScore) return b.summary.urgencyScore - a.summary.urgencyScore;
+    if (b.summary.totalActionCnt !== a.summary.totalActionCnt) return b.summary.totalActionCnt - a.summary.totalActionCnt;
+    return a.origIdx - b.origIdx;
+  });
+
+  if (enriched.length === 0) {
+    container.innerHTML = `
+      <div style="text-align:center; padding:34px 20px; background:#fff; border:1px dashed #cbd5e1; border-radius:10px; color:#64748b; font-family:'Kanit', sans-serif;">
+        <i class="fas fa-filter" style="font-size:1.8rem; color:#cbd5e1; margin-bottom:8px;"></i>
+        <div style="font-weight:700; color:#334155; font-size:0.98rem;">ไม่พบโครงการที่ตรงกับเงื่อนไขที่เลือก</div>
+        <button type="button" onclick="document.getElementById('disb-search-input').value=''; setDisbFilterMode('all');" style="margin-top:10px; background:#8e44ad; color:#fff; border:none; padding:6px 14px; border-radius:8px; font-family:'Kanit'; font-size:0.84rem; cursor:pointer;">แสดงโครงการทั้งหมด</button>
+      </div>`;
     return;
   }
 
   let html = '';
-  projects.forEach(proj => {
-    const projHistory = allDisbursements.filter(d => d.projectId === proj.id);
-    let remaining = proj.budget - proj.requested; 
+  enriched.forEach(({ proj, projHistory, summary }) => {
+    let remaining = proj.budget - proj.requested;
     let safeName = encodeURIComponent(proj.name).replace(/'/g, "%27");
-    let safeSection = encodeURIComponent(proj.section || "-").replace(/'/g, "%27"); 
-
+    let safeSection = encodeURIComponent(proj.section || "-").replace(/'/g, "%27");
     let allocated = Number(proj.budget) || 0;
-    let spentForDisplay = allocated - remaining; 
+    let spentForDisplay = allocated - remaining;
+    let pctUsed = allocated > 0 ? Math.min(100, Math.max(0, Math.round((spentForDisplay / allocated) * 100))) : 0;
+    let barColor = pctUsed >= 95 ? '#e74c3c' : (pctUsed >= 75 ? '#f39c12' : '#27ae60');
 
-    // 🌟 วาดแถบแยกแหล่งงบประมาณย่อย (Funding Breakdown)
-    let fundingBreakdownHtml = '';
-    if (proj.fundingDetails && proj.fundingDetails.length > 0) {
-        fundingBreakdownHtml += `<div style="background: #fdfefe; padding: 12px 20px; border-bottom: 1px solid #d9e2ec; font-size: 0.9rem;">`;
-        fundingBreakdownHtml += `<div style="color: #34495e; font-weight: bold; margin-bottom: 8px;"><i class="fas fa-coins" style="color: #f39c12;"></i> รายละเอียดแยกตามแหล่งงบประมาณ:</div>`;
-        proj.fundingDetails.forEach((f, idx) => {
-            let sName = f.source && f.source !== "-" ? f.source : "ไม่ระบุแหล่งงบ";
-            let borderBottom = idx < proj.fundingDetails.length - 1 ? 'border-bottom: 1px dashed #ecf0f1;' : '';
-            fundingBreakdownHtml += `
-            <div style="display: flex; justify-content: space-between; padding: 6px 0; ${borderBottom} flex-wrap: wrap; gap: 10px;">
-                <div style="flex: 2; font-weight: bold; color: #8e44ad; min-width: 150px;">${sName}</div>
-                <div style="flex: 1; text-align: right; color: #7f8c8d; min-width: 80px;">จัดสรร: ${f.budget.toLocaleString()}</div>
-                <div style="flex: 1; text-align: right; color: #e74c3c; min-width: 80px;">เบิก: ${f.spent.toLocaleString()}</div>
-                <div style="flex: 1; text-align: right; font-weight: bold; color: ${f.remaining < 0 ? '#e74c3c' : '#27ae60'}; min-width: 80px;">เหลือ: ${f.remaining.toLocaleString()}</div>
-            </div>`;
-        });
-        fundingBreakdownHtml += `</div>`;
-    } else {
-        let sourceName = proj.source || "ไม่ระบุแหล่งงบ";
-        fundingBreakdownHtml += `
-        <div style="background: #fdfefe; padding: 12px 20px; border-bottom: 1px solid #d9e2ec; font-size: 0.9rem; color: #8e44ad; font-weight: bold;">
-            <i class="fas fa-coins" style="color: #f39c12;"></i> แหล่งงบประมาณ: <span style="color:#2c3e50;">${sourceName}</span>
-        </div>`;
-    }
-    // 🌟 ตรวจสอบสถานะ: อยู่ระหว่างขอเปลี่ยนแปลง (ผง.3) / โครงการกลาง / ปกติ
     let isPendingAmend = proj.isPendingAmend === true;
-    let cardHeaderBg = isPendingAmend ? '#7f8c8d' : (proj.isCentral ? '#e67e22' : '#2c3e50');
-    let cardBg = isPendingAmend ? '#f2f4f4' : 'white';
-    let cardBorder = isPendingAmend ? '2px dashed #95a5a6' : (proj.isCentral ? '2px solid #e67e22' : '1px solid #d9e2ec');
-    let cardIcon = isPendingAmend
-        ? '<i class="fas fa-hourglass-half" style="color: #f9e79f; margin-right: 8px;"></i>'
-        : (proj.isCentral ? '<i class="fas fa-hand-holding-usd" style="color: #fff; margin-right: 8px;"></i>' : '<i class="fas fa-folder-open" style="color: #f1c40f; margin-right: 8px;"></i>');
-    let centralTag = proj.isCentral ? '<span style="background:#fff; color:#e67e22; padding:2px 8px; border-radius:12px; font-size:0.8rem; margin-left:10px;">เบิกจากโครงการกลาง</span>' : '';
-    let amendTag = isPendingAmend ? `<span style="background:#fef9e7; color:#7d6608; padding:2px 10px; border-radius:12px; font-size:0.8rem; margin-left:10px; font-weight:600;">⏳ รออนุมัติเปลี่ยนแปลง (ผง.3)</span>` : '';
+    let isExpanded = st.openProjIds.has(String(proj.id));
 
-    // ปุ่มสร้างคำขอเบิก (ล็อกเป็นปุ่มสีเทาเมื่ออยู่ระหว่างขอเปลี่ยนแปลง)
+    // ขอบซ้ายเน้นสายตาเมื่อมีงานค้าง
+    let leftAccent = isPendingAmend
+      ? '5px solid #95a5a6'
+      : (summary.urgencyScore === 3
+          ? '5px solid #e74c3c'
+          : (summary.urgencyScore === 2
+              ? '5px solid #f39c12'
+              : (proj.isCentral ? '5px solid #e67e22' : '5px solid #2c3e50')));
+
+    let cardBg = isPendingAmend ? '#f4f6f7' : '#ffffff';
+    let cardBorder = summary.urgencyScore >= 2 ? '1px solid #f5cba7' : '1px solid #dce1e7';
+
+    let centralTag = proj.isCentral
+      ? '<span style="background:#fff3e0; color:#d35400; border:1px solid #f5cba7; padding:1px 8px; border-radius:10px; font-size:0.74rem; font-weight:700;">เบิกจากโครงการกลาง</span>'
+      : '';
+    let amendTag = isPendingAmend
+      ? '<span style="background:#fef9e7; color:#7d6608; border:1px solid #f7dc6f; padding:1px 8px; border-radius:10px; font-size:0.74rem; font-weight:600;">⏳ รออนุมัติเปลี่ยนแปลง (ผง.3)</span>'
+      : '';
+
+    // ป้ายแหล่งงบแบบย่อบนหัวการ์ด (ถ้ามีแหล่งเดียวโชว์ตรงนี้เลย ไม่ต้องกินพื้นที่ด้านล่าง)
+    let singleSourceTag = '';
+    if (proj.fundingDetails && proj.fundingDetails.length === 1) {
+      const s0 = proj.fundingDetails[0].source;
+      if (s0 && s0 !== '-') {
+        singleSourceTag = `<span style="background:#f5eef8; color:#6c3483; padding:1px 8px; border-radius:10px; font-size:0.74rem; font-weight:600;">${escDisbHtml_(s0)}</span>`;
+      }
+    } else if ((!proj.fundingDetails || proj.fundingDetails.length === 0) && proj.source && proj.source !== '-') {
+      singleSourceTag = `<span style="background:#f5eef8; color:#6c3483; padding:1px 8px; border-radius:10px; font-size:0.74rem; font-weight:600;">${escDisbHtml_(proj.source)}</span>`;
+    }
+
+    // ป้ายแจ้งเตือนงานค้างบนหัวการ์ด (เห็นชัดแม้ตอนย่อการ์ด!)
+    let urgentBadges = [];
+    if (summary.ownerWaitCnt > 0) urgentBadges.push(`<span style="background:#d35400; color:#fff; padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:700;"><i class="fas fa-user-check"></i> รอคุณรับทราบ ${summary.ownerWaitCnt}</span>`);
+    if (summary.returnedCnt > 0) urgentBadges.push(`<span style="background:#e74c3c; color:#fff; padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:700;"><i class="fas fa-edit"></i> ส่งกลับแก้ไข ${summary.returnedCnt}</span>`);
+    if (summary.waitBillCnt > 0) urgentBadges.push(`<span style="background:#f39c12; color:#fff; padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:700;"><i class="fas fa-camera"></i> รอแนบบิล ${summary.waitBillCnt}</span>`);
+    if (summary.draftCnt > 0) urgentBadges.push(`<span style="background:#64748b; color:#fff; padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:600;"><i class="fas fa-file-alt"></i> แบบร่าง ${summary.draftCnt}</span>`);
+    if (urgentBadges.length === 0 && projHistory.length > 0 && summary.inProgressCnt === 0 && summary.doneCnt > 0) {
+      urgentBadges.push(`<span style="background:#eafaf1; color:#1e8449; border:1px solid #a9dfbf; padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:700;"><i class="fas fa-check-circle"></i> เคลียร์บิลครบแล้ว</span>`);
+    }
+
+    // ปุ่มสร้างคำขอเบิก
     let createBtnHtml = '';
     if (isPendingAmend) {
-        createBtnHtml = `
-        <button disabled title="อยู่ระหว่างการอนุมัติเปลี่ยนแปลงรายละเอียด ยังไม่สามารถเบิกจ่ายได้" style="background: #bdc3c7; color: #566573; border: 1px solid #95a5a6; padding: 8px 15px; border-radius: 6px; cursor: not-allowed; font-weight: bold;">
-            <i class="fas fa-lock"></i> ยังไม่สามารถเบิกจ่ายได้
-        </button>`;
+      createBtnHtml = `<button type="button" disabled onclick="event.stopPropagation();" title="อยู่ระหว่างการอนุมัติเปลี่ยนแปลงรายละเอียด ยังไม่สามารถเบิกจ่ายได้" style="background:#e2e8f0; color:#64748b; border:1px solid #cbd5e1; padding:6px 12px; border-radius:7px; cursor:not-allowed; font-family:'Kanit'; font-size:0.82rem; font-weight:600;"><i class="fas fa-lock"></i> รออนุมัติ ผง.3</button>`;
     } else if (!proj.isCentral) {
-        createBtnHtml = `
-        <button onclick="openCreateDisbModal('${proj.id}', '${safeName}', ${proj.budget}, ${remaining}, '${safeSection}')" style="background: #f39c12; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">
-            <i class="fas fa-plus-circle"></i> สร้างคำขอเบิก
-        </button>`;
+      createBtnHtml = `<button type="button" onclick="event.stopPropagation(); openCreateDisbModal('${proj.id}', '${safeName}', ${proj.budget}, ${remaining}, '${safeSection}')" style="background:linear-gradient(135deg, #f39c12, #e67e22); color:#fff; border:none; padding:6px 13px; border-radius:7px; cursor:pointer; font-family:'Kanit'; font-size:0.84rem; font-weight:700; box-shadow:0 2px 5px rgba(230,126,34,0.28); white-space:nowrap;"><i class="fas fa-plus-circle"></i> สร้างคำขอเบิก</button>`;
+    }
+
+    // รายละเอียดแยกตามแหล่งงบ (ย้ายเข้ามาแสดงเฉพาะตอนกางการ์ด ถ้ามีมากกว่า 1 แหล่ง หรือสรุปย่อย)
+    let fundingBreakdownHtml = '';
+    if (proj.fundingDetails && proj.fundingDetails.length > 1) {
+      fundingBreakdownHtml = `<div style="background:#f8fafc; padding:10px 14px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:12px; font-size:0.84rem;">
+        <div style="color:#334155; font-weight:700; margin-bottom:6px;"><i class="fas fa-coins" style="color:#f39c12;"></i> รายละเอียดแยกตามแหล่งงบประมาณ (${proj.fundingDetails.length} แหล่ง):</div>
+        ${proj.fundingDetails.map((f, idx) => {
+          let sName = f.source && f.source !== '-' ? f.source : 'ไม่ระบุแหล่งงบ';
+          let sep = idx < proj.fundingDetails.length - 1 ? 'border-bottom:1px dashed #e2e8f0;' : '';
+          return `<div style="display:flex; justify-content:space-between; padding:4px 0; ${sep} flex-wrap:wrap; gap:8px;">
+            <span style="flex:2; font-weight:600; color:#6c3483; min-width:150px;">${escDisbHtml_(sName)}</span>
+            <span style="color:#64748b;">จัดสรร: <b>${Number(f.budget || 0).toLocaleString()}</b></span>
+            <span style="color:#e74c3c;">เบิก: <b>${Number(f.spent || 0).toLocaleString()}</b></span>
+            <span style="color:${f.remaining < 0 ? '#e74c3c' : '#1e8449'}; font-weight:700;">เหลือ: ${Number(f.remaining || 0).toLocaleString()} บ.</span>
+          </div>`;
+        }).join('')}
+      </div>`;
     }
 
     let amendBannerHtml = isPendingAmend ? `
-        <div style="background: #eaeded; color: #566573; padding: 10px 20px; border-bottom: 1px solid #ccd1d1; font-size: 0.92rem; display: flex; align-items: center; gap: 10px;">
-            <i class="fas fa-info-circle" style="color: #7f8c8d; font-size: 1.1rem;"></i>
-            <div>
-                <strong>อยู่ระหว่างการอนุมัติเปลี่ยนแปลงรายละเอียด (ผง.3) — ยังไม่สามารถสร้างคำขอเบิกจ่ายได้ชั่วคราว</strong>
-                ${proj.editReqStatus ? `<span style="font-size:0.84rem; color:#7f8c8d;"> (สถานะปัจจุบัน: ${proj.editReqStatus})</span>` : ''}
-            </div>
-        </div>` : '';
+      <div style="background:#eaeded; color:#566573; padding:8px 16px; border-top:1px solid #d5dbdb; font-size:0.83rem; display:flex; align-items:center; gap:8px;">
+        <i class="fas fa-info-circle" style="color:#7f8c8d;"></i>
+        <span><b>อยู่ระหว่างขอเปลี่ยนแปลงรายละเอียด (ผง.3)</b> — ยังไม่สามารถสร้างคำขอเบิกจ่ายได้ชั่วคราว${proj.editReqStatus ? ` (${escDisbHtml_(proj.editReqStatus)})` : ''}</span>
+      </div>` : '';
 
-    html += `
-    <div style="background: ${cardBg}; border: ${cardBorder}; border-radius: 10px; margin-bottom: 25px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); font-family: 'Kanit', sans-serif; ${isPendingAmend ? 'opacity: 0.92;' : ''}">
-        
-        <!-- 🌟 ส่วนหัวการ์ด -->
-        <div style="background: ${cardHeaderBg}; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-            <div style="font-size: 1.15rem; font-weight: bold;">
-                ${cardIcon} ${proj.name} ${centralTag} ${amendTag}
-            </div>
-            <div style="display: flex; gap: 8px;">
-                ${createBtnHtml}
-                <button onclick="toggleHistory('hist-${proj.id}', this)" style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.5); padding: 8px 15px; border-radius: 6px; cursor: pointer;">
-                    <i class="fas fa-chevron-up"></i>
-                </button>
-            </div>
-        </div>
-        ${amendBannerHtml}  
-    
+    // ---------------------------------------------------------
+    // ระดับที่ 2: สร้างรายการประวัติ ผง.2 แบบกระชับ (ย่อรายการเสร็จ/ยกเลิก, กางรายการที่ต้องทำ)
+    // ---------------------------------------------------------
+    const nonDoneCount = projHistory.filter(h => !classifyDisbRequest_(proj, h).isDoneOrCancelled).length;
+    let historyItemsHtml = '';
 
-        <!-- 💰 บอร์ดตัวเลขการเงิน (ภาพรวม) -->
-        <div style="background: #f8f9fa; padding: 15px 20px; border-bottom: 1px solid #d9e2ec; display: flex; justify-content: space-around; align-items: center; text-align: center; flex-wrap: wrap; gap: 10px;">
-            <div style="flex: 1; min-width: 120px;">
-                <div style="font-size: 0.9rem; color: #7f8c8d; font-weight: 500; margin-bottom: 5px;">ได้รับจัดสรรรวม</div>
-                <div style="font-size: 1.6rem; font-weight: bold; color: #34495e;">${allocated.toLocaleString()} <span style="font-size: 0.9rem; color: #95a5a6; font-weight: normal;">บาท</span></div>
-            </div>
-            <div style="width: 1px; height: 50px; background: #bdc3c7; display: block;"></div>
-            <div style="flex: 1; min-width: 120px;">
-                <div style="font-size: 0.9rem; color: #7f8c8d; font-weight: 500; margin-bottom: 5px;">เบิกจ่ายแล้วรวม</div>
-                <div style="font-size: 1.6rem; font-weight: bold; color: #e74c3c;">${spentForDisplay.toLocaleString()} <span style="font-size: 0.9rem; color: #95a5a6; font-weight: normal;">บาท</span></div>
-            </div>
-            <div style="width: 1px; height: 50px; background: #bdc3c7; display: block;"></div>
-            <div style="flex: 1; min-width: 120px;">
-                <div style="font-size: 0.9rem; color: #7f8c8d; font-weight: 500; margin-bottom: 5px;">คงเหลือเบิกได้รวม</div>
-                <div style="font-size: 1.6rem; font-weight: bold; color: ${remaining < 0 ? '#e74c3c' : '#27ae60'};">${remaining.toLocaleString()} <span style="font-size: 0.9rem; color: #95a5a6; font-weight: normal;">บาท</span></div>
-            </div>
-        </div>
-
-        ${fundingBreakdownHtml}
-        ${typeof buildProjectClearanceSummaryBar === 'function' ? buildProjectClearanceSummaryBar(projHistory, allocated) : ''}
-
-        <div id="hist-${proj.id}" style="padding: 15px; display: block; background: #fff;">
-            <h4 style="margin: 0 0 10px 0; color: #34495e; font-size: 1rem;"><i class="fas fa-history"></i> ประวัติการยื่นคำขอ ผง.2</h4>
-            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
-                <thead>
-                    <tr style="background: #f8f9fa; border-bottom: 2px solid #bdc3c7;">
-                        <th style="padding: 12px; text-align: left; color:#2c3e50; width: 45%;">รายละเอียดคำขอ</th>
-                        <th style="padding: 12px; text-align: right; color:#2c3e50; width: 15%;">ยอดขอเบิก (บาท)</th>
-                        <th style="padding: 12px; text-align: center; color:#2c3e50; width: 15%;">สถานะ (ผง.2)</th>
-                        <th style="padding: 12px; text-align: center; color:#2c3e50; width: 15%;">การกระทบยอด</th>
-                        <th style="padding: 12px; text-align: center; color:#2c3e50; width: 10%;">จัดการ</th>
-                    </tr>
-                </thead>
-                <tbody>
-    `;
-
-    if (projHistory.length > 0) {
-        projHistory.forEach(h => {
-            let statusBg = '#95a5a6'; 
-            if (h.status.includes('รอ')) statusBg = '#f39c12'; 
-            if (h.status.includes('ผ่าน')) statusBg = '#3498db'; 
-            if (h.status.includes('อนุมัติ')) statusBg = '#27ae60'; 
-            if (h.status.includes('ส่งกลับแก้ไข')) statusBg = '#e74c3c';
-            if (h.status === 'แบบร่าง') statusBg = '#7f8c8d';
-
-            let clearanceInfo = (typeof getClearanceStageInfo_ === 'function' && typeof isDisbApprovedByDirector_ === 'function' && isDisbApprovedByDirector_(h.status, h.reconStatus))
-                ? getClearanceStageInfo_(h.reconStatus, h.supplyDocStatus)
-                : null;
-            let reconBadgeColor = clearanceInfo ? clearanceInfo.badgeColor : (h.reconStatus === 'รอแนบบิล' ? '#f39c12' : (h.reconStatus === 'รอกระทบยอด' ? '#3498db' : '#27ae60'));
-            let reconBadgeLabel = clearanceInfo ? clearanceInfo.badgeText : (h.reconStatus || '-');
-            let displayTotal = Number(h.grandTotal) || Number(h.total) || 0;
-            let metaParts = [];
-            let procTxt = [h.actionType, h.itemCategory].filter(Boolean).join(' ');
-            if (procTxt) metaParts.push(`<span><b>ลักษณะ:</b> ${procTxt}</span>`);
-            if (h.objective) metaParts.push(`<span><b>เพื่อ:</b> ${h.objective}</span>`);
-            let metaSummaryHtml = metaParts.length > 0
-                ? `<div style="margin-bottom:8px; padding:7px 10px; background:#f5eef8; border-left:3px solid #8e44ad; border-radius:4px; font-size:0.82rem; color:#4a235a; display:flex; flex-wrap:wrap; gap:6px 14px; line-height:1.45;">${metaParts.join('')}</div>`
-                : '';
-
-            // 🌟 กล่องแสดงรายชื่อคณะกรรมการตรวจรับพัสดุให้เจ้าของโครงการดูได้ชัดเจน
-            let c1Txt = String(h.comm1 || '').trim();
-            let c2Txt = String(h.comm2 || '').trim();
-            let c3Txt = String(h.comm3 || '').trim();
-            let commBadges = [];
-            if (c1Txt && c1Txt !== '-') {
-                commBadges.push(`<span style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:1px solid #aed6f1; border-radius:16px; padding:3px 10px; font-size:0.82rem; color:#1b4f72;"><span style="background:#2980b9; color:#fff; font-size:0.7rem; font-weight:bold; padding:1px 6px; border-radius:10px;">ประธาน</span><b>${c1Txt}</b></span>`);
-            }
-            if (c2Txt && c2Txt !== '-') {
-                commBadges.push(`<span style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:1px solid #d5dbdb; border-radius:16px; padding:3px 10px; font-size:0.82rem; color:#2c3e50;"><span style="background:#7f8c8d; color:#fff; font-size:0.7rem; font-weight:bold; padding:1px 6px; border-radius:10px;">กรรมการ 1</span>${c2Txt}</span>`);
-            }
-            if (c3Txt && c3Txt !== '-') {
-                commBadges.push(`<span style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:1px solid #d5dbdb; border-radius:16px; padding:3px 10px; font-size:0.82rem; color:#2c3e50;"><span style="background:#7f8c8d; color:#fff; font-size:0.7rem; font-weight:bold; padding:1px 6px; border-radius:10px;">กรรมการ 2</span>${c3Txt}</span>`);
-            }
-            let committeeBoxHtml = `
-                <div style="margin-top:9px; padding:8px 10px; background:#f4f9fd; border:1px solid #d6eaf8; border-left:3px solid #2980b9; border-radius:6px;">
-                    <div style="font-size:0.78rem; font-weight:bold; color:#1f618d; margin-bottom:5px;">
-                        <i class="fas fa-users"></i> คณะกรรมการตรวจรับพัสดุ:
-                    </div>
-                    ${commBadges.length > 0
-                        ? `<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">${commBadges.join('')}</div>`
-                        : `<div style="font-size:0.8rem; color:#95a5a6; font-style:italic;">- ไม่ได้ระบุรายชื่อกรรมการตรวจรับ -</div>`}
-                </div>`;
-
-            let itemsHtml = `<div style="margin-top:8px; background:#fdfefe; padding:10px; border-radius:6px; border:1px solid #e0e6ed; font-size:0.85rem;">
-                ${metaSummaryHtml}
-                <strong style="color:#7f8c8d; display:block; margin-bottom:5px;"><i class="fas fa-box-open"></i> รายการที่ขอจัดซื้อ/จัดจ้าง:</strong>
-                <ul style="margin:0; padding-left:20px; color:#555;">`;
-            
-            if (h.items && h.items.length > 0) {
-                h.items.forEach(it => {
-                    if (it.name === '#SYS_VAT#') {
-                        itemsHtml += `<li style="color:#e67e22;">ภาษีมูลค่าเพิ่ม (VAT) = <b>${Number(it.price || 0).toLocaleString()}</b> บ.</li>`;
-                        return;
-                    }
-                    if (it.name === '#SYS_SHIPPING#') return;
-                    let lineTotal = Number(it.qty) * Number(it.price);
-                    let isStrike = (it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว');
-                    let stTag = it.status === 'ยกเลิก'
-                        ? ' <span style="background:#fdedec; color:#c0392b; font-size:0.72rem; padding:1px 5px; border-radius:4px;">ไม่ได้ซื้อ</span>'
-                        : (it.status === 'แจงย่อยแล้ว'
-                            ? ' <span style="background:#ebf5fb; color:#2471a3; font-size:0.72rem; padding:1px 5px; border-radius:4px;">แจงย่อยแล้ว</span>'
-                            : (it.status === 'เพิ่มเติม'
-                                ? ' <span style="background:#fef9e7; color:#b7950b; border:1px solid #f7dc6f; font-size:0.72rem; padding:0 5px; border-radius:4px;">เพิ่มเติม</span>'
-                                : ''));
-                    itemsHtml += `<li style="${isStrike ? 'text-decoration:line-through; color:#95a5a6;' : ''}">${it.name} - ${it.qty} ${it.unit} (หน่วยละ ${Number(it.price).toLocaleString()} บ.) = <b style="color:${isStrike ? '#95a5a6' : '#c0392b'};">${lineTotal.toLocaleString()}</b> บ.${stTag}</li>`;
-                });
-            } else {
-                if (h.isOldSystem) {
-                    itemsHtml += `<li style="color:#7f8c8d; list-style-type: none;"><i class="fas fa-info-circle"></i> ${h.objective}</li>`;
-                } else {
-                    itemsHtml += `<li style="color:#e74c3c;">ไม่พบรายละเอียดรายการ</li>`;
-                }
-            }
-            itemsHtml += `</ul>${committeeBoxHtml}</div>`;
-
-            let actionBtn = '';
-            
-            // 🌟 แก้ไขปุ่มพิมพ์ ผง.2 ให้ขนาดพอดีและอยู่ตรงกลาง
-            let printBtnHtml = `<div style="display:flex; justify-content:center; margin-top:5px;"><button onclick="printDisbursementDocument('${h.reqId}')" style="background:#e74c3c; color:white; border:none; padding:6px 20px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold; font-size:0.8rem; min-width:150px; box-shadow:0 2px 4px rgba(0,0,0,0.1);"><i class="fas fa-print"></i> พิมพ์ ผง.2</button></div>`;
-
-            // 🌟 1. ดักจับสถานะ "รอเจ้าของโครงการอนุมัติ" 
-            if (!proj.isCentral && h.status.includes('รอเจ้าของโครงการ')) {
-                actionBtn = `
-                <div style="display:flex; flex-direction:column; gap:6px; align-items:center; margin-bottom:5px;">
-                    <button onclick="actionProjectOwnerApproval('${h.reqId}', 'approve')" style="background:#27ae60; color:white; border:none; padding:6px 20px; border-radius:4px; cursor:pointer; font-weight:bold; font-family:'Kanit'; min-width:150px; box-shadow:0 2px 4px rgba(0,0,0,0.1);"><i class="fas fa-check-circle"></i> อนุมัติเบิก</button>
-                    <button onclick="actionProjectOwnerApproval('${h.reqId}', 'return')" style="background:#fff; color:#e74c3c; border:1px solid #e74c3c; padding:6px 20px; border-radius:4px; cursor:pointer; font-weight:bold; font-family:'Kanit'; min-width:150px;"><i class="fas fa-undo"></i> ตีกลับให้แก้</button>
-                </div>` + printBtnHtml;
-            }
-            // 2. สถานะส่งกลับแก้ไข หรือเป็นแค่แบบร่าง
-            else if (h.status.includes('ส่งกลับแก้ไข') || h.status === 'แบบร่าง') {
-                actionBtn = `<div style="display:flex; justify-content:center; margin-bottom:5px;"><button onclick="openEditDisbursementForm('${h.reqId}', '${proj.id}', '${safeName}', ${proj.budget}, ${remaining}, '${safeSection}')" style="background:#e74c3c; color:white; border:none; padding:6px 20px; border-radius:4px; cursor:pointer; font-weight:bold; font-family:'Kanit'; min-width:150px; box-shadow: 0 2px 4px rgba(231, 76, 60, 0.3);"><i class="fas fa-edit"></i> แก้ไขคำขอ</button></div>` + printBtnHtml;
-            } 
-            // 3. แนบบิลครั้งแรก
-            else if (h.reconStatus === "รอแนบบิล" && h.status.includes('อนุมัติเบิกจ่าย')) { 
-                let safeItems = encodeURIComponent(JSON.stringify(h.items || [])).replace(/'/g, "%27").replace(/"/g, "%22");
-                let safeProjName = String(proj.name || '').replace(/'/g, "\\'").replace(/"/g, "&quot;");
-                actionBtn = `<div style="display:flex; justify-content:center; margin-bottom:5px;"><button onclick="openBillPopup('${h.reqId}', '${safeProjName}', ${displayTotal}, '${safeItems}')" style="background:#f39c12; color:white; border:none; padding:6px 20px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold; min-width:150px; box-shadow:0 2px 4px rgba(0,0,0,0.1);"><i class="fas fa-upload"></i> แนบบิลครั้งแรก</button></div>` + printBtnHtml;
-            }
-            // 🌟 4. กระทบยอด / ทยอยแนบบิล (ปรับปุ่มให้ดูเรียบร้อยขึ้น)
-            else if (h.reconStatus === "รอกระทบยอด") {
-                let safeItems = encodeURIComponent(JSON.stringify(h.items || [])).replace(/'/g, "%27").replace(/"/g, "%22");
-                let safeProjName = String(proj.name || '').replace(/'/g, "\\'").replace(/"/g, "&quot;");
-                actionBtn = `
-                <div style="display:flex; flex-direction:column; gap:6px; align-items:center; margin-bottom:5px;">
-                    <span style="color:#27ae60; font-size:0.85rem; font-weight:bold; margin-bottom:2px;"><i class="fas fa-check"></i> ส่งบิลไปบางส่วนแล้ว</span>
-                    <button onclick="openBillPopup('${h.reqId}', '${safeProjName}', ${displayTotal}, '${safeItems}')" style="background:#3498db; color:white; border:none; padding:6px 20px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold; font-size:0.85rem; min-width:150px; box-shadow:0 2px 4px rgba(0,0,0,0.1);"><i class="fas fa-plus-circle"></i> แนบบิลเพิ่ม</button>
-                    <button onclick="openEditBillsPopup('${h.reqId}', '${safeProjName}', '${safeItems}')" style="background:#8e44ad; color:white; border:none; padding:6px 20px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold; font-size:0.85rem; min-width:150px; box-shadow:0 2px 4px rgba(0,0,0,0.1);"><i class="fas fa-edit"></i> แก้ไขบิลที่แนบ</button>
-                    <button onclick="revokeBills('${h.reqId}')" style="background:#fff; color:#e74c3c; border:1px solid #e74c3c; padding:4px 20px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-size:0.8rem; min-width:150px;"><i class="fas fa-undo"></i> ล้างบิลเก่าทิ้ง</button>
-                </div>` + printBtnHtml;
-            } 
-            // 5. สถานะอื่นๆ (กำลังเดินเรื่อง)
-            else {
-                let isCancelled = h.status.includes('ยกเลิก') || h.status.includes('ไม่อนุมัติ');
-                let isApprovedFinal = h.status.includes('อนุมัติเบิกจ่าย') || h.status.includes('อนุมัติสมบูรณ์');
-
-                if (isCancelled) {
-                    actionBtn = `<div style="text-align:center; margin-bottom:5px; margin-top:5px;"><span style="color:#e74c3c; font-size:0.85rem; font-weight:bold;"><i class="fas fa-ban"></i> ยกเลิกรายการแล้ว</span></div>`;
-                } else if (isApprovedFinal) {
-                    actionBtn = `<div style="text-align:center; margin-bottom:5px; margin-top:5px;"><span style="color:#27ae60; font-size:0.85rem; font-weight:bold;"><i class="fas fa-check-circle"></i> อนุมัติแล้ว</span></div>` + printBtnHtml;
-                } else {
-                    actionBtn = `
-                    <div style="display:flex; flex-direction:column; gap:6px; align-items:center; margin-bottom:5px;">
-                        <span style="color:#3498db; font-size:0.85rem; font-weight:bold;"><i class="fas fa-clock"></i> กำลังดำเนินการ</span>
-                        <button onclick="openRecallDisbModal('${h.reqId}')" style="background:#fff; color:#e67e22; border:1px solid #e67e22; padding:5px 15px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-weight:bold; font-size:0.8rem; min-width:150px;"><i class="fas fa-undo-alt"></i> ระงับ / ดึงเรื่องกลับ</button>
-                    </div>` + printBtnHtml;
-                }
-            }
-            
-            
-            let statusBarHtml = generateStatusStepper(h.status);
-            let clearanceBarHtml = (typeof generateClearanceStepper === 'function')
-                ? generateClearanceStepper(h.status, h.reconStatus, h.supplyDocStatus, h.actualAmount)
-                : '';
-            
-            // 🌟 2. เปลี่ยนโครงสร้างจาก 5 คอลัมน์ เป็น 1 คอลัมน์ (แบบการ์ดซ้อน)
-            html += `
-                <tr style="border-bottom: 2px solid #ecf0f1; background: #fff;">
-                    <td colspan="5" style="padding: 15px; border-radius: 8px;">
-                        
-                        <!-- ส่วนหัวของการ์ด (บรรทัดแรก) -->
-                        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;">
-                            <div>
-                                <div style="font-weight:bold; color:#2980b9; font-size: 1.05rem; margin-bottom: 3px;">
-                                    <i class="fas fa-file-invoice"></i> รหัส: ${h.reqId}
-                                </div>
-                                <div style="font-size:0.85rem; color:#7f8c8d; margin-bottom: 5px;">
-                                    <i class="far fa-clock"></i> ยื่นเมื่อ: ${h.timestamp || '-'}
-                                </div>
-                            </div>
-                            <div style="text-align:right;">
-                                <div style="font-weight:bold; color:#c0392b; font-size: 1.3rem;">
-                                    ${displayTotal.toLocaleString(undefined, {minimumFractionDigits: 2})} <span style="font-size:0.9rem; color:#7f8c8d;">บาท</span>
-                                </div>
-                                <!-- ป้ายสถานะเคลียร์บิล/เบิกจ่าย -->
-                                <span style="background:${reconBadgeColor}; color:white; padding:3px 10px; border-radius:12px; font-size:0.75rem; font-weight:bold; display:inline-block; margin-top:4px;">
-                                    ${reconBadgeLabel}
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- 🌟 ส่วนที่ 3: แถบ Progress Bar 2 ช่วง (ขออนุมัติ ผง.2 + เบิกจ่ายและเคลียร์บิล) 🌟 -->
-                        <div style="margin: 15px 0; background: #fcfcfc; padding: 12px; border-radius: 8px; border: 1px dashed #d9e2ec;">
-                            <div style="text-align: center; font-size: 0.84rem; color: #34495e; font-weight: bold; margin-bottom: 4px;">
-                                ช่วงที่ 1 — ขออนุมัติ ผง.2: <span style="color: ${statusBg};">${h.status}</span>
-                            </div>
-                            ${statusBarHtml}
-                            ${clearanceBarHtml}
-                        </div>
-
-                        <!-- ส่วนล่าง: รายละเอียดพัสดุ และ กลุ่มปุ่มจัดการ -->
-                        <div style="display: flex; gap: 15px; flex-wrap: wrap; align-items: flex-end;">
-                            <div style="flex: 2; min-width: 250px;">
-                                ${itemsHtml}
-                            </div>
-                            <div style="flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 8px;">
-                                ${actionBtn}
-                            </div>
-                        </div>
-
-                    </td>
-                </tr>
-            `;
-        });
+    if (projHistory.length === 0) {
+      historyItemsHtml = `<div style="padding:20px; text-align:center; color:#94a3b8; font-size:0.88rem; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1;">ยังไม่มีประวัติการยื่นขอเบิกจ่ายสำหรับโครงการนี้</div>`;
     } else {
-        html += `<tr><td colspan="5" style="padding: 30px; text-align: center; color: #95a5a6; font-style: italic; background:#fdfefe;">ยังไม่มีประวัติการยื่นขอเบิกจ่ายสำหรับโครงการนี้</td></tr>`;
+      historyItemsHtml = projHistory.map((h, hIdx) => {
+        const cls = classifyDisbRequest_(proj, h);
+        const displayTotal = Number(h.grandTotal) || Number(h.total) || 0;
+        const safeItems = encodeURIComponent(JSON.stringify(h.items || [])).replace(/'/g, "%27").replace(/"/g, "%22");
+        const safeProjName = String(proj.name || '').replace(/'/g, "\'").replace(/"/g, "&quot;");
+        const reqDomId = `req-detail-${String(proj.id).replace(/[^a-zA-Z0-9_-]/g, '_')}-${hIdx}`;
+
+        // กางระดับที่ 2 อัตโนมัติเฉพาะรายการที่ต้องลงมือทำ (หรือกำลังเดินเรื่องเมื่อมีไม่เกิน 2 รายการ)
+        const defaultReqOpen = cls.needsAction || (!cls.isDoneOrCancelled && nonDoneCount <= 2);
+
+        // ข้อความสรุปสั้น 1 บรรทัดบนหัวแถวคำขอ
+        const realItemList = (h.items || []).filter(it => it && it.name && it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#');
+        const shortObj = String(h.objective || '').trim() || (realItemList[0] ? realItemList[0].name : 'รายการเบิกจ่าย');
+        const itemCountTag = realItemList.length > 0 ? `<span style="color:#64748b; font-size:0.78rem;">(${realItemList.length} รายการ)</span>` : '';
+
+        // ปุ่มดำเนินการด่วนบนแถวสรุป 1 บรรทัด (กดได้ทันทีไม่ต้องกาง!)
+        let quickActionBtn = '';
+        if (cls.isOwnerWait) {
+          quickActionBtn = `<button type="button" onclick="event.stopPropagation(); actionProjectOwnerApproval('${h.reqId}', 'approve')" style="background:#27ae60; color:#fff; border:none; padding:5px 10px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.78rem; font-weight:700;"><i class="fas fa-check"></i> รับทราบ/อนุมัติ</button>`;
+        } else if (cls.isReturned || cls.isDraft) {
+          quickActionBtn = `<button type="button" onclick="event.stopPropagation(); openEditDisbursementForm('${h.reqId}', '${proj.id}', '${safeName}', ${proj.budget}, ${remaining}, '${safeSection}')" style="background:#e74c3c; color:#fff; border:none; padding:5px 10px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.78rem; font-weight:700;"><i class="fas fa-edit"></i> แก้ไขคำขอ</button>`;
+        } else if (cls.isWaitBill && h.reconStatus === 'รอแนบบิล') {
+          quickActionBtn = `<button type="button" onclick="event.stopPropagation(); openBillPopup('${h.reqId}', '${safeProjName}', ${displayTotal}, '${safeItems}')" style="background:#f39c12; color:#fff; border:none; padding:5px 10px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.78rem; font-weight:700;"><i class="fas fa-camera"></i> แนบบิล</button>`;
+        } else if (h.reconStatus === 'รอกระทบยอด' && !cls.isCancelled) {
+          quickActionBtn = `<button type="button" onclick="event.stopPropagation(); openBillPopup('${h.reqId}', '${safeProjName}', ${displayTotal}, '${safeItems}')" style="background:#3498db; color:#fff; border:none; padding:5px 10px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.78rem; font-weight:700;"><i class="fas fa-plus-circle"></i> แนบเพิ่ม</button>`;
+        } else if (!cls.isCancelled) {
+          quickActionBtn = `<button type="button" onclick="event.stopPropagation(); printDisbursementDocument('${h.reqId}')" style="background:#fff; color:#c0392b; border:1px solid #f5b7b1; padding:4px 9px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.76rem; font-weight:600;"><i class="fas fa-print"></i> ผง.2</button>`;
+        }
+
+        // รายละเอียดเต็ม (อยู่ด้านใน req-detail-...)
+        let statusBg = '#95a5a6';
+        if (h.status.includes('รอ')) statusBg = '#f39c12';
+        if (h.status.includes('ผ่าน')) statusBg = '#3498db';
+        if (h.status.includes('อนุมัติ')) statusBg = '#27ae60';
+        if (h.status.includes('ส่งกลับแก้ไข')) statusBg = '#e74c3c';
+        if (h.status === 'แบบร่าง') statusBg = '#7f8c8d';
+
+        let metaParts = [];
+        let procTxt = [h.actionType, h.itemCategory].filter(Boolean).join(' ');
+        if (procTxt) metaParts.push(`<span><b>ลักษณะ:</b> ${escDisbHtml_(procTxt)}</span>`);
+        if (h.objective) metaParts.push(`<span><b>เพื่อ:</b> ${escDisbHtml_(h.objective)}</span>`);
+        let metaSummaryHtml = metaParts.length > 0
+          ? `<div style="margin-bottom:8px; padding:6px 10px; background:#f5eef8; border-left:3px solid #8e44ad; border-radius:4px; font-size:0.8rem; color:#4a235a; display:flex; flex-wrap:wrap; gap:6px 14px;">${metaParts.join('')}</div>`
+          : '';
+
+        let c1Txt = String(h.comm1 || '').trim();
+        let c2Txt = String(h.comm2 || '').trim();
+        let c3Txt = String(h.comm3 || '').trim();
+        let commBadges = [];
+        if (c1Txt && c1Txt !== '-') commBadges.push(`<span style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:1px solid #aed6f1; border-radius:14px; padding:2px 9px; font-size:0.78rem; color:#1b4f72;"><span style="background:#2980b9; color:#fff; font-size:0.68rem; font-weight:bold; padding:0 5px; border-radius:8px;">ประธาน</span><b>${escDisbHtml_(c1Txt)}</b></span>`);
+        if (c2Txt && c2Txt !== '-') commBadges.push(`<span style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:1px solid #d5dbdb; border-radius:14px; padding:2px 9px; font-size:0.78rem; color:#2c3e50;"><span style="background:#7f8c8d; color:#fff; font-size:0.68rem; font-weight:bold; padding:0 5px; border-radius:8px;">กรรมการ 1</span>${escDisbHtml_(c2Txt)}</span>`);
+        if (c3Txt && c3Txt !== '-') commBadges.push(`<span style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:1px solid #d5dbdb; border-radius:14px; padding:2px 9px; font-size:0.78rem; color:#2c3e50;"><span style="background:#7f8c8d; color:#fff; font-size:0.68rem; font-weight:bold; padding:0 5px; border-radius:8px;">กรรมการ 2</span>${escDisbHtml_(c3Txt)}</span>`);
+        let committeeBoxHtml = `
+          <div style="margin-top:8px; padding:7px 10px; background:#f4f9fd; border:1px solid #d6eaf8; border-left:3px solid #2980b9; border-radius:6px;">
+            <div style="font-size:0.76rem; font-weight:bold; color:#1f618d; margin-bottom:4px;"><i class="fas fa-users"></i> คณะกรรมการตรวจรับพัสดุ:</div>
+            ${commBadges.length > 0 ? `<div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">${commBadges.join('')}</div>` : `<div style="font-size:0.78rem; color:#95a5a6; font-style:italic;">- ไม่ได้ระบุรายชื่อกรรมการตรวจรับ -</div>`}
+          </div>`;
+
+        let itemsHtml = `<div style="background:#fff; padding:10px; border-radius:6px; border:1px solid #e2e8f0; font-size:0.83rem;">
+          ${metaSummaryHtml}
+          <strong style="color:#64748b; display:block; margin-bottom:4px;"><i class="fas fa-box-open"></i> รายการที่ขอจัดซื้อ/จัดจ้าง:</strong>
+          <ul style="margin:0; padding-left:18px; color:#475569; line-height:1.55;">`;
+        if (h.items && h.items.length > 0) {
+          h.items.forEach(it => {
+            if (it.name === '#SYS_VAT#') {
+              itemsHtml += `<li style="color:#e67e22;">ภาษีมูลค่าเพิ่ม (VAT) = <b>${Number(it.price || 0).toLocaleString()}</b> บ.</li>`;
+              return;
+            }
+            if (it.name === '#SYS_SHIPPING#') return;
+            let lineTotal = Number(it.qty) * Number(it.price);
+            let isStrike = (it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว');
+            let stTag = it.status === 'ยกเลิก'
+              ? ' <span style="background:#fdedec; color:#c0392b; font-size:0.7rem; padding:1px 5px; border-radius:4px;">ไม่ได้ซื้อ</span>'
+              : (it.status === 'แจงย่อยแล้ว'
+                  ? ' <span style="background:#ebf5fb; color:#2471a3; font-size:0.7rem; padding:1px 5px; border-radius:4px;">แจงย่อยแล้ว</span>'
+                  : (it.status === 'เพิ่มเติม'
+                      ? ' <span style="background:#fef9e7; color:#b7950b; border:1px solid #f7dc6f; font-size:0.7rem; padding:0 5px; border-radius:4px;">เพิ่มเติม</span>'
+                      : ''));
+            itemsHtml += `<li style="${isStrike ? 'text-decoration:line-through; color:#94a3b8;' : ''}">${escDisbHtml_(it.name)} — ${it.qty} ${escDisbHtml_(it.unit)} (หน่วยละ ${Number(it.price).toLocaleString()} บ.) = <b style="color:${isStrike ? '#94a3b8' : '#c0392b'};">${lineTotal.toLocaleString()}</b> บ.${stTag}</li>`;
+          });
+        } else {
+          itemsHtml += h.isOldSystem
+            ? `<li style="color:#7f8c8d; list-style-type:none;"><i class="fas fa-info-circle"></i> ${escDisbHtml_(h.objective || '-')}</li>`
+            : `<li style="color:#e74c3c;">ไม่พบรายละเอียดรายการ</li>`;
+        }
+        itemsHtml += `</ul>${committeeBoxHtml}</div>`;
+
+        // ปุ่มจัดการชุดเต็มด้านในกล่องรายละเอียด
+        let printBtnHtml = `<button type="button" onclick="printDisbursementDocument('${h.reqId}')" style="background:#e74c3c; color:white; border:none; padding:6px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:bold; font-size:0.8rem; width:100%;"><i class="fas fa-print"></i> พิมพ์ ผง.2</button>`;
+        let fullActionBtns = '';
+        if (cls.isOwnerWait) {
+          fullActionBtns = `
+            <button type="button" onclick="actionProjectOwnerApproval('${h.reqId}', 'approve')" style="background:#27ae60; color:#fff; border:none; padding:7px 14px; border-radius:6px; cursor:pointer; font-weight:bold; font-family:'Kanit'; width:100%;"><i class="fas fa-check-circle"></i> อนุมัติเบิก</button>
+            <button type="button" onclick="actionProjectOwnerApproval('${h.reqId}', 'return')" style="background:#fff; color:#e74c3c; border:1px solid #e74c3c; padding:6px 14px; border-radius:6px; cursor:pointer; font-weight:bold; font-family:'Kanit'; width:100%;"><i class="fas fa-undo"></i> ตีกลับให้แก้</button>
+            ${printBtnHtml}`;
+        } else if (cls.isReturned || cls.isDraft) {
+          fullActionBtns = `
+            <button type="button" onclick="openEditDisbursementForm('${h.reqId}', '${proj.id}', '${safeName}', ${proj.budget}, ${remaining}, '${safeSection}')" style="background:#e74c3c; color:#fff; border:none; padding:7px 14px; border-radius:6px; cursor:pointer; font-weight:bold; font-family:'Kanit'; width:100%;"><i class="fas fa-edit"></i> แก้ไขคำขอ</button>
+            ${printBtnHtml}`;
+        } else if (h.reconStatus === 'รอแนบบิล' && h.status.includes('อนุมัติเบิกจ่าย')) {
+          fullActionBtns = `
+            <button type="button" onclick="openBillPopup('${h.reqId}', '${safeProjName}', ${displayTotal}, '${safeItems}')" style="background:#f39c12; color:#fff; border:none; padding:7px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:bold; width:100%;"><i class="fas fa-upload"></i> แนบบิลครั้งแรก</button>
+            ${printBtnHtml}`;
+        } else if (h.reconStatus === 'รอกระทบยอด' && !cls.isCancelled) {
+          fullActionBtns = `
+            <button type="button" onclick="openBillPopup('${h.reqId}', '${safeProjName}', ${displayTotal}, '${safeItems}')" style="background:#3498db; color:#fff; border:none; padding:6px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:bold; font-size:0.82rem; width:100%;"><i class="fas fa-plus-circle"></i> แนบบิลเพิ่ม</button>
+            <button type="button" onclick="openEditBillsPopup('${h.reqId}', '${safeProjName}', '${safeItems}')" style="background:#8e44ad; color:#fff; border:none; padding:6px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:bold; font-size:0.82rem; width:100%;"><i class="fas fa-edit"></i> แก้ไขบิลที่แนบ</button>
+            <button type="button" onclick="revokeBills('${h.reqId}')" style="background:#fff; color:#e74c3c; border:1px solid #e74c3c; padding:5px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.78rem; width:100%;"><i class="fas fa-undo"></i> ล้างบิลเก่าทิ้ง</button>
+            ${printBtnHtml}`;
+        } else if (cls.isCancelled) {
+          fullActionBtns = `<div style="text-align:center; color:#e74c3c; font-size:0.82rem; font-weight:bold;"><i class="fas fa-ban"></i> ยกเลิกรายการแล้ว</div>`;
+        } else if (cls.isApproved) {
+          fullActionBtns = `<div style="text-align:center; color:#27ae60; font-size:0.82rem; font-weight:bold;"><i class="fas fa-check-circle"></i> อนุมัติแล้ว</div>${printBtnHtml}`;
+        } else {
+          fullActionBtns = `
+            <button type="button" onclick="openRecallDisbModal('${h.reqId}')" style="background:#fff; color:#e67e22; border:1px solid #e67e22; padding:6px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:bold; font-size:0.8rem; width:100%;"><i class="fas fa-undo-alt"></i> ระงับ / ดึงเรื่องกลับ</button>
+            ${printBtnHtml}`;
+        }
+
+        const statusBarHtml = generateStatusStepper(h.status);
+        const clearanceBarHtml = (typeof generateClearanceStepper === 'function')
+          ? generateClearanceStepper(h.status, h.reconStatus, h.supplyDocStatus, h.actualAmount)
+          : '';
+
+        const rowBg = cls.isCancelled ? '#fdf7f7' : (cls.isReconDone ? '#f8fafc' : (cls.needsAction ? '#fffdf8' : '#ffffff'));
+        const rowBorder = cls.isReturned || cls.isOwnerWait ? '#f5b7b1' : (cls.isWaitBill ? '#fad7a1' : '#e2e8f0');
+
+        return `
+          <div style="border:1px solid ${rowBorder}; border-radius:9px; margin-bottom:8px; background:${rowBg}; overflow:hidden;">
+            <!-- แถวสรุป 1 บรรทัดของแต่ละ ผง.2 (คลิกเพื่อกาง/ย่อรายละเอียด) -->
+            <div onclick="toggleDisbReqDetail('${reqDomId}', this.querySelector('.disb-req-tbtn'))" style="padding:10px 12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; cursor:pointer;">
+              <div style="flex:1; min-width:240px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span style="font-weight:700; color:${cls.isCancelled ? '#94a3b8' : '#1f618d'}; font-size:0.9rem; white-space:nowrap;">${escDisbHtml_(h.reqId)}</span>
+                <span style="font-size:0.84rem; color:${cls.isDoneOrCancelled ? '#64748b' : '#1e293b'}; font-weight:${cls.needsAction ? '600' : '400'}; ${cls.isCancelled ? 'text-decoration:line-through;' : ''}">${escDisbHtml_(shortObj)}</span>
+                ${itemCountTag}
+                <span style="font-size:0.74rem; color:#94a3b8; white-space:nowrap;"><i class="far fa-clock"></i> ${escDisbHtml_(h.timestamp || '-')}</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span style="font-weight:700; color:${cls.isCancelled ? '#94a3b8' : '#c0392b'}; font-size:0.96rem; white-space:nowrap;">${displayTotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ฿</span>
+                <span style="background:${cls.badgeBg}; color:#fff; padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:700; white-space:nowrap;">${escDisbHtml_(cls.badgeText)}</span>
+                ${quickActionBtn}
+                <button type="button" class="disb-req-tbtn" onclick="event.stopPropagation(); toggleDisbReqDetail('${reqDomId}', this)" style="background:${defaultReqOpen ? '#f5eef8' : '#f8fafc'}; color:${defaultReqOpen ? '#6c3483' : '#475569'}; border:1px solid #cbd5e1; padding:4px 9px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.75rem; font-weight:600; white-space:nowrap;">
+                  <i class="fas fa-chevron-${defaultReqOpen ? 'up' : 'down'}"></i> ${defaultReqOpen ? 'ย่อ' : 'รายละเอียด'}
+                </button>
+              </div>
+            </div>
+
+            <!-- กล่องรายละเอียดเต็ม (ไทม์ไลน์ 2 ช่วง + รายการพัสดุ + คณะกรรมการ + ปุ่มทั้งหมด) -->
+            <div id="${reqDomId}" style="display:${defaultReqOpen ? 'block' : 'none'}; padding:12px; border-top:1px dashed #dce1e7; background:#fcfdff;">
+              <div style="margin-bottom:12px; background:#fff; padding:10px 12px; border-radius:8px; border:1px dashed #d9e2ec;">
+                <div style="text-align:center; font-size:0.82rem; color:#34495e; font-weight:bold; margin-bottom:4px;">
+                  ช่วงที่ 1 — ขออนุมัติ ผง.2: <span style="color:${statusBg};">${escDisbHtml_(h.status)}</span>
+                </div>
+                ${statusBarHtml}
+                ${clearanceBarHtml}
+              </div>
+              <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:flex-start;">
+                <div style="flex:3; min-width:260px;">${itemsHtml}</div>
+                <div style="flex:1; min-width:155px; display:flex; flex-direction:column; gap:6px;">${fullActionBtns}</div>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
     }
 
-    html += `</tbody></table></div></div>`;
+    const toggleLabel = projHistory.length > 0
+      ? (isExpanded ? `ซ่อนประวัติ ผง.2 (${projHistory.length} รายการ)` : `ดูประวัติ ผง.2 (${projHistory.length} รายการ)`)
+      : (isExpanded ? 'ซ่อนรายละเอียด' : 'ดูรายละเอียด (ยังไม่มีคำขอ)');
+
+    html += `
+    <div style="background:${cardBg}; border:${cardBorder}; border-left:${leftAccent}; border-radius:10px; margin-bottom:12px; overflow:hidden; box-shadow:0 2px 6px rgba(15,23,42,0.05); font-family:'Kanit', sans-serif; ${isPendingAmend ? 'opacity:0.92;' : ''}">
+      <!-- 🌟 แถวที่ 1: หัวโครงการ + ป้ายงานด่วน + ปุ่มสร้างคำขอเบิก -->
+      <div onclick="toggleHistory('hist-${proj.id}', document.getElementById('disb-toggle-btn-${proj.id}'))" style="padding:12px 16px 8px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; cursor:pointer;">
+        <div style="flex:1; min-width:250px; display:flex; align-items:center; flex-wrap:wrap; gap:7px;">
+          <span style="background:#eef2f7; color:#334155; font-size:0.76rem; font-weight:700; padding:2px 7px; border-radius:6px;">${escDisbHtml_(proj.id)}</span>
+          <span style="font-size:1.02rem; font-weight:700; color:#1e293b;">${escDisbHtml_(proj.name)}</span>
+          ${centralTag} ${amendTag} ${singleSourceTag}
+        </div>
+        <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+          ${urgentBadges.join('')}
+          ${createBtnHtml}
+        </div>
+      </div>
+
+      <!-- 🌟 แถวที่ 2: แถบสรุปงบแบบกะทัดรัด (Progress Bar + ตัวเลข 3 ช่อง + ปุ่มกางประวัติ) -->
+      <div onclick="toggleHistory('hist-${proj.id}', document.getElementById('disb-toggle-btn-${proj.id}'))" style="padding:8px 16px 11px 16px; background:#f8fafc; border-top:1px solid #eef2f7; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; cursor:pointer;">
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:14px; font-size:0.84rem; flex:1; min-width:260px;">
+          <div style="display:flex; align-items:center; gap:7px; min-width:130px;">
+            <div style="width:76px; height:7px; background:#e2e8f0; border-radius:10px; overflow:hidden;">
+              <div style="width:${pctUsed}%; height:100%; background:${barColor}; border-radius:10px;"></div>
+            </div>
+            <span style="font-size:0.75rem; color:#64748b; font-weight:600;">${pctUsed}%</span>
+          </div>
+          <span style="color:#475569;">จัดสรร: <b style="color:#1e293b;">${allocated.toLocaleString()}</b></span>
+          <span style="color:#475569;">เบิกแล้ว: <b style="color:#e74c3c;">${spentForDisplay.toLocaleString()}</b></span>
+          <span style="color:#475569;">คงเหลือ: <b style="color:${remaining < 0 ? '#e74c3c' : '#1e8449'}; font-size:0.94rem;">${remaining.toLocaleString()} บ.</b></span>
+        </div>
+        <button type="button" id="disb-toggle-btn-${proj.id}" data-count="${projHistory.length}" onclick="event.stopPropagation(); toggleHistory('hist-${proj.id}', this)" style="background:${isExpanded ? '#f5eef8' : '#fff'}; color:${isExpanded ? '#6c3483' : '#334155'}; border:1px solid ${isExpanded ? '#bb8fce' : '#cbd5e1'}; padding:5px 12px; border-radius:18px; cursor:pointer; font-family:'Kanit'; font-size:0.8rem; font-weight:600; white-space:nowrap;">
+          <i class="fas fa-chevron-${isExpanded ? 'up' : 'down'}"></i> ${toggleLabel}
+        </button>
+      </div>
+      ${amendBannerHtml}
+
+      <!-- 🌟 พื้นที่พับเก็บ (Default = ย่อไว้) -->
+      <div id="hist-${proj.id}" class="disb-proj-body" data-pid="${escDisbHtml_(proj.id)}" style="display:${isExpanded ? 'block' : 'none'}; padding:14px 16px; border-top:1px solid #e2e8f0; background:#fff;">
+        ${fundingBreakdownHtml}
+        ${typeof buildProjectClearanceSummaryBar === 'function' ? `<div style="margin-bottom:12px; border-radius:8px; overflow:hidden; border:1px solid #e2e8f0;">${buildProjectClearanceSummaryBar(projHistory, allocated)}</div>` : ''}
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <h4 style="margin:0; color:#334155; font-size:0.92rem;"><i class="fas fa-history" style="color:#8e44ad;"></i> ประวัติคำขอเบิกจ่าย ผง.2 (${projHistory.length} รายการ)</h4>
+        </div>
+        ${historyItemsHtml}
+      </div>
+    </div>`;
   });
 
   container.innerHTML = html;
-}
-
-
-
-function toggleHistory(elementId, btnElement) {
-  const el = document.getElementById(elementId);
-  const icon = btnElement.querySelector('i');
-
-  if (el.style.display === 'none') {
-     el.style.display = 'block';
-     if (icon) {
-         icon.classList.remove('fa-chevron-down');
-         icon.classList.add('fa-chevron-up');
-     }
-  } else {
-     el.style.display = 'none';
-     if (icon) {
-         icon.classList.remove('fa-chevron-up');
-         icon.classList.add('fa-chevron-down');
-     }
-  }
 }
 
 // 🌟 อัปเดตฟังก์ชันตอนกดสร้างคำขอใหม่
