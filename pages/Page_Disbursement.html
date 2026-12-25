@@ -144,8 +144,9 @@
             <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #ecf0f1; padding-bottom:5px; margin-bottom:15px; flex-wrap: wrap; gap: 10px;">
               <h4 style="color:#2c3e50; margin:0;"><i class="fas fa-shopping-cart"></i> รายการจัดซื้อ/จัดจ้าง</h4>
               
-              <!-- 🌟 กลุ่มปุ่มจัดการรายการ (รวมปุ่มใหม่และปุ่มเพิ่มรายการเข้าด้วยกัน) 🌟 -->
-              <div style="display: flex; gap: 8px;">
+              <!-- 🌟 กลุ่มปุ่มจัดการรายการ (รวมตัวช่วยค่าอาหาร/เบรก + Excel + เพิ่มรายการ) 🌟 -->
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" onclick="openDisbMealHelper()" style="background:linear-gradient(135deg, #e67e22, #d35400); color:white; border:none; padding:5px 12px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-size:0.85rem; font-weight:600; box-shadow:0 2px 4px rgba(211,84,0,0.22);" title="ตัวช่วยคำนวณค่าอาหารกลางวัน/อาหารว่าง (คน × มื้อ × ราคาต่อมื้อ) รวมเป็น 1 บรรทัด"><i class="fas fa-utensils"></i> เพิ่มค่าอาหาร/เบรก</button>
                 <button type="button" onclick="downloadDisbTemplate()" style="background:#f39c12; color:white; border:none; padding:5px 12px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-size:0.85rem;"><i class="fas fa-file-download"></i> โหลดฟอร์ม Excel</button>
                 <button type="button" onclick="document.getElementById('import-excel-file').click()" style="background:#3498db; color:white; border:none; padding:5px 12px; border-radius:4px; cursor:pointer; font-family:'Kanit'; font-size:0.85rem;"><i class="fas fa-file-upload"></i> นำเข้าจาก Excel</button>
                 <input type="file" id="import-excel-file" accept=".xlsx, .xls" style="display:none;" onchange="handleImportDisbExcel(event)">
@@ -158,11 +159,12 @@
             <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
               <thead>
                 <tr style="background:#f4f6f8; text-align:left;">
-                  <th style="padding:8px; border-bottom:1px solid #ddd; width:45%;">รายการ (ระบุรายละเอียดให้ชัดเจน เช่น ยี่ห้อ รุ่น)</th>
-                  <th style="padding:8px; border-bottom:1px solid #ddd; width:15%; text-align:center;">จำนวน</th>
-                  <th style="padding:8px; border-bottom:1px solid #ddd; width:15%;">หน่วยนับ</th>
-                  <th style="padding:8px; border-bottom:1px solid #ddd; width:15%; text-align:right;">ราคา/หน่วย</th>
-                  <th style="padding:8px; border-bottom:1px solid #ddd; width:10%; text-align:center;">ลบ</th>
+                  <th style="padding:8px; border-bottom:1px solid #ddd; width:38%;">รายการ (ระบุรายละเอียดให้ชัดเจน เช่น ยี่ห้อ รุ่น)</th>
+                  <th style="padding:8px; border-bottom:1px solid #ddd; width:11%; text-align:center;">จำนวน</th>
+                  <th style="padding:8px; border-bottom:1px solid #ddd; width:12%;">หน่วยนับ</th>
+                  <th style="padding:8px; border-bottom:1px solid #ddd; width:14%; text-align:right;">ราคา/หน่วย</th>
+                  <th style="padding:8px; border-bottom:1px solid #ddd; width:16%; text-align:right; color:#c0392b;">รวม (บาท)</th>
+                  <th style="padding:8px; border-bottom:1px solid #ddd; width:9%; text-align:center;">ลบ</th>
                 </tr>
               </thead>
               <tbody id="disb-items-tbody"></tbody>
@@ -949,10 +951,10 @@ function addDisbursementItemRow() {
   if (!document.getElementById('unit-list')) {
       const dataList = document.createElement('datalist');
       dataList.id = 'unit-list';
-      // คุณครูสามารถพิมพ์เพิ่ม/ลด คำแนะนำในนี้ได้ตามสบายเลยครับ
       dataList.innerHTML = `
           <option value="ชิ้น"><option value="อัน"><option value="เครื่อง"><option value="ชุด">
-          <option value="กล่อง"><option value="แพ็ค"><option value="ห่อ"><option value="ซอง">
+          <option value="กล่อง"><option value="ที่"><option value="มื้อ"><option value="คน">
+          <option value="แพ็ค"><option value="ห่อ"><option value="ซอง"><option value="รายการ">
           <option value="ม้วน"><option value="เล่ม"><option value="แผ่น"><option value="ใบ">
           <option value="ถัง"><option value="แกลลอน"><option value="กระป๋อง"><option value="ถุง">
           <option value="กระสอบ"><option value="เส้น"><option value="ท่อน"><option value="บาน">
@@ -964,50 +966,55 @@ function addDisbursementItemRow() {
   }
 
   const tr = document.createElement('tr');
-  // 🌟 อัปเกรดช่อง Input ทั้ง 4 ช่องให้ฉลาดขึ้น
+  tr.style.borderBottom = '1px dashed #ecf0f1';
   tr.innerHTML = `
     <td style="padding:5px;">
-      <input type="text" class="item-name" placeholder="ระบุชื่อรายการ" style="width:100%; padding:6px; border:1px solid #ccc; font-family:'Kanit'; border-radius:4px;">
+      <input type="text" class="item-name" placeholder="ระบุชื่อรายการ" style="width:100%; padding:6px; border:1px solid #ccc; font-family:'Kanit'; border-radius:4px; box-sizing:border-box;">
     </td>
     <td style="padding:5px;">
-      <!-- 🌟 บังคับตัวเลข: ถ้าพิมพ์ตัวหนังสือ ระบบจะลบทิ้งทันที (รองรับจุดทศนิยม) -->
       <input type="text" class="item-qty" value="1" placeholder="จำนวน" 
              oninput="this.value = this.value.replace(/[^0-9.]/g, ''); calculateDisbursementTotal();" 
-             style="width:100%; padding:6px; text-align:center; border:1px solid #ccc; font-family:'Kanit'; border-radius:4px; background:#fffdf5;">
+             style="width:100%; padding:6px; text-align:center; border:1px solid #ccc; font-family:'Kanit'; border-radius:4px; background:#fffdf5; box-sizing:border-box;">
     </td>
     <td style="padding:5px;">
-      <!-- 🌟 ช่องสมาร์ทเซิร์ช: ผูกกับ unit-list ที่เราสร้างไว้ข้างบน -->
       <input type="text" class="item-unit" list="unit-list" placeholder="เช่น ชิ้น, ชุด" 
-             style="width:100%; padding:6px; border:1px solid #ccc; font-family:'Kanit'; border-radius:4px;">
+             style="width:100%; padding:6px; border:1px solid #ccc; font-family:'Kanit'; border-radius:4px; box-sizing:border-box;">
     </td>
     <td style="padding:5px;">
-      <!-- 🌟 บังคับตัวเลข: เช่นเดียวกับช่องจำนวน -->
       <input type="text" class="item-price" value="0" placeholder="ราคา/หน่วย"
              oninput="this.value = this.value.replace(/[^0-9.]/g, ''); calculateDisbursementTotal();" 
-             style="width:100%; padding:6px; text-align:right; border:1px solid #ccc; font-family:'Kanit'; border-radius:4px; background:#fffdf5;">
+             style="width:100%; padding:6px; text-align:right; border:1px solid #ccc; font-family:'Kanit'; border-radius:4px; background:#fffdf5; box-sizing:border-box;">
     </td>
+    <td class="item-line-total" style="padding:5px 8px; text-align:right; font-weight:bold; color:#c0392b; white-space:nowrap;">0.00</td>
     <td style="padding:5px; text-align:center;">
-      <button type="button" onclick="this.parentElement.parentElement.remove(); calculateDisbursementTotal();" style="background:#e74c3c; color:white; border:none; border-radius:4px; cursor:pointer; padding:6px 10px; transition:0.2s;"><i class="fas fa-trash"></i></button>
+      <button type="button" onclick="this.closest('tr').remove(); calculateDisbursementTotal();" style="background:#e74c3c; color:white; border:none; border-radius:4px; cursor:pointer; padding:6px 10px; transition:0.2s;" title="ลบรายการนี้"><i class="fas fa-trash"></i></button>
     </td>
   `;
   tbody.appendChild(tr);
 }
 
 function calculateDisbursementTotal() {
-  const qtys = document.querySelectorAll('.item-qty');
-  const prices = document.querySelectorAll('.item-price');
+  const rows = document.querySelectorAll('#disb-items-tbody tr');
   let subtotal = 0;
-  
-  for(let i=0; i<qtys.length; i++) { 
-    subtotal += ((Number(qtys[i].value)||0) * (Number(prices[i].value)||0)); 
-  }
-  
+
+  rows.forEach(tr => {
+    const qty = Number(tr.querySelector('.item-qty')?.value) || 0;
+    const price = Number(tr.querySelector('.item-price')?.value) || 0;
+    const lineTotal = Number((qty * price).toFixed(2));
+    subtotal += lineTotal;
+    const lineEl = tr.querySelector('.item-line-total');
+    if (lineEl) {
+      lineEl.innerText = lineTotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+  });
+  subtotal = Number(subtotal.toFixed(2));
+
   const vat = Number(document.getElementById('disb-vat').value) || 0;
-  const grandTotal = subtotal + vat;
-  
-  document.getElementById('disb-subtotal').innerText = subtotal.toLocaleString('th-TH', {minimumFractionDigits: 2});
-  document.getElementById('disb-grandtotal').innerText = grandTotal.toLocaleString('th-TH', {minimumFractionDigits: 2});
-  
+  const grandTotal = Number((subtotal + vat).toFixed(2));
+
+  document.getElementById('disb-subtotal').innerText = subtotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  document.getElementById('disb-grandtotal').innerText = grandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
   const hasExtraComm = (document.getElementById('comm-2')?.value.trim() || '') !== '' || (document.getElementById('comm-3')?.value.trim() || '') !== '';
   if (grandTotal > 10000 || hasExtraComm) {
     document.getElementById('comm-2-container').style.display = 'block'; 
@@ -1020,6 +1027,184 @@ function calculateDisbursementTotal() {
   }
 
   if (typeof updateSentencePreview === 'function') updateSentencePreview();
+}
+
+// ==========================================
+// 🍱 ตัวช่วยเพิ่มรายการค่าอาหาร / อาหารว่าง (ยึดร้านเดียว 1 บรรทัด: คน × มื้อ × ราคาต่อคนต่อมื้อ)
+// ==========================================
+function openDisbMealHelper() {
+  Swal.fire({
+    title: '<span style="color:#d35400;"><i class="fas fa-utensils"></i> เพิ่มค่าอาหาร / อาหารว่าง (ผง.2)</span>',
+    width: 560,
+    showCancelButton: true,
+    confirmButtonText: '<i class="fas fa-plus-circle"></i> เพิ่มลงตารางรายการ',
+    cancelButtonText: 'ยกเลิก',
+    confirmButtonColor: '#e67e22',
+    cancelButtonColor: '#95a5a6',
+    customClass: { container: 'kanit-font' },
+    html: `
+      <div style="text-align:left; font-size:0.88rem; color:#334155;">
+        <div style="background:#fff3e0; border-left:4px solid #f39c12; padding:9px 11px; border-radius:6px; margin-bottom:12px; font-size:0.82rem; color:#7e5109; line-height:1.45;">
+          ระบบจะคำนวณ <b>จำนวนคน × จำนวนมื้อ</b> เป็นจำนวนรวม และยึด <b>ราคา/คน/มื้อ</b> เป็นราคาต่อหน่วย (รวมเป็น 1 บรรทัดสำหรับร้านเดียว เพื่อไม่ให้เกิดการแบ่งซื้อแบ่งจ้าง)
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+          <div>
+            <label style="display:block; font-weight:700; font-size:0.82rem; margin-bottom:4px;">ประเภทค่าอาหาร <span style="color:red;">*</span></label>
+            <select id="mh-type" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-family:'Kanit'; font-size:0.88rem; box-sizing:border-box;">
+              <option value="ค่าอาหารว่างและเครื่องดื่ม">ค่าอาหารว่างและเครื่องดื่ม</option>
+              <option value="ค่าอาหารกลางวัน">ค่าอาหารกลางวัน</option>
+              <option value="ค่าอาหารเช้า">ค่าอาหารเช้า</option>
+              <option value="ค่าอาหารเย็น">ค่าอาหารเย็น</option>
+              <option value="ค่าอาหารและเครื่องดื่ม">ค่าอาหารและเครื่องดื่ม</option>
+              <option value="__custom__">อื่นๆ (พิมพ์เอง...)</option>
+            </select>
+            <input type="text" id="mh-type-custom" placeholder="พิมพ์ชื่อประเภทค่าอาหาร..." style="display:none; width:100%; margin-top:6px; padding:7px 8px; border:1px solid #e67e22; border-radius:6px; font-family:'Kanit'; font-size:0.86rem; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="display:block; font-weight:700; font-size:0.82rem; margin-bottom:4px;">กลุ่มเป้าหมาย</label>
+            <select id="mh-target" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-family:'Kanit'; font-size:0.88rem; box-sizing:border-box;">
+              <option value="นักเรียน">นักเรียน</option>
+              <option value="ครูและบุคลากร">ครูและบุคลากร</option>
+              <option value="วิทยากร">วิทยากร</option>
+              <option value="ผู้เข้าร่วมกิจกรรม">ผู้เข้าร่วมกิจกรรม</option>
+              <option value="">ไม่ระบุกลุ่ม</option>
+              <option value="__custom__">อื่นๆ (พิมพ์เอง...)</option>
+            </select>
+            <input type="text" id="mh-target-custom" placeholder="พิมพ์กลุ่มเป้าหมาย..." style="display:none; width:100%; margin-top:6px; padding:7px 8px; border:1px solid #e67e22; border-radius:6px; font-family:'Kanit'; font-size:0.86rem; box-sizing:border-box;">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1.25fr 0.85fr; gap:8px; margin-bottom:6px;">
+          <div>
+            <label style="display:block; font-weight:700; font-size:0.8rem; margin-bottom:4px;">จำนวน (คน) <span style="color:red;">*</span></label>
+            <input type="number" id="mh-people" min="1" step="1" placeholder="เช่น 192" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-family:'Kanit'; font-size:0.92rem; text-align:center; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="display:block; font-weight:700; font-size:0.8rem; margin-bottom:4px;">จำนวน (มื้อ) <span style="color:red;">*</span></label>
+            <input type="number" id="mh-meals" min="1" step="1" value="1" placeholder="เช่น 5" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-family:'Kanit'; font-size:0.92rem; text-align:center; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="display:block; font-weight:700; font-size:0.8rem; margin-bottom:4px;">ราคา/คน/มื้อ (฿) <span style="color:red;">*</span></label>
+            <input type="number" id="mh-price" min="0" step="0.01" placeholder="ตามที่ตกลงการเงิน" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-family:'Kanit'; font-size:0.92rem; text-align:right; font-weight:700; color:#d35400; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="display:block; font-weight:700; font-size:0.8rem; margin-bottom:4px;">หน่วยนับ</label>
+            <select id="mh-unit" style="width:100%; padding:8px 4px; border:1px solid #cbd5e1; border-radius:6px; font-family:'Kanit'; font-size:0.86rem; box-sizing:border-box;">
+              <option value="ชุด">ชุด</option>
+              <option value="กล่อง">กล่อง</option>
+              <option value="ที่">ที่</option>
+            </select>
+          </div>
+        </div>
+        <div style="font-size:0.76rem; color:#64748b; margin-bottom:12px;">
+          * ระบุเรตราคา/คน/มื้อ ตามที่ตกลงกับหัวหน้างานการเงิน (พิจารณาตามการจัดในสถานที่/นอกสถานที่)
+        </div>
+
+        <div id="mh-preview-box" style="background:#f8fafc; border:1.5px dashed #cbd5e1; border-radius:8px; padding:10px 12px; font-size:0.84rem; color:#475569;">
+          กรอกจำนวนคน จำนวนมื้อ และราคาต่อมื้อ เพื่อดูตัวอย่างบรรทัดที่จะเพิ่มลงตาราง ผง.2
+        </div>
+      </div>
+    `,
+    didOpen: () => {
+      const elType = document.getElementById('mh-type');
+      const elTypeC = document.getElementById('mh-type-custom');
+      const elTgt = document.getElementById('mh-target');
+      const elTgtC = document.getElementById('mh-target-custom');
+      const elPpl = document.getElementById('mh-people');
+      const elMeals = document.getElementById('mh-meals');
+      const elPrice = document.getElementById('mh-price');
+      const elUnit = document.getElementById('mh-unit');
+      const elPrev = document.getElementById('mh-preview-box');
+
+      const updatePrev = () => {
+        elTypeC.style.display = elType.value === '__custom__' ? 'block' : 'none';
+        elTgtC.style.display = elTgt.value === '__custom__' ? 'block' : 'none';
+
+        const mealType = (elType.value === '__custom__' ? elTypeC.value : elType.value).trim();
+        const target = (elTgt.value === '__custom__' ? elTgtC.value : elTgt.value).trim();
+        const people = parseInt(elPpl.value, 10) || 0;
+        const meals = parseInt(elMeals.value, 10) || 0;
+        const unitPrice = parseFloat(elPrice.value) || 0;
+        const unit = elUnit.value || 'ชุด';
+
+        if (!mealType || people <= 0 || meals <= 0 || unitPrice <= 0) {
+          elPrev.style.background = '#f8fafc';
+          elPrev.style.borderColor = '#cbd5e1';
+          elPrev.innerHTML = 'กรอก <b>จำนวนคน</b>, <b>จำนวนมื้อ</b> และ <b>ราคา/คน/มื้อ</b> เพื่อดูตัวอย่างรายการที่จะเพิ่มลง ผง.2';
+          return;
+        }
+        const totalQty = people * meals;
+        const totalMoney = Number((totalQty * unitPrice).toFixed(2));
+        const itemName = `${mealType}${target ? target : ''} (${people.toLocaleString('th-TH')} คน × ${meals.toLocaleString('th-TH')} มื้อ)`;
+
+        elPrev.style.background = '#eafaf1';
+        elPrev.style.borderColor = '#27ae60';
+        elPrev.innerHTML = `
+          <div style="font-size:0.76rem; font-weight:700; color:#1e8449; margin-bottom:4px;"><i class="fas fa-eye"></i> ตัวอย่างบรรทัดที่จะเพิ่มลงตาราง ผง.2:</div>
+          <div style="font-weight:700; color:#1e293b; font-size:0.92rem; margin-bottom:4px;">${itemName}</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:0.84rem;">
+            <span>จำนวน: <b>${totalQty.toLocaleString('th-TH')} ${unit}</b> × ราคา/หน่วย: <b>${unitPrice.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บ.</b></span>
+            <span style="color:#c0392b; font-weight:700; font-size:0.98rem;">รวม ${totalMoney.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บาท</span>
+          </div>`;
+      };
+
+      elType.addEventListener('change', () => {
+        if (elType.value === 'ค่าอาหารกลางวัน') elUnit.value = 'กล่อง';
+        else if (elType.value === 'ค่าอาหารว่างและเครื่องดื่ม') elUnit.value = 'ชุด';
+        updatePrev();
+      });
+      [elTypeC, elTgt, elTgtC, elPpl, elMeals, elPrice, elUnit].forEach(el => {
+        el.addEventListener('input', updatePrev);
+        el.addEventListener('change', updatePrev);
+      });
+      elPpl.focus();
+    },
+    preConfirm: () => {
+      const elType = document.getElementById('mh-type');
+      const elTgt = document.getElementById('mh-target');
+      const mealType = (elType.value === '__custom__' ? document.getElementById('mh-type-custom').value : elType.value).trim();
+      const target = (elTgt.value === '__custom__' ? document.getElementById('mh-target-custom').value : elTgt.value).trim();
+      const people = parseInt(document.getElementById('mh-people').value, 10) || 0;
+      const meals = parseInt(document.getElementById('mh-meals').value, 10) || 0;
+      const unitPrice = parseFloat(document.getElementById('mh-price').value) || 0;
+      const unit = document.getElementById('mh-unit').value || 'ชุด';
+
+      if (!mealType) { Swal.showValidationMessage('กรุณาระบุประเภทค่าอาหารครับ'); return false; }
+      if (people <= 0) { Swal.showValidationMessage('กรุณาระบุจำนวนคนให้มากกว่า 0 ครับ'); return false; }
+      if (meals <= 0) { Swal.showValidationMessage('กรุณาระบุจำนวนมื้อให้มากกว่า 0 ครับ'); return false; }
+      if (unitPrice <= 0) { Swal.showValidationMessage('กรุณาระบุราคา/คน/มื้อ ให้มากกว่า 0 บาทครับ'); return false; }
+
+      const totalQty = people * meals;
+      const itemName = `${mealType}${target ? target : ''} (${people.toLocaleString('th-TH')} คน × ${meals.toLocaleString('th-TH')} มื้อ)`;
+      return { name: itemName, qty: totalQty, unit: unit, price: Number(unitPrice.toFixed(2)) };
+    }
+  }).then(res => {
+    if (!res.isConfirmed || !res.value) return;
+    const { name, qty, unit, price } = res.value;
+    const tbody = document.getElementById('disb-items-tbody');
+    if (!tbody) return;
+
+    // หากมีแถวว่างแถวเดียวอยู่แล้ว ให้หยอดทับแถวนั้นได้เลย ไม่ทิ้งแถวเปล่าไว้ด้านบน
+    let targetRow = null;
+    const existingRows = tbody.querySelectorAll('tr');
+    if (existingRows.length === 1) {
+      const r0 = existingRows[0];
+      const n0 = (r0.querySelector('.item-name')?.value || '').trim();
+      const p0 = Number(r0.querySelector('.item-price')?.value) || 0;
+      if (!n0 && p0 === 0) targetRow = r0;
+    }
+    if (!targetRow) {
+      addDisbursementItemRow();
+      targetRow = tbody.lastElementChild;
+    }
+
+    targetRow.querySelector('.item-name').value = name;
+    targetRow.querySelector('.item-qty').value = qty;
+    targetRow.querySelector('.item-unit').value = unit;
+    targetRow.querySelector('.item-price').value = price;
+    calculateDisbursementTotal();
+  });
 }
 
 
