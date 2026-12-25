@@ -553,52 +553,65 @@ function renderFilteredDisbCards_() {
     let isPendingAmend = proj.isPendingAmend === true;
     let isExpanded = st.openProjIds.has(String(proj.id));
 
+    // แถบสีหัวโครงการให้เด่นแยกสายตาชัดเจน (โทนม่วงโรงเรียน / ส้มสำหรับโครงการกลาง / เทาสำหรับรออนุมัติ ผง.3)
+    let headerBg = isPendingAmend
+      ? 'linear-gradient(135deg, #64748b, #7f8c8d)'
+      : (proj.isCentral
+          ? 'linear-gradient(135deg, #d35400, #e67e22)'
+          : 'linear-gradient(135deg, #4a235a, #7d3c98)');
+
+    let headerIcon = isPendingAmend
+      ? '<i class="fas fa-hourglass-half" style="color:#f9e79f;"></i>'
+      : (proj.isCentral
+          ? '<i class="fas fa-hand-holding-usd" style="color:#fff3cd;"></i>'
+          : '<i class="fas fa-folder-open" style="color:#f9e79f;"></i>');
+
     // ขอบซ้ายเน้นสายตาเมื่อมีงานค้าง
     let leftAccent = isPendingAmend
-      ? '5px solid #95a5a6'
+      ? '5px solid #94a3b8'
       : (summary.urgencyScore === 3
           ? '5px solid #e74c3c'
           : (summary.urgencyScore === 2
               ? '5px solid #f39c12'
-              : (proj.isCentral ? '5px solid #e67e22' : '5px solid #2c3e50')));
+              : (proj.isCentral ? '5px solid #d35400' : '5px solid #5b2c6f')));
 
     let cardBg = isPendingAmend ? '#f4f6f7' : '#ffffff';
-    let cardBorder = summary.urgencyScore >= 2 ? '1px solid #f5cba7' : '1px solid #dce1e7';
+    let cardBorder = summary.urgencyScore >= 2 ? '1px solid #f5cba7' : '1px solid #d8dee9';
 
     let centralTag = proj.isCentral
-      ? '<span style="background:#fff3e0; color:#d35400; border:1px solid #f5cba7; padding:1px 8px; border-radius:10px; font-size:0.74rem; font-weight:700;">เบิกจากโครงการกลาง</span>'
+      ? '<span style="background:#fff; color:#d35400; padding:1px 9px; border-radius:12px; font-size:0.74rem; font-weight:700; box-shadow:0 1px 2px rgba(0,0,0,0.12);">เบิกจากโครงการกลาง</span>'
       : '';
     let amendTag = isPendingAmend
-      ? '<span style="background:#fef9e7; color:#7d6608; border:1px solid #f7dc6f; padding:1px 8px; border-radius:10px; font-size:0.74rem; font-weight:600;">⏳ รออนุมัติเปลี่ยนแปลง (ผง.3)</span>'
+      ? '<span style="background:#fef9e7; color:#7d6608; border:1px solid #f7dc6f; padding:1px 9px; border-radius:12px; font-size:0.74rem; font-weight:600;">⏳ รออนุมัติเปลี่ยนแปลง (ผง.3)</span>'
       : '';
 
-    // ป้ายแหล่งงบแบบย่อบนหัวการ์ด (ถ้ามีแหล่งเดียวโชว์ตรงนี้เลย ไม่ต้องกินพื้นที่ด้านล่าง)
+    // ป้ายแหล่งงบแบบย่อบนหัวการ์ด (สไตล์โปร่งแสงตัดกับแถบสีเข้ม)
     let singleSourceTag = '';
     if (proj.fundingDetails && proj.fundingDetails.length === 1) {
       const s0 = proj.fundingDetails[0].source;
       if (s0 && s0 !== '-') {
-        singleSourceTag = `<span style="background:#f5eef8; color:#6c3483; padding:1px 8px; border-radius:10px; font-size:0.74rem; font-weight:600;">${escDisbHtml_(s0)}</span>`;
+        singleSourceTag = `<span style="background:rgba(255,255,255,0.18); color:#fff; border:1px solid rgba(255,255,255,0.34); padding:1px 9px; border-radius:12px; font-size:0.74rem; font-weight:500;">${escDisbHtml_(s0)}</span>`;
       }
     } else if ((!proj.fundingDetails || proj.fundingDetails.length === 0) && proj.source && proj.source !== '-') {
-      singleSourceTag = `<span style="background:#f5eef8; color:#6c3483; padding:1px 8px; border-radius:10px; font-size:0.74rem; font-weight:600;">${escDisbHtml_(proj.source)}</span>`;
+      singleSourceTag = `<span style="background:rgba(255,255,255,0.18); color:#fff; border:1px solid rgba(255,255,255,0.34); padding:1px 9px; border-radius:12px; font-size:0.74rem; font-weight:500;">${escDisbHtml_(proj.source)}</span>`;
     }
 
-    // ป้ายแจ้งเตือนงานค้างบนหัวการ์ด (เห็นชัดแม้ตอนย่อการ์ด!)
+    // ป้ายแจ้งเตือนงานค้างบนหัวการ์ด (ใส่กรอบขาวบางเพื่อให้เด่นบนแถบสี!)
     let urgentBadges = [];
-    if (summary.ownerWaitCnt > 0) urgentBadges.push(`<span style="background:#d35400; color:#fff; padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:700;"><i class="fas fa-user-check"></i> รอคุณรับทราบ ${summary.ownerWaitCnt}</span>`);
-    if (summary.returnedCnt > 0) urgentBadges.push(`<span style="background:#e74c3c; color:#fff; padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:700;"><i class="fas fa-edit"></i> ส่งกลับแก้ไข ${summary.returnedCnt}</span>`);
-    if (summary.waitBillCnt > 0) urgentBadges.push(`<span style="background:#f39c12; color:#fff; padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:700;"><i class="fas fa-camera"></i> รอแนบบิล ${summary.waitBillCnt}</span>`);
-    if (summary.draftCnt > 0) urgentBadges.push(`<span style="background:#64748b; color:#fff; padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:600;"><i class="fas fa-file-alt"></i> แบบร่าง ${summary.draftCnt}</span>`);
+    if (summary.ownerWaitCnt > 0) urgentBadges.push(`<span style="background:#c0392b; color:#fff; border:1.5px solid rgba(255,255,255,0.85); padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:700; box-shadow:0 2px 4px rgba(0,0,0,0.16);"><i class="fas fa-user-check"></i> รอคุณรับทราบ ${summary.ownerWaitCnt}</span>`);
+    if (summary.returnedCnt > 0) urgentBadges.push(`<span style="background:#e74c3c; color:#fff; border:1.5px solid rgba(255,255,255,0.85); padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:700; box-shadow:0 2px 4px rgba(0,0,0,0.16);"><i class="fas fa-edit"></i> ส่งกลับแก้ไข ${summary.returnedCnt}</span>`);
+    if (summary.waitBillCnt > 0) urgentBadges.push(`<span style="background:#fff3cd; color:#9c4a00; border:1.5px solid #f5b041; padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:700; box-shadow:0 2px 4px rgba(0,0,0,0.14);"><i class="fas fa-camera"></i> รอแนบบิล ${summary.waitBillCnt}</span>`);
+    if (summary.draftCnt > 0) urgentBadges.push(`<span style="background:rgba(255,255,255,0.22); color:#fff; border:1px solid rgba(255,255,255,0.5); padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:600;"><i class="fas fa-file-alt"></i> แบบร่าง ${summary.draftCnt}</span>`);
     if (urgentBadges.length === 0 && projHistory.length > 0 && summary.inProgressCnt === 0 && summary.doneCnt > 0) {
-      urgentBadges.push(`<span style="background:#eafaf1; color:#1e8449; border:1px solid #a9dfbf; padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:700;"><i class="fas fa-check-circle"></i> เคลียร์บิลครบแล้ว</span>`);
+      urgentBadges.push(`<span style="background:#27ae60; color:#fff; border:1px solid rgba(255,255,255,0.6); padding:2px 9px; border-radius:12px; font-size:0.74rem; font-weight:700;"><i class="fas fa-check-circle"></i> เคลียร์บิลครบแล้ว</span>`);
     }
 
     // ปุ่มสร้างคำขอเบิก
     let createBtnHtml = '';
     if (isPendingAmend) {
-      createBtnHtml = `<button type="button" disabled onclick="event.stopPropagation();" title="อยู่ระหว่างการอนุมัติเปลี่ยนแปลงรายละเอียด ยังไม่สามารถเบิกจ่ายได้" style="background:#e2e8f0; color:#64748b; border:1px solid #cbd5e1; padding:6px 12px; border-radius:7px; cursor:not-allowed; font-family:'Kanit'; font-size:0.82rem; font-weight:600;"><i class="fas fa-lock"></i> รออนุมัติ ผง.3</button>`;
+      createBtnHtml = `<button type="button" disabled onclick="event.stopPropagation();" title="อยู่ระหว่างการอนุมัติเปลี่ยนแปลงรายละเอียด ยังไม่สามารถเบิกจ่ายได้" style="background:rgba(255,255,255,0.18); color:#f1f5f9; border:1px solid rgba(255,255,255,0.38); padding:6px 12px; border-radius:7px; cursor:not-allowed; font-family:'Kanit'; font-size:0.82rem; font-weight:600;"><i class="fas fa-lock"></i> รออนุมัติ ผง.3</button>`;
     } else if (!proj.isCentral) {
-      createBtnHtml = `<button type="button" onclick="event.stopPropagation(); openCreateDisbModal('${proj.id}', '${safeName}', ${proj.budget}, ${remaining}, '${safeSection}')" style="background:linear-gradient(135deg, #f39c12, #e67e22); color:#fff; border:none; padding:6px 13px; border-radius:7px; cursor:pointer; font-family:'Kanit'; font-size:0.84rem; font-weight:700; box-shadow:0 2px 5px rgba(230,126,34,0.28); white-space:nowrap;"><i class="fas fa-plus-circle"></i> สร้างคำขอเบิก</button>`;
+      createBtnHtml = `<button type="button" onclick="event.stopPropagation(); openCreateDisbModal('${proj.id}', '${safeName}', ${proj.budget}, ${remaining}, '${safeSection}')" style="background:linear-gradient(135deg, #f39c12, #e67e22); color:#fff; border:1px solid rgba(255,255,255,0.38); padding:6px 13px; border-radius:7px; cursor:pointer; font-family:'Kanit'; font-size:0.84rem; font-weight:700; box-shadow:0 2px 6px rgba(0,0,0,0.22); white-space:nowrap;"><i class="fas fa-plus-circle"></i> สร้างคำขอเบิก</button>`;
     }
 
     // รายละเอียดแยกตามแหล่งงบ (ย้ายเข้ามาแสดงเฉพาะตอนกางการ์ด ถ้ามีมากกว่า 1 แหล่ง หรือสรุปย่อย)
@@ -638,7 +651,7 @@ function renderFilteredDisbCards_() {
         const cls = classifyDisbRequest_(proj, h);
         const displayTotal = Number(h.grandTotal) || Number(h.total) || 0;
         const safeItems = encodeURIComponent(JSON.stringify(h.items || [])).replace(/'/g, "%27").replace(/"/g, "%22");
-        const safeProjName = String(proj.name || '').replace(/'/g, "\'").replace(/"/g, "&quot;");
+        const safeProjName = String(proj.name || '').replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const reqDomId = `req-detail-${String(proj.id).replace(/[^a-zA-Z0-9_-]/g, '_')}-${hIdx}`;
 
         // กางระดับที่ 2 อัตโนมัติเฉพาะรายการที่ต้องลงมือทำ (หรือกำลังเดินเรื่องเมื่อมีไม่เกิน 2 รายการ)
@@ -805,11 +818,12 @@ function renderFilteredDisbCards_() {
 
     html += `
     <div style="background:${cardBg}; border:${cardBorder}; border-left:${leftAccent}; border-radius:10px; margin-bottom:12px; overflow:hidden; box-shadow:0 2px 6px rgba(15,23,42,0.05); font-family:'Kanit', sans-serif; ${isPendingAmend ? 'opacity:0.92;' : ''}">
-      <!-- 🌟 แถวที่ 1: หัวโครงการ + ป้ายงานด่วน + ปุ่มสร้างคำขอเบิก -->
-      <div onclick="toggleHistory('hist-${proj.id}', document.getElementById('disb-toggle-btn-${proj.id}'))" style="padding:12px 16px 8px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; cursor:pointer;">
-        <div style="flex:1; min-width:250px; display:flex; align-items:center; flex-wrap:wrap; gap:7px;">
-          <span style="background:#eef2f7; color:#334155; font-size:0.76rem; font-weight:700; padding:2px 7px; border-radius:6px;">${escDisbHtml_(proj.id)}</span>
-          <span style="font-size:1.02rem; font-weight:700; color:#1e293b;">${escDisbHtml_(proj.name)}</span>
+      <!-- 🌟 แถวที่ 1: แถบสีหัวโครงการ + ป้ายงานด่วน + ปุ่มสร้างคำขอเบิก -->
+      <div onclick="toggleHistory('hist-${proj.id}', document.getElementById('disb-toggle-btn-${proj.id}'))" style="background:${headerBg}; color:#fff; padding:11px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; cursor:pointer;">
+        <div style="flex:1; min-width:250px; display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+          ${headerIcon}
+          <span style="background:rgba(255,255,255,0.2); color:#fff; border:1px solid rgba(255,255,255,0.32); font-size:0.76rem; font-weight:700; padding:2px 8px; border-radius:6px; letter-spacing:0.3px;">${escDisbHtml_(proj.id)}</span>
+          <span style="font-size:1.04rem; font-weight:700; color:#ffffff; text-shadow:0 1px 2px rgba(0,0,0,0.18);">${escDisbHtml_(proj.name)}</span>
           ${centralTag} ${amendTag} ${singleSourceTag}
         </div>
         <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
