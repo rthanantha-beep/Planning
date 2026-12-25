@@ -278,12 +278,19 @@
     'กิโลกรัม', 'ลิตร', 'เมตร', 'ตารางเมตร', 'คิว', 'งาน', 'รายการ', 'คน', 'มื้อ', 'ครั้ง'
   ];
 
+  function isOrigNameChanged_(it) {
+    if (!it || !it.isOriginal) return false;
+    const orig = String(it.origName !== undefined ? it.origName : (it.name || '')).trim();
+    const cur = String(it.name || '').trim();
+    return cur !== orig;
+  }
+
   function isOrigQpChanged_(it) {
     if (!it || !it.isOriginal) return false;
     const qDiff = Math.abs((parseFloat(it.qty) || 0) - (Number(it.origQty) || 0));
     const pDiff = Math.abs((parseFloat(it.price) || 0) - (Number(it.origPrice) || 0));
     const uDiff = String(it.unit || '').trim() !== String(it.origUnit !== undefined ? it.origUnit : (it.unit || '')).trim();
-    return qDiff > 0.0001 || pDiff > 0.005 || uDiff;
+    return qDiff > 0.0001 || pDiff > 0.005 || uDiff || isOrigNameChanged_(it);
   }
 
   function isHeic_(file) {
@@ -685,9 +692,12 @@
       .filter(it => it && it.name && it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#')
       .map(it => {
         itemSeq++;
+        const cleanNm = String(it.name || '').trim();
         return {
           uid: 'it_' + itemSeq,
-          name: String(it.name || '').trim(),
+          name: cleanNm,
+          origName: cleanNm,
+          isEditingName: false,
           qty: Number(it.qty) || 1,
           origQty: Number(it.qty) || 1,
           unit: String(it.unit || 'รายการ').trim(),
@@ -1212,31 +1222,49 @@
             </div>`;
         }
 
-        // รายการเดิมจาก ผง.2: ติ๊กปุ๊บกางช่องแก้จำนวน/ราคาทันที!
+        // รายการเดิมจาก ผง.2: ติ๊กปุ๊บกางช่องแก้จำนวน/หน่วย/ราคา และมีปุ่มแก้รายละเอียดชื่อสินค้าได้ทันที!
+        const isNameAdj = isOrigNameChanged_(it);
+        const showNameInput = checked && (it.isEditingName || isNameAdj);
+        const qpOnlyChanged = Math.abs((parseFloat(it.qty) || 0) - (Number(it.origQty) || 0)) > 0.0001 ||
+          Math.abs((parseFloat(it.price) || 0) - (Number(it.origPrice) || 0)) > 0.005 ||
+          String(it.unit || '').trim() !== String(it.origUnit || '').trim();
         return `
           <div class="bux-item-row ${checked ? 'checked' : ''}">
             <label style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; cursor:pointer;">
               <span style="display:flex; align-items:flex-start; gap:8px; flex:1; min-width:0;">
                 <input type="checkbox" class="bux-item-chk" data-bid="${bill.id}" data-uid="${it.uid}" ${checked ? 'checked' : ''} style="width:19px; height:19px; margin-top:2px; accent-color:#8e44ad; cursor:pointer; flex-shrink:0;">
                 <span style="font-size:0.88rem; color:#1e293b; font-weight:${checked ? '700' : '500'}; line-height:1.35;">
-                  ${esc_(it.name)}
+                  <span id="bux-it-title-${bill.id}-${it.uid}">${esc_(it.name)}</span>
                   ${!checked ? `<span style="font-size:0.78rem; color:#64748b; font-weight:400;"> (${it.qty} ${esc_(it.unit)} × ${fmt_(it.price)} = ${fmt_(lineSub)} บ.)</span>` : ''}
-                  ${isAdj ? `<span style="background:#fef5e7; color:#b95800; border:1px solid #f5cba7; font-size:0.7rem; font-weight:700; padding:0 6px; border-radius:6px; margin-left:4px;">ปรับจากเดิม ${it.origQty} ${esc_(it.origUnit)} × ${fmt_(it.origPrice)}</span>` : ''}
+                  ${isNameAdj ? `<span style="background:#f5eef8; color:#6c3483; border:1px solid #d2b4de; font-size:0.7rem; font-weight:700; padding:0 6px; border-radius:6px; margin-left:4px;">✏️ แก้รายละเอียด (เดิม: ${esc_(it.origName)})</span>` : ''}
+                  ${qpOnlyChanged ? `<span style="background:#fef5e7; color:#b95800; border:1px solid #f5cba7; font-size:0.7rem; font-weight:700; padding:0 6px; border-radius:6px; margin-left:4px;">ปรับจากเดิม ${it.origQty} ${esc_(it.origUnit)} × ${fmt_(it.origPrice)}</span>` : ''}
                 </span>
               </span>
               <span id="bux-it-badge-${bill.id}-${it.uid}" style="font-size:0.84rem; font-weight:700; color:${checked ? '#6c3483' : '#64748b'}; white-space:nowrap;">${fmt_(lineSub)} บ.</span>
             </label>
             ${checked ? `
-              <div style="margin-top:8px; padding:7px 9px; margin-left:26px; background:#fff; border:1px solid #e8daef; border-radius:8px; display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:0.8rem; color:#475569;">
-                <span>ซื้อจริง:</span>
-                <input type="number" inputmode="decimal" step="any" min="0" class="bux-mini-inp bux-it-qty" data-bid="${bill.id}" data-uid="${it.uid}" value="${esc_(it.qty)}" style="width:66px; text-align:center;">
-                <input type="text" list="bux-unit-list" class="bux-mini-inp bux-it-unit" data-bid="${bill.id}" data-uid="${it.uid}" value="${esc_(it.unit)}" placeholder="หน่วย" title="เปลี่ยนหน่วยนับได้ เช่น ถัง / แกลลอน / กระป๋อง" style="width:84px; text-align:center; border-color:#d4ac0d; font-weight:600;">
-                <span>×</span>
-                <input type="number" inputmode="decimal" step="0.01" min="0" class="bux-mini-inp bux-it-price" data-bid="${bill.id}" data-uid="${it.uid}" value="${esc_(it.price)}" style="width:94px; text-align:right;">
-                <span>บ. = <b id="bux-it-sub-${bill.id}-${it.uid}" style="color:#c0392b;">${fmt2_(lineSub)} บ.</b></span>
-                <div style="margin-left:auto; display:flex; gap:5px; flex-wrap:wrap;">
-                  ${isAdj ? `<button type="button" class="bux-reset-qp" data-uid="${it.uid}" style="background:#f8fafc; color:#475569; border:1px solid #cbd5e1; border-radius:6px; padding:3px 8px; font-family:'Kanit'; font-size:0.73rem; cursor:pointer;">↺ คืนค่าเดิม</button>` : ''}
-                  <button type="button" class="bux-split-item" data-bid="${bill.id}" data-uid="${it.uid}" title="แยกรายการเหมาออกเป็นรายการย่อยตามใบเสร็จ" style="background:#ebf5fb; color:#1f618d; border:1px solid #aed6f1; border-radius:6px; padding:3px 8px; font-family:'Kanit'; font-size:0.73rem; font-weight:600; cursor:pointer;">↳ แจงย่อย</button>
+              <div style="margin-top:8px; padding:7px 9px; margin-left:26px; background:#fff; border:1px solid #e8daef; border-radius:8px; display:flex; flex-direction:column; gap:7px; font-size:0.8rem; color:#475569;">
+                ${showNameInput ? `
+                  <div style="display:flex; flex-direction:column; gap:3px;">
+                    <div style="display:flex; align-items:center; gap:6px;">
+                      <span style="font-size:0.76rem; font-weight:700; color:#6c3483; white-space:nowrap;"><i class="fas fa-pen"></i> รายละเอียดซื้อจริง:</span>
+                      <input type="text" class="bux-mini-inp bux-orig-name-inp" data-bid="${bill.id}" data-uid="${it.uid}" value="${esc_(it.name)}" placeholder="แก้ไขรายละเอียด เช่น ขนาดป้ายไวนิล / รุ่น / สี *" style="flex:1; min-width:160px; border-color:#8e44ad; font-weight:600;">
+                    </div>
+                    <div style="font-size:0.72rem; color:#64748b; padding-left:2px;">เดิมจาก ผง.2: ${esc_(it.origName)} <span style="color:#8e44ad;">(ระบบจะเก็บชื่อเดิมไว้ในหมายเหตุอัตโนมัติเพื่อตรวจสอบ)</span></div>
+                  </div>
+                ` : ''}
+                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+                  <span>ซื้อจริง:</span>
+                  <input type="number" inputmode="decimal" step="any" min="0" class="bux-mini-inp bux-it-qty" data-bid="${bill.id}" data-uid="${it.uid}" value="${esc_(it.qty)}" style="width:66px; text-align:center;">
+                  <input type="text" list="bux-unit-list" class="bux-mini-inp bux-it-unit" data-bid="${bill.id}" data-uid="${it.uid}" value="${esc_(it.unit)}" placeholder="หน่วย" title="เปลี่ยนหน่วยนับได้ เช่น ถัง / แกลลอน / กระป๋อง" style="width:84px; text-align:center; border-color:#d4ac0d; font-weight:600;">
+                  <span>×</span>
+                  <input type="number" inputmode="decimal" step="0.01" min="0" class="bux-mini-inp bux-it-price" data-bid="${bill.id}" data-uid="${it.uid}" value="${esc_(it.price)}" style="width:94px; text-align:right;">
+                  <span>บ. = <b id="bux-it-sub-${bill.id}-${it.uid}" style="color:#c0392b;">${fmt2_(lineSub)} บ.</b></span>
+                  <div style="margin-left:auto; display:flex; gap:5px; flex-wrap:wrap;">
+                    <button type="button" class="bux-toggle-edit-name" data-bid="${bill.id}" data-uid="${it.uid}" title="ปรับแก้รายละเอียดชื่อรายการ เช่น ขนาดป้ายไวนิล โดยไม่ต้องยกเลิกพิมพ์ใหม่" style="background:${showNameInput ? '#8e44ad' : '#f5eef8'}; color:${showNameInput ? '#fff' : '#6c3483'}; border:1px solid #d2b4de; border-radius:6px; padding:3px 8px; font-family:'Kanit'; font-size:0.73rem; font-weight:600; cursor:pointer;">✏️ แก้รายละเอียด</button>
+                    ${isAdj ? `<button type="button" class="bux-reset-qp" data-uid="${it.uid}" style="background:#f8fafc; color:#475569; border:1px solid #cbd5e1; border-radius:6px; padding:3px 8px; font-family:'Kanit'; font-size:0.73rem; cursor:pointer;">↺ คืนค่าเดิม</button>` : ''}
+                    <button type="button" class="bux-split-item" data-bid="${bill.id}" data-uid="${it.uid}" title="แยกรายการเหมาออกเป็นรายการย่อยตามใบเสร็จ" style="background:#ebf5fb; color:#1f618d; border:1px solid #aed6f1; border-radius:6px; padding:3px 8px; font-family:'Kanit'; font-size:0.73rem; font-weight:600; cursor:pointer;">↳ แจงย่อย</button>
+                  </div>
                 </div>
               </div>
             ` : ''}
@@ -1710,15 +1738,46 @@
     bindItemEdit('.bux-it-qty', 'qty', true);
     bindItemEdit('.bux-it-price', 'price', true);
 
-    // Reset original qty/price
+    // Toggle inline name/detail edit for original items (e.g., vinyl size)
+    body.querySelectorAll('.bux-toggle-edit-name').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const it = st.items.find(x => x.uid === btn.dataset.uid);
+        if (!it) return;
+        it.isEditingName = !it.isEditingName;
+        renderStep2_();
+        if (it.isEditingName) {
+          const nmInp = body.querySelector(`.bux-orig-name-inp[data-bid="${btn.dataset.bid}"][data-uid="${it.uid}"]`);
+          if (nmInp) { nmInp.focus(); nmInp.setSelectionRange(nmInp.value.length, nmInp.value.length); }
+        }
+      });
+    });
+    body.querySelectorAll('.bux-orig-name-inp').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const it = st.items.find(x => x.uid === inp.dataset.uid);
+        if (!it) return;
+        it.name = inp.value;
+        const titleEl = document.getElementById(`bux-it-title-${inp.dataset.bid}-${it.uid}`);
+        if (titleEl) titleEl.textContent = inp.value || '(ยังไม่ระบุรายละเอียด)';
+      });
+      inp.addEventListener('change', () => {
+        const it = st.items.find(x => x.uid === inp.dataset.uid);
+        if (!it) return;
+        it.name = String(inp.value || '').trim() || it.origName;
+        renderStep2_();
+      });
+    });
+
+    // Reset original name/qty/unit/price
     body.querySelectorAll('.bux-reset-qp').forEach(btn => {
       btn.addEventListener('click', () => {
         const it = st.items.find(x => x.uid === btn.dataset.uid);
         if (!it) return;
+        it.name = it.origName || it.name;
+        it.isEditingName = false;
         it.qty = it.origQty;
         it.unit = it.origUnit || it.unit;
         it.price = it.origPrice;
-        if (String(it.note || '').startsWith('ปรับซื้อจริง')) it.note = '';
+        if (String(it.note || '').startsWith('ปรับซื้อจริง') || String(it.note || '').startsWith('ปรับรายละเอียด')) it.note = '';
         renderStep2_();
       });
     });
@@ -1787,6 +1846,10 @@
 
     for (let i = 0; i < st.items.length; i++) {
       const it = st.items[i];
+      if (it.isOriginal && it.status === 'ปกติ' && !String(it.name || '').trim()) {
+        Swal.fire({ icon: 'warning', title: 'รายละเอียดรายการว่าง', text: `รายการเดิม "${it.origName}": กรุณาระบุรายละเอียดรายการ (หรือกด ↺ คืนค่าเดิม) ครับ`, customClass: { container: 'kanit-font' } });
+        return false;
+      }
       if (!it.isOriginal) {
         if (!String(it.name || '').trim()) {
           Swal.fire({ icon: 'warning', title: 'ชื่อรายการไม่ครบ', text: 'กรุณากรอกชื่อรายการที่ซื้อเพิ่ม/แจงย่อย (หรือกด ✕ ลบแถวว่างออกครับ)', customClass: { container: 'kanit-font' } });
@@ -2070,21 +2133,36 @@
     });
 
     try {
-      // 1. เตรียม itemUpdates (รายการเดิมที่แก้จำนวน/ราคา/ยกเลิก/แจงย่อย + รายการซื้อเพิ่ม)
+      // 1. เตรียม itemUpdates (รายการเดิมที่แก้รายละเอียด/จำนวน/หน่วย/ราคา/ยกเลิก/แจงย่อย + รายการซื้อเพิ่ม)
       const modifiedOriginals = st.items
         .filter(it => it.isOriginal)
         .map(it => {
           const isAutoCancel = autoCancelUids.has(it.uid);
           const finalStatus = isAutoCancel ? 'ยกเลิก' : it.status;
-          const qpChanged = !isAutoCancel && finalStatus === 'ปกติ' && isOrigQpChanged_(it);
+          const cleanName = String(it.name || '').trim() || it.origName;
+          const nameChanged = !isAutoCancel && finalStatus === 'ปกติ' && cleanName !== it.origName;
+          const qpOnlyChanged = !isAutoCancel && finalStatus === 'ปกติ' && (
+            Math.abs((parseFloat(it.qty) || 0) - (Number(it.origQty) || 0)) > 0.0001 ||
+            Math.abs((parseFloat(it.price) || 0) - (Number(it.origPrice) || 0)) > 0.005 ||
+            String(it.unit || '').trim() !== String(it.origUnit || '').trim()
+          );
           let finalNote = isAutoCancel ? 'ไม่ได้จัดซื้อ' : String(it.note || '').trim();
           const cleanUnit = String(it.unit || '').trim() || it.origUnit || 'รายการ';
-          if (qpChanged && !finalNote.includes('เดิม')) {
-            const origTag = `ปรับซื้อจริง (เดิม ${it.origQty} ${it.origUnit || cleanUnit} × ${fmt_(it.origPrice)} บ.)`;
-            finalNote = finalNote ? `${origTag} • ${finalNote}` : origTag;
+          const autoTags = [];
+          if (nameChanged && !finalNote.includes(`เดิม: ${it.origName}`)) {
+            autoTags.push(`ปรับรายละเอียด (เดิม: ${it.origName})`);
+          }
+          if (qpOnlyChanged && !finalNote.includes('ปรับซื้อจริง')) {
+            autoTags.push(`ปรับซื้อจริง (เดิม ${it.origQty} ${it.origUnit || cleanUnit} × ${fmt_(it.origPrice)} บ.)`);
+          }
+          if (autoTags.length > 0) {
+            const tagStr = autoTags.join(' • ');
+            finalNote = finalNote ? `${tagStr} • ${finalNote}` : tagStr;
           }
           return {
-            name: it.name,
+            originalName: it.origName,
+            name: it.origName,
+            newName: nameChanged ? cleanName : undefined,
             qty: Number(it.qty) || 1,
             unit: cleanUnit,
             price: Number(it.price) || 0,

@@ -1371,6 +1371,11 @@ function renderReconPendingTable(data) {
     const remainBadgeBg = projRemain > 0 ? '#eafaf1' : '#fdedec';
     const remainBadgeHtml = `<span style="font-size:0.76rem; color:${remainBadgeColor}; background:${remainBadgeBg}; padding:2px 7px; border-radius:4px; margin-left:5px; font-weight:bold;">งบโครงการคงเหลือ: ${projRemain.toLocaleString('en-US', { minimumFractionDigits: 2 })} ฿</span>`;
 
+    const activeItemCount = Array.isArray(r.items)
+      ? r.items.filter(it => it && it.name && it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#' && it.status !== 'ยกเลิก' && it.status !== 'แจงย่อยแล้ว').length
+      : 0;
+    const editItemsBtnHtml = `<button type="button" onclick="openReconItemsEditorModal('${escFinanceAttr_(r.reqId)}')" style="background:#8e44ad; color:white; border:none; padding:6px 9px; border-radius:4px; cursor:pointer; font-size:0.84rem; display:inline-flex; align-items:center; gap:4px;" title="ดู/แก้ไขรายละเอียดรายการเบิก (ชื่อ/ขนาดสินค้า, จำนวน, หน่วย, ราคา)"><i class="fas fa-list-ul"></i><span style="font-size:0.74rem; font-weight:700;">${activeItemCount > 0 ? activeItemCount : 'รายการ'}</span></button>`;
+
     if (r.reconStatus === 'รอกระทบยอด') {
        const borderColor = isOverBudget ? '#e67e22' : '#27ae60';
        const overTag = isOverBudget
@@ -1378,7 +1383,8 @@ function renderReconPendingTable(data) {
          : '';
        actualInputHtml = `<input type="number" step="0.01" id="actual-amt-${r.reqId}" value="${prefillActual}" style="width:96px; padding:6px; text-align:right; border:2px solid ${borderColor}; border-radius:6px; font-family:'Kanit'; font-weight:bold; color:#2c3e50; font-size:1rem; outline:none; box-shadow:inset 0 1px 3px rgba(0,0,0,0.1);">${overTag}`;
        actionHtml = `
-         <div style="display:flex; gap:5px; justify-content:center;">
+         <div style="display:flex; gap:5px; justify-content:center; flex-wrap:wrap;">
+           ${editItemsBtnHtml}
            <button onclick="inlineReconAction('${r.reqId}', ${cleanRequestedTotal}, 'approve')" style="background:#27ae60; color:white; border:none; padding:6px 10px; border-radius:4px; cursor:pointer; font-size:0.9rem;" title="กระทบยอดปกติ: บิลถูกต้อง ตัดยอดเงินตามจริง (คืนเงินทอน/หักส่วนเกิน)"><i class="fas fa-check"></i></button>
            <button onclick="inlineReconAction('${r.reqId}', ${cleanRequestedTotal}, 'change_source')" style="background:#f39c12; color:white; border:none; padding:6px 10px; border-radius:4px; cursor:pointer; font-size:0.9rem;" title="เปลี่ยนแหล่งเงิน: คืนเงินแหล่งเดิม แล้วดึงงบกลางมาจ่ายชดเชยแทน"><i class="fas fa-sync-alt"></i></button>
            <button onclick="inlineReconAction('${r.reqId}', ${cleanRequestedTotal}, 'cancel_or_reject')" style="background:#e74c3c; color:white; border:none; padding:6px 10px; border-radius:4px; cursor:pointer; font-size:0.9rem;" title="พบปัญหา: ตีกลับให้ส่งบิลใหม่ หรือ ยกเลิกบิลทิ้งเพื่อคืนเงิน"><i class="fas fa-times"></i></button>
@@ -1386,7 +1392,11 @@ function renderReconPendingTable(data) {
        `;
     } else {
        actualInputHtml = `<span style="color:#bdc3c7;">-</span>`;
-       actionHtml = `<span style="color:#e74c3c; font-size:0.85rem; font-weight:bold; background:#fadbd8; padding:4px 8px; border-radius:4px;">ผู้เบิกยังไม่ส่งบิล</span>`;
+       actionHtml = `
+         <div style="display:flex; flex-direction:column; gap:5px; align-items:center;">
+           <span style="color:#e74c3c; font-size:0.82rem; font-weight:bold; background:#fadbd8; padding:3px 8px; border-radius:4px;">ผู้เบิกยังไม่ส่งบิล</span>
+           ${editItemsBtnHtml}
+         </div>`;
     }
 
     html += `
@@ -2112,4 +2122,478 @@ function loadAllBudgetAdminHistory(year) {
       tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: red; font-weight: bold; padding: 20px;">เกิดข้อผิดพลาด: ${err.message}</td></tr>`;
     })
     .getAllBudgetAdminHistory(year);
+}
+
+
+// =========================================================================
+// ✏️ หน้าต่างแก้ไขรายละเอียดรายการเบิก (ชื่อ/ขนาด/จำนวน/หน่วย/ราคา) ตอนกระทบยอด
+// =========================================================================
+window._reconItemsEditorState = null;
+
+function ensureReconItemsEditorDom_() {
+  let modal = document.getElementById('reconItemsEditorModal');
+  if (modal) return modal;
+  modal = document.createElement('div');
+  modal.id = 'reconItemsEditorModal';
+  modal.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:99950; justify-content:center; align-items:center; padding:16px; box-sizing:border-box; font-family:"Kanit", sans-serif;';
+  modal.innerHTML = `
+    <div style="background:#fff; width:100%; max-width:980px; max-height:92vh; border-radius:14px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 16px 42px rgba(0,0,0,0.34);">
+      <div style="background:linear-gradient(135deg, #5b2c6f, #8e44ad); color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-shrink:0;">
+        <div style="min-width:0; flex:1;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-size:1.08rem; font-weight:700;"><i class="fas fa-edit"></i> แก้ไขรายละเอียดรายการเบิก (ตอนกระทบยอด)</span>
+            <span id="rie-reqid-badge" style="background:#fff3cd; color:#c0392b; border:1px solid #f39c12; border-radius:6px; padding:1px 8px; font-size:0.8rem; font-weight:700;">REQ-</span>
+          </div>
+          <div id="rie-proj-sub" style="font-size:0.8rem; opacity:0.92; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">-</div>
+        </div>
+        <button type="button" onclick="closeReconItemsEditorModal()" style="background:rgba(255,255,255,0.2); color:#fff; border:none; border-radius:8px; width:34px; height:34px; font-size:1.4rem; cursor:pointer; line-height:1;">&times;</button>
+      </div>
+
+      <div style="padding:14px 18px; overflow-y:auto; flex:1; background:#f8fafc;">
+        <div id="rie-bills-bar" style="background:#ebf5fb; border:1px solid #aed6f1; border-radius:9px; padding:9px 12px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.84rem; color:#1b4f72;"></div>
+
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; overflow:hidden; margin-bottom:12px;">
+          <div style="background:#f4f6f8; padding:9px 12px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span style="font-weight:700; font-size:0.88rem; color:#334155;"><i class="fas fa-box-open" style="color:#8e44ad;"></i> รายการเบิกจ่ายทั้งหมด <span style="font-weight:400; color:#64748b;">(แก้ไขชื่อ/ขนาดสินค้า จำนวน หน่วย ราคา ได้โดยตรง — ระบบเก็บชื่อเดิมในหมายเหตุอัตโนมัติ)</span></span>
+            <button type="button" onclick="addReconEditorNewRow()" style="background:#8e44ad; color:#fff; border:none; border-radius:7px; padding:5px 11px; font-family:'Kanit'; font-size:0.8rem; font-weight:600; cursor:pointer;"><i class="fas fa-plus-circle"></i> เพิ่มรายการซื้อจริง</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse:collapse; min-width:820px;">
+              <thead>
+                <tr style="background:#f8fafc; border-bottom:1.5px solid #cbd5e1; font-size:0.8rem; color:#475569;">
+                  <th style="padding:8px; text-align:left; width:39%;">รายละเอียด / ชื่อรายการ (แก้ขนาด/รุ่นได้)</th>
+                  <th style="padding:8px; text-align:center; width:10%;">จำนวน</th>
+                  <th style="padding:8px; text-align:center; width:11%;">หน่วย</th>
+                  <th style="padding:8px; text-align:right; width:13%;">ราคา/หน่วย</th>
+                  <th style="padding:8px; text-align:right; width:12%;">รวม (บาท)</th>
+                  <th style="padding:8px; text-align:center; width:15%;">สถานะ</th>
+                </tr>
+              </thead>
+              <tbody id="rie-existing-tbody"></tbody>
+            </table>
+          </div>
+          <div id="rie-new-wrap" style="padding:8px 10px; background:#fffdf5; border-top:1px dashed #f7dc6f; display:none;"></div>
+        </div>
+
+        <div id="rie-live-summary" style="background:#fff; border:1.5px solid #d2b4de; border-radius:10px; padding:10px 14px; font-size:0.86rem; color:#334155;"></div>
+      </div>
+
+      <div style="padding:12px 18px; background:#fff; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; flex-shrink:0;">
+        <label style="display:inline-flex; align-items:center; gap:7px; font-size:0.84rem; color:#475569; cursor:pointer;">
+          <input type="checkbox" id="rie-sync-actual-chk" style="width:16px; height:16px; accent-color:#8e44ad;">
+          <span>อัปเดตยอดรวมรายการ+VAT ลงช่อง "ยอดใช้จริง (฿)" ด้วย</span>
+        </label>
+        <div style="display:flex; gap:8px;">
+          <button type="button" onclick="closeReconItemsEditorModal()" style="background:#eef2f7; color:#475569; border:none; padding:9px 16px; border-radius:8px; font-family:'Kanit'; font-weight:700; cursor:pointer;">ยกเลิก</button>
+          <button type="button" id="rie-btn-save" onclick="saveReconItemsEditorChanges()" style="background:linear-gradient(135deg, #27ae60, #1e8449); color:#fff; border:none; padding:9px 18px; border-radius:8px; font-family:'Kanit'; font-weight:700; cursor:pointer; box-shadow:0 2px 6px rgba(39,174,96,0.28);"><i class="fas fa-save"></i> บันทึกการแก้ไขรายการ</button>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  return modal;
+}
+
+function openReconItemsEditorModal(reqId) {
+  const rec = (window.globalReconPendingMap && window.globalReconPendingMap[reqId]) || null;
+  if (!rec) {
+    Swal.fire({ icon: 'warning', title: 'ไม่พบข้อมูลคำขอ', text: 'กรุณากด "โหลดล่าสุด" แล้วลองอีกครั้งครับ', customClass: { container: 'kanit-font' } });
+    return;
+  }
+
+  const allItems = Array.isArray(rec.items) ? rec.items : [];
+  let reqVat = 0;
+  let fallbackSrc = rec.fundingSource || '';
+  const existingRows = [];
+  allItems.forEach((it, idx) => {
+    if (!it || !it.name) return;
+    if (it.name === '#SYS_VAT#') { reqVat = Number(it.price) || 0; return; }
+    if (it.name === '#SYS_SHIPPING#') return;
+    if (it.fundingSource && !fallbackSrc) fallbackSrc = it.fundingSource;
+    const nm = String(it.name || '').trim();
+    const st = String(it.status || 'ปกติ').trim() || 'ปกติ';
+    existingRows.push({
+      uid: 're_' + idx,
+      originalName: nm,
+      name: nm,
+      qty: Number(it.qty) || 1,
+      origQty: Number(it.qty) || 1,
+      unit: String(it.unit || 'รายการ').trim(),
+      origUnit: String(it.unit || 'รายการ').trim(),
+      price: Number(it.price) || 0,
+      origPrice: Number(it.price) || 0,
+      status: st,
+      note: String(it.note || '').trim(),
+      fundingSource: String(it.fundingSource || '').trim() || fallbackSrc,
+      isAdded: st === 'เพิ่มเติม',
+      _delete: false
+    });
+  });
+
+  // รวม VAT จากบิลที่แนบแบบแยก VAT ท้ายบิล (ถ้ามี)
+  const billsList = Array.isArray(rec.bills) ? rec.bills : [];
+  const billsVatSum = billsList.reduce((acc, b) => acc + (String(b.vatMode || '').toLowerCase() === 'exclusive' ? (Number(b.vatAmount) || 0) : 0), 0);
+  const billsAmtSum = billsList.reduce((acc, b) => acc + (Number(b.amount) || 0), 0);
+  const effectiveVat = billsVatSum > 0 ? billsVatSum : reqVat;
+
+  window._reconItemsEditorState = {
+    reqId: reqId,
+    projectName: rec.projectName || '-',
+    requesterName: rec.requesterName || '-',
+    requestedTotal: Number(String(rec.total || '0').replace(/,/g, '')) || 0,
+    bills: billsList,
+    billsAmtSum: Number(billsAmtSum.toFixed(2)),
+    vatAmount: Number(effectiveVat.toFixed(2)),
+    fallbackSrc: fallbackSrc,
+    existingRows: existingRows,
+    newRows: [],
+    isSaving: false
+  };
+
+  const modal = ensureReconItemsEditorDom_();
+  document.getElementById('rie-reqid-badge').textContent = reqId;
+  document.getElementById('rie-proj-sub').textContent = `${rec.projectName || '-'} • ผู้เบิก: ${rec.requesterName || '-'}`;
+  const chkSync = document.getElementById('rie-sync-actual-chk');
+  if (chkSync) chkSync.checked = false;
+
+  const billsBar = document.getElementById('rie-bills-bar');
+  if (billsBar) {
+    const linksHtml = billsList.length > 0
+      ? billsList.map((b, i) => {
+          const isNoBill = !b.url || b.url === 'NO_BILL' || !String(b.url).startsWith('http');
+          if (isNoBill) {
+            return `<span style="background:#e8f8f5; color:#117864; border:1px solid #a3e4d7; padding:3px 9px; border-radius:6px; font-size:0.78rem; font-weight:700;"><i class="fas fa-file-signature"></i> ไม่มีบิล #${i + 1} (${Number(b.amount || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.)</span>`;
+          }
+          return `<a href="${escFinanceAttr_(b.url)}" target="_blank" style="background:#2980b9; color:#fff; padding:3px 9px; border-radius:6px; text-decoration:none; font-size:0.78rem; font-weight:700;"><i class="fas fa-file-invoice"></i> ดูบิลใบที่ ${i + 1} (${Number(b.amount || 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.)</a>`;
+        }).join(' ')
+      : '<span style="color:#94a3b8;">ยังไม่มีไฟล์บิลแนบ</span>';
+    billsBar.innerHTML = `
+      <div><b><i class="fas fa-receipt"></i> หลักฐานบิลแนบ:</b> ${linksHtml}</div>
+      <div>ยอดบิลรวม: <b style="color:#c0392b;">${Number(billsAmtSum).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บ.</b></div>`;
+  }
+
+  renderReconItemsEditorBody_();
+  modal.style.display = 'flex';
+}
+
+function closeReconItemsEditorModal() {
+  const ed = window._reconItemsEditorState;
+  if (ed && ed.isSaving) return;
+  const modal = document.getElementById('reconItemsEditorModal');
+  if (modal) modal.style.display = 'none';
+  window._reconItemsEditorState = null;
+}
+
+function renderReconItemsEditorBody_() {
+  const ed = window._reconItemsEditorState;
+  if (!ed) return;
+  const tbody = document.getElementById('rie-existing-tbody');
+  const fmt2 = (n) => (Number(n) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  if (tbody) {
+    tbody.innerHTML = ed.existingRows.map(r => {
+      const isStrike = r._delete || r.status === 'ยกเลิก' || r.status === 'แจงย่อยแล้ว';
+      const isRenamed = !r.isAdded && String(r.name || '').trim() !== r.originalName;
+      const lineSub = (parseFloat(r.qty) || 0) * (parseFloat(r.price) || 0);
+      return `
+        <tr style="border-bottom:1px solid #eef2f7; background:${r._delete ? '#fdedec' : (isRenamed ? '#fbf6fd' : (r.isAdded ? '#fffdf2' : (isStrike ? '#f8fafc' : '#fff')))}; opacity:${isStrike ? '0.68' : '1'};">
+          <td style="padding:7px 8px;">
+            <input type="text" value="${escFinanceAttr_(r.name)}" oninput="updateReconEdExField_('${r.uid}','name',this.value)" placeholder="รายละเอียด / ชื่อรายการ *" style="width:100%; padding:5px 7px; border:1px solid ${isRenamed ? '#8e44ad' : '#cbd5e1'}; border-radius:6px; font-family:'Kanit'; font-size:0.85rem; box-sizing:border-box; ${isStrike ? 'text-decoration:line-through; color:#7f8c8d;' : 'color:#1e293b; font-weight:500;'}">
+            ${r.isAdded ? '<span style="display:inline-block; background:#f39c12; color:#fff; font-size:0.68rem; padding:0 6px; border-radius:4px; margin-top:3px;">เพิ่มเติม</span>' : ''}
+            ${isRenamed ? `<div style="font-size:0.72rem; color:#6c3483; margin-top:2px;">เดิมจาก ผง.2: ${escFinanceAttr_(r.originalName)} <button type="button" onclick="resetReconEdExName_('${r.uid}')" style="border:none; background:none; color:#2980b9; cursor:pointer; font-family:'Kanit'; font-size:0.72rem; text-decoration:underline; padding:0 3px;">↺ คืนชื่อเดิม</button></div>` : ''}
+            ${(!isRenamed && r.note) ? `<div style="font-size:0.71rem; color:#64748b; margin-top:2px;"><i class="fas fa-sticky-note"></i> ${escFinanceAttr_(r.note)}</div>` : ''}
+          </td>
+          <td style="padding:7px 5px; text-align:center;">
+            <input type="number" step="any" min="0" value="${escFinanceAttr_(r.qty)}" oninput="updateReconEdExField_('${r.uid}','qty',this.value)" style="width:66px; padding:5px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-family:'Kanit'; font-size:0.84rem;">
+          </td>
+          <td style="padding:7px 5px; text-align:center;">
+            <input type="text" value="${escFinanceAttr_(r.unit)}" oninput="updateReconEdExField_('${r.uid}','unit',this.value)" style="width:74px; padding:5px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-family:'Kanit'; font-size:0.84rem;">
+          </td>
+          <td style="padding:7px 5px; text-align:right;">
+            <input type="number" step="0.01" min="0" value="${escFinanceAttr_(r.price)}" oninput="updateReconEdExField_('${r.uid}','price',this.value)" style="width:94px; padding:5px; border:1px solid #cbd5e1; border-radius:6px; text-align:right; font-family:'Kanit'; font-size:0.84rem;">
+          </td>
+          <td id="rie-ex-sub-${r.uid}" style="padding:7px 8px; text-align:right; font-weight:700; color:${isStrike ? '#94a3b8' : '#c0392b'}; font-size:0.88rem;">
+            ${fmt2(lineSub)}
+          </td>
+          <td style="padding:7px 6px; text-align:center;">
+            ${r.isAdded ? `
+              <button type="button" onclick="toggleDeleteReconEdEx_('${r.uid}')" style="background:${r._delete ? '#eafaf1' : '#fdedec'}; color:${r._delete ? '#1e8449' : '#c0392b'}; border:1px solid ${r._delete ? '#a9dfbf' : '#f5b7b1'}; border-radius:6px; padding:4px 9px; font-family:'Kanit'; font-size:0.76rem; cursor:pointer; font-weight:600;">
+                ${r._delete ? '↺ คืนค่า' : '✕ ลบแถวนี้'}
+              </button>
+            ` : `
+              <select onchange="updateReconEdExField_('${r.uid}','status',this.value)" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-family:'Kanit'; font-size:0.78rem; background:#fff;">
+                <option value="ปกติ" ${r.status === 'ปกติ' ? 'selected' : ''}>✓ ปกติ</option>
+                <option value="แจงย่อยแล้ว" ${r.status === 'แจงย่อยแล้ว' ? 'selected' : ''}>↳ แจงย่อยแล้ว</option>
+                <option value="ยกเลิก" ${r.status === 'ยกเลิก' ? 'selected' : ''}>✕ ยกเลิก</option>
+              </select>
+            `}
+          </td>
+        </tr>`;
+    }).join('') || '<tr><td colspan="6" style="padding:18px; text-align:center; color:#94a3b8;">ไม่พบรายการสินค้าในคำขอนี้ — กดปุ่ม "+ เพิ่มรายการซื้อจริง" ด้านบนได้ครับ</td></tr>';
+  }
+
+  const newWrap = document.getElementById('rie-new-wrap');
+  if (newWrap) {
+    if (ed.newRows.length === 0) {
+      newWrap.style.display = 'none';
+      newWrap.innerHTML = '';
+    } else {
+      newWrap.style.display = 'block';
+      newWrap.innerHTML = `<div style="font-size:0.78rem; font-weight:700; color:#9a7d0a; margin-bottom:6px;"><i class="fas fa-star"></i> รายการที่เพิ่มใหม่ (${ed.newRows.length} รายการ):</div>` +
+        ed.newRows.map(nr => {
+          const nSub = (parseFloat(nr.qty) || 0) * (parseFloat(nr.price) || 0);
+          return `
+            <div style="display:grid; grid-template-columns: 2.4fr 0.65fr 0.75fr 0.95fr 0.85fr auto; gap:6px; align-items:center; padding:6px; margin-bottom:5px; background:#fff; border:1px solid #f7dc6f; border-radius:7px;">
+              <input type="text" value="${escFinanceAttr_(nr.name)}" oninput="updateReconEdNewField_(${nr.nid},'name',this.value)" placeholder="รายละเอียด / ชื่อรายการที่ซื้อเพิ่ม *" style="padding:5px 7px; border:1px solid #cbd5e1; border-radius:5px; font-family:'Kanit'; font-size:0.83rem;">
+              <input type="number" step="any" min="0" value="${escFinanceAttr_(nr.qty)}" oninput="updateReconEdNewField_(${nr.nid},'qty',this.value)" placeholder="จำนวน" style="padding:5px; border:1px solid #cbd5e1; border-radius:5px; font-family:'Kanit'; font-size:0.83rem; text-align:center;">
+              <input type="text" value="${escFinanceAttr_(nr.unit)}" oninput="updateReconEdNewField_(${nr.nid},'unit',this.value)" placeholder="หน่วย" style="padding:5px; border:1px solid #cbd5e1; border-radius:5px; font-family:'Kanit'; font-size:0.83rem; text-align:center;">
+              <input type="number" step="0.01" min="0" value="${escFinanceAttr_(nr.price)}" oninput="updateReconEdNewField_(${nr.nid},'price',this.value)" placeholder="ราคา/หน่วย *" style="padding:5px; border:1px solid #cbd5e1; border-radius:5px; font-family:'Kanit'; font-size:0.83rem; text-align:right;">
+              <span id="rie-new-sub-${nr.nid}" style="font-size:0.82rem; font-weight:700; color:#c0392b; text-align:right; white-space:nowrap;">${fmt2(nSub)} ฿</span>
+              <button type="button" onclick="deleteReconEdNewRow_(${nr.nid})" style="background:#fdedec; color:#c0392b; border:1px solid #f5b7b1; border-radius:5px; padding:5px 8px; cursor:pointer; font-size:0.78rem;">✕</button>
+            </div>`;
+        }).join('');
+    }
+  }
+
+  updateReconItemsEditorSummary_();
+}
+
+function updateReconItemsEditorSummary_() {
+  const ed = window._reconItemsEditorState;
+  if (!ed) return;
+  const el = document.getElementById('rie-live-summary');
+  if (!el) return;
+
+  let itemsSum = 0;
+  let activeCnt = 0;
+  ed.existingRows.forEach(r => {
+    if (r._delete || r.status === 'ยกเลิก' || r.status === 'แจงย่อยแล้ว') return;
+    activeCnt++;
+    itemsSum += (parseFloat(r.qty) || 0) * (parseFloat(r.price) || 0);
+  });
+  ed.newRows.forEach(nr => {
+    if (String(nr.name || '').trim() || parseFloat(nr.price) > 0) {
+      activeCnt++;
+      itemsSum += (parseFloat(nr.qty) || 0) * (parseFloat(nr.price) || 0);
+    }
+  });
+  itemsSum = Number(itemsSum.toFixed(2));
+  const grandWithVat = Number((itemsSum + (Number(ed.vatAmount) || 0)).toFixed(2));
+  const fmt2 = (n) => (Number(n) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const diffBill = ed.billsAmtSum > 0 ? Number((ed.billsAmtSum - grandWithVat).toFixed(2)) : 0;
+  const diffHtml = ed.billsAmtSum > 0
+    ? (Math.abs(diffBill) < 0.01
+        ? `<span style="background:#27ae60; color:#fff; padding:2px 9px; border-radius:10px; font-size:0.78rem; font-weight:700;">✓ ตรงยอดบิลพอดี</span>`
+        : `<span style="background:#fef5e7; color:#b95800; border:1px solid #f5cba7; padding:2px 9px; border-radius:10px; font-size:0.78rem; font-weight:700;">ต่างจากยอดบิล ${diffBill > 0 ? '+' : ''}${fmt2(diffBill)} บ.</span>`)
+    : '';
+
+  el.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <div>
+        รายการใช้งานจริง: <b>${activeCnt}</b> รายการ • รวมค่าสินค้า: <b style="color:#2980b9;">${fmt2(itemsSum)} บ.</b>
+        ${ed.vatAmount > 0 ? ` + VAT <b>${fmt2(ed.vatAmount)} บ.</b> = <b style="color:#c0392b; font-size:1rem;">${fmt2(grandWithVat)} บ.</b>` : ` • รวมสุทธิ: <b style="color:#c0392b; font-size:1rem;">${fmt2(grandWithVat)} บ.</b>`}
+      </div>
+      ${diffHtml}
+    </div>`;
+}
+
+function updateReconEdExField_(uid, field, val) {
+  const ed = window._reconItemsEditorState;
+  if (!ed) return;
+  const r = ed.existingRows.find(x => x.uid === uid);
+  if (!r) return;
+  r[field] = val;
+  if (field === 'status') {
+    renderReconItemsEditorBody_();
+  } else {
+    const subEl = document.getElementById('rie-ex-sub-' + uid);
+    if (subEl) subEl.textContent = ((parseFloat(r.qty) || 0) * (parseFloat(r.price) || 0)).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    updateReconItemsEditorSummary_();
+  }
+}
+
+function resetReconEdExName_(uid) {
+  const ed = window._reconItemsEditorState;
+  if (!ed) return;
+  const r = ed.existingRows.find(x => x.uid === uid);
+  if (r) { r.name = r.originalName; renderReconItemsEditorBody_(); }
+}
+
+function toggleDeleteReconEdEx_(uid) {
+  const ed = window._reconItemsEditorState;
+  if (!ed) return;
+  const r = ed.existingRows.find(x => x.uid === uid);
+  if (r) { r._delete = !r._delete; renderReconItemsEditorBody_(); }
+}
+
+function addReconEditorNewRow() {
+  const ed = window._reconItemsEditorState;
+  if (!ed) return;
+  ed.newRows.push({
+    nid: Date.now() + Math.floor(Math.random() * 1000),
+    name: '',
+    qty: 1,
+    unit: 'รายการ',
+    price: '',
+    note: 'เพิ่มรายการตอนกระทบยอด',
+    fundingSource: ed.fallbackSrc
+  });
+  renderReconItemsEditorBody_();
+}
+
+function updateReconEdNewField_(nid, field, val) {
+  const ed = window._reconItemsEditorState;
+  if (!ed) return;
+  const r = ed.newRows.find(x => x.nid === Number(nid));
+  if (!r) return;
+  r[field] = val;
+  if (field === 'qty' || field === 'price') {
+    const subEl = document.getElementById('rie-new-sub-' + nid);
+    if (subEl) subEl.textContent = ((parseFloat(r.qty) || 0) * (parseFloat(r.price) || 0)).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ฿';
+  }
+  updateReconItemsEditorSummary_();
+}
+
+function deleteReconEdNewRow_(nid) {
+  const ed = window._reconItemsEditorState;
+  if (!ed) return;
+  ed.newRows = ed.newRows.filter(x => x.nid !== Number(nid));
+  renderReconItemsEditorBody_();
+}
+
+function saveReconItemsEditorChanges() {
+  const ed = window._reconItemsEditorState;
+  if (!ed || ed.isSaving) return;
+
+  for (let i = 0; i < ed.existingRows.length; i++) {
+    const er = ed.existingRows[i];
+    if (!er._delete && !String(er.name || '').trim()) {
+      Swal.fire({ icon: 'warning', title: 'รายละเอียดรายการว่าง', text: `รายการ "${er.originalName}": กรุณากรอกรายละเอียดรายการให้ครบครับ`, customClass: { container: 'kanit-font' } });
+      return;
+    }
+  }
+  for (let i = 0; i < ed.newRows.length; i++) {
+    const nr = ed.newRows[i];
+    if (!String(nr.name || '').trim()) {
+      Swal.fire({ icon: 'warning', title: 'ข้อมูลไม่ครบ', text: `รายการเพิ่มใหม่แถวที่ ${i + 1}: กรุณากรอกชื่อรายการ (หรือกด ✕ ลบออก)`, customClass: { container: 'kanit-font' } });
+      return;
+    }
+    if (nr.price === '' || isNaN(parseFloat(nr.price)) || parseFloat(nr.price) < 0) {
+      Swal.fire({ icon: 'warning', title: 'ราคาไม่ถูกต้อง', text: `รายการ "${nr.name}": กรุณาระบุราคาต่อหน่วยให้ถูกต้อง`, customClass: { container: 'kanit-font' } });
+      return;
+    }
+  }
+
+  const fmt1 = (n) => {
+    const num = Number(n) || 0;
+    return (Math.abs(num % 1) < 0.005) ? num.toLocaleString('th-TH', { maximumFractionDigits: 0 }) : num.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+
+  const modifiedOriginals = ed.existingRows
+    .filter(r => !r._delete)
+    .map(r => {
+      const cleanNewName = String(r.name || '').trim() || r.originalName;
+      const isRenamed = cleanNewName !== r.originalName;
+      const isQpChanged = !r.isAdded && (
+        Math.abs((parseFloat(r.qty) || 0) - (Number(r.origQty) || 0)) > 0.0001 ||
+        Math.abs((parseFloat(r.price) || 0) - (Number(r.origPrice) || 0)) > 0.005 ||
+        String(r.unit || '').trim() !== String(r.origUnit || '').trim()
+      );
+      let finalNote = String(r.note || '').trim() || (r.status === 'ยกเลิก' ? 'ไม่ได้จัดซื้อ' : (r.status === 'แจงย่อยแล้ว' ? 'แจงรายละเอียดรายการย่อย' : ''));
+      const tags = [];
+      if (!r.isAdded && isRenamed && !finalNote.includes(`เดิม: ${r.originalName}`)) {
+        tags.push(`ปรับรายละเอียด (เดิม: ${r.originalName})`);
+      }
+      if (isQpChanged && !finalNote.includes('ปรับซื้อจริง')) {
+        tags.push(`ปรับซื้อจริง (เดิม ${r.origQty} ${r.origUnit} × ${fmt1(r.origPrice)} บ.)`);
+      }
+      if (tags.length > 0) {
+        const tStr = tags.join(' • ');
+        finalNote = finalNote ? `${tStr} • ${finalNote}` : tStr;
+      }
+      return {
+        originalName: r.originalName,
+        name: r.originalName,
+        newName: isRenamed ? cleanNewName : undefined,
+        qty: parseFloat(r.qty) || 1,
+        unit: String(r.unit || 'รายการ').trim() || 'รายการ',
+        price: parseFloat(r.price) || 0,
+        status: r.status,
+        note: finalNote
+      };
+    });
+
+  const deletedAddedNames = ed.existingRows
+    .filter(r => r.isAdded && r._delete)
+    .map(r => r.originalName);
+
+  const addedItems = ed.newRows.map(nr => ({
+    name: String(nr.name || '').trim(),
+    qty: parseFloat(nr.qty) || 1,
+    unit: String(nr.unit || 'รายการ').trim() || 'รายการ',
+    price: parseFloat(nr.price) || 0,
+    fundingSource: nr.fundingSource || ed.fallbackSrc,
+    note: nr.note || 'เพิ่มรายการตอนกระทบยอด'
+  }));
+
+  const shouldSyncActual = !!(document.getElementById('rie-sync-actual-chk')?.checked);
+  const saveBtn = document.getElementById('rie-btn-save');
+  const origBtnHtml = saveBtn ? saveBtn.innerHTML : '';
+  ed.isSaving = true;
+  if (saveBtn) { saveBtn.disabled = true; saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึก...'; }
+
+  google.script.run
+    .withSuccessHandler(res => {
+      ed.isSaving = false;
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = origBtnHtml; }
+      if (res && res.success) {
+        const freshItems = Array.isArray(res.items) ? res.items : [];
+        if (window.globalReconPendingMap && window.globalReconPendingMap[ed.reqId]) {
+          window.globalReconPendingMap[ed.reqId].items = freshItems;
+        }
+        // อัปเดตแคชในหน่วยความจำด้วย
+        if (window.AppCache && window.AppCache.reconInboxByYear) {
+          Object.keys(window.AppCache.reconInboxByYear).forEach(yr => {
+            const box = window.AppCache.reconInboxByYear[yr];
+            if (box && Array.isArray(box.recon)) {
+              const target = box.recon.find(x => x.reqId === ed.reqId);
+              if (target) target.items = freshItems;
+            }
+          });
+        }
+
+        if (shouldSyncActual) {
+          let newSum = 0;
+          freshItems.forEach(it => {
+            if (!it || !it.name || it.name === '#SYS_VAT#' || it.name === '#SYS_SHIPPING#') return;
+            if (it.status === 'ยกเลิก' || it.status === 'แจงย่อยแล้ว') return;
+            newSum += (Number(it.qty) || 0) * (Number(it.price) || 0);
+          });
+          const totalWithVat = Number((newSum + (Number(ed.vatAmount) || 0)).toFixed(2));
+          const actInp = document.getElementById('actual-amt-' + ed.reqId);
+          if (actInp && totalWithVat > 0) actInp.value = totalWithVat;
+        }
+
+        closeReconItemsEditorModal();
+        Swal.fire({ icon: 'success', title: 'บันทึกรายการเรียบร้อย!', text: 'อัปเดตรายละเอียดรายการเบิกและซิงก์บิลเรียบร้อยแล้วครับ', timer: 1800, showConfirmButton: false, customClass: { container: 'kanit-font' } });
+        // อัปเดตตัวเลขจำนวนรายการบนปุ่มทันทีโดยไม่ล้างยอดใช้จริงที่กรอกค้างไว้
+        const activeAfter = freshItems.filter(it => it && it.name && it.name !== '#SYS_VAT#' && it.name !== '#SYS_SHIPPING#' && it.status !== 'ยกเลิก' && it.status !== 'แจงย่อยแล้ว').length;
+        document.querySelectorAll(`button[onclick*="openReconItemsEditorModal('${ed.reqId}')"] span`).forEach(sp => {
+          sp.textContent = activeAfter > 0 ? String(activeAfter) : 'รายการ';
+        });
+      } else {
+        Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: (res && res.message) || 'กรุณาลองใหม่', customClass: { container: 'kanit-font' } });
+      }
+    })
+    .withFailureHandler(err => {
+      ed.isSaving = false;
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = origBtnHtml; }
+      Swal.fire({ icon: 'error', title: 'ผิดพลาด', text: err.message, customClass: { container: 'kanit-font' } });
+    })
+    .updateDisbursementItemsForClearance(ed.reqId, {
+      hasChanges: true,
+      modifiedOriginals: modifiedOriginals,
+      deletedAddedNames: deletedAddedNames,
+      addedItems: addedItems
+    });
 }

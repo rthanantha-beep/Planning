@@ -907,10 +907,9 @@
         return `
           <tr style="border-bottom:1px solid #eef2f7; background:${r._delete ? '#fdedec' : (r.isAdded ? '#fef9e7' : (isStrike ? '#f8f9fa' : '#fff'))}; opacity:${isStrike ? '0.68' : '1'};">
             <td style="padding:6px 8px;">
-              ${r.isAdded
-                ? `<input type="text" value="${escSup_(r.name)}" oninput="updateSupplyEdExField_('${r.uid}','name',this.value)" style="width:100%; padding:4px 6px; border:1px solid #cbd5e1; border-radius:4px; font-family:'Kanit'; font-size:0.82rem; box-sizing:border-box;">`
-                : `<span style="${isStrike ? 'text-decoration:line-through; color:#7f8c8d;' : 'color:#2c3e50; font-weight:500;'}">${escSup_(r.name)}</span>`}
+              <input type="text" value="${escSup_(r.name)}" oninput="updateSupplyEdExField_('${r.uid}','name',this.value)" style="width:100%; padding:4px 6px; border:1px solid ${(!r.isAdded && String(r.name || '').trim() !== r.originalName) ? '#8e44ad' : '#cbd5e1'}; border-radius:4px; font-family:'Kanit'; font-size:0.82rem; box-sizing:border-box; ${isStrike ? 'text-decoration:line-through; color:#7f8c8d;' : 'color:#2c3e50; font-weight:500;'}">
               ${r.isAdded ? '<span style="display:inline-block; background:#f39c12; color:#fff; font-size:0.68rem; padding:0 5px; border-radius:4px; margin-top:2px;">เพิ่มเติม</span>' : ''}
+              ${(!r.isAdded && String(r.name || '').trim() !== r.originalName) ? `<div style="font-size:0.7rem; color:#6c3483; margin-top:2px;">เดิม: ${escSup_(r.originalName)} <button type="button" onclick="resetSupplyEdExName_('${r.uid}')" style="border:none; background:none; color:#2980b9; cursor:pointer; font-family:'Kanit'; font-size:0.7rem; text-decoration:underline; padding:0 3px;">↺ คืนชื่อเดิม</button></div>` : ''}
             </td>
             <td style="padding:6px 5px; text-align:center;">
               <input type="number" step="any" min="0" value="${r.qty}" oninput="updateSupplyEdExField_('${r.uid}','qty',this.value)" style="width:62px; padding:4px; border:1px solid #cbd5e1; border-radius:4px; text-align:center; font-family:'Kanit'; font-size:0.82rem;">
@@ -963,6 +962,13 @@
 
     updateSupplyItemsEditorLiveBar_();
   }
+
+  window.resetSupplyEdExName_ = function (uid) {
+    const ed = window._supplyItemsEditorState;
+    if (!ed) return;
+    const r = ed.existingRows.find(x => x.uid === uid);
+    if (r) { r.name = r.originalName; renderSupplyItemsEditorBody_(); }
+  };
 
   window.updateSupplyEdExField_ = function (uid, field, val) {
     const ed = window._supplyItemsEditorState;
@@ -1037,18 +1043,35 @@
       }
     }
 
+    for (let i = 0; i < ed.existingRows.length; i++) {
+      const er = ed.existingRows[i];
+      if (!er._delete && !String(er.name || '').trim()) {
+        Swal.fire({ icon: 'warning', title: 'ชื่อรายการว่าง', text: `แถว "${er.originalName}": กรุณาระบุชื่อ/รายละเอียดรายการให้ครบครับ`, customClass: { container: 'kanit-font' } });
+        return;
+      }
+    }
+
     const modifiedOriginals = ed.existingRows
       .filter(r => !r._delete)
-      .map(r => ({
-        originalName: r.originalName,
-        name: r.originalName,
-        newName: r.isAdded ? String(r.name || '').trim() : undefined,
-        qty: parseFloat(r.qty) || 1,
-        unit: String(r.unit || 'รายการ').trim(),
-        price: parseFloat(r.price) || 0,
-        status: r.status,
-        note: r.note || (r.status === 'ยกเลิก' ? 'ไม่ได้จัดซื้อ' : (r.status === 'แจงย่อยแล้ว' ? 'แจงรายละเอียดรายการย่อย' : ''))
-      }));
+      .map(r => {
+        const cleanNewName = String(r.name || '').trim() || r.originalName;
+        const isRenamed = cleanNewName !== r.originalName;
+        let finalNote = String(r.note || '').trim() || (r.status === 'ยกเลิก' ? 'ไม่ได้จัดซื้อ' : (r.status === 'แจงย่อยแล้ว' ? 'แจงรายละเอียดรายการย่อย' : ''));
+        if (!r.isAdded && isRenamed && !finalNote.includes(`เดิม: ${r.originalName}`)) {
+          const tag = `ปรับรายละเอียด (เดิม: ${r.originalName})`;
+          finalNote = finalNote ? `${tag} • ${finalNote}` : tag;
+        }
+        return {
+          originalName: r.originalName,
+          name: r.originalName,
+          newName: isRenamed ? cleanNewName : undefined,
+          qty: parseFloat(r.qty) || 1,
+          unit: String(r.unit || 'รายการ').trim(),
+          price: parseFloat(r.price) || 0,
+          status: r.status,
+          note: finalNote
+        };
+      });
 
     const deletedAddedNames = ed.existingRows
       .filter(r => r.isAdded && r._delete)
