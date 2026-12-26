@@ -1266,7 +1266,7 @@ function loadReconInbox(forceRefresh = false) {
   const tbAssign  = document.getElementById('tbody-plan-assign');
   if (tbPending) tbPending.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> กำลังดึงข้อมูล...</td></tr>';
   if (tbHistory) tbHistory.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> กำลังดึงข้อมูล...</td></tr>';
-  if (tbAssign)  tbAssign.innerHTML  = '<tr><td colspan="4" style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> กำลังดึงข้อมูล...</td></tr>';
+  if (tbAssign)  tbAssign.innerHTML  = '<tr><td colspan="5" style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> กำลังดึงข้อมูล...</td></tr>';
 
   // หากเปิดแท็บ Audit Log ค้างอยู่และกดโหลดล่าสุด ให้ดึงประวัติกรณีพิเศษใหม่พร้อมกันด้วย
   const auditTab = document.getElementById('tab-audit-log');
@@ -1699,7 +1699,7 @@ function renderPlanAssignTable(data) {
   const tbody = document.getElementById('tbody-plan-assign');
   if (!tbody) return;
   if (!Array.isArray(data) || data.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px; color:#95a5a6;">ไม่มีบิลรายจ่ายที่ค้างกำหนดโครงการ</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px; color:#95a5a6;">ไม่มีบิลรายจ่ายที่ค้างกำหนดโครงการ</td></tr>';
     return;
   }
 
@@ -1725,14 +1725,15 @@ function renderPlanAssignTable(data) {
     const preBadge = preselectedPid
       ? `<div style="margin-top:4px;"><span style="background:#f5eef8; color:#6c3483; border:1px solid #d2b4de; padding:2px 8px; border-radius:10px; font-size:0.74rem; font-weight:600;"><i class="fas fa-check-circle"></i> บัญชีจับคู่ไว้แล้ว — ตรวจสอบและกดยืนยันได้เลย</span></div>`
       : '';
-    const srcTag = expSource
-      ? `<div style="font-size:0.78rem; color:#1e8449; margin-top:3px;"><i class="fas fa-wallet"></i> ${escFinanceAttr_(expSource)}</div>`
-      : '';
+    const srcCellHtml = expSource
+      ? `<span style="display:inline-flex; align-items:center; gap:5px; background:#eafaf1; color:#1e8449; border:1px solid #a9dfbf; padding:3px 9px; border-radius:12px; font-size:0.82rem; font-weight:600;"><i class="fas fa-wallet"></i> ${escFinanceAttr_(expSource)}</span>`
+      : `<span style="color:#95a5a6; font-size:0.85rem;">- ไม่ระบุ -</span>`;
 
     html += `
       <tr style="border-bottom:1px solid #eee; ${preselectedPid ? 'background:#fcf9fe;' : ''}">
         <td style="padding:10px;"><b style="color:#e67e22;">${escFinanceAttr_(ex.id)}</b><br><span style="font-size:0.8rem; color:#7f8c8d;">${escFinanceAttr_(ex.date)}</span></td>
-        <td style="padding:10px;">${escFinanceAttr_(ex.desc)}${srcTag}</td>
+        <td style="padding:10px;">${escFinanceAttr_(ex.desc)}</td>
+        <td style="padding:10px;">${srcCellHtml}</td>
         <td style="padding:10px; text-align:right; font-weight:bold;">${Number(ex.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</td>
         <td style="padding:10px;">
           <select class="plan-assign-select" data-expid="${escFinanceAttr_(ex.id)}" data-date="${escFinanceAttr_(ex.date)}" data-desc="${escFinanceAttr_(ex.desc)}" data-amount="${Number(ex.amount || 0)}" data-source="${escFinanceAttr_(expSource)}" style="width:100%; padding:6px; border:1.5px solid ${preselectedPid ? '#8e44ad' : '#ccc'}; border-radius:4px; font-family:'Kanit'; background:#fff;">

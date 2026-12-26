@@ -61,17 +61,20 @@
         <h3 style="margin:0; color:#e67e22;"><i class="fas fa-link"></i> รายจ่ายตรงรอกำหนดโครงการ</h3>
         <button onclick="submitProjectAssignments()" id="btn-save-assign" style="background:#e67e22; color:white; border:none; padding:8px 15px; border-radius:4px; font-family:'Kanit'; font-weight:bold; cursor:pointer;"><i class="fas fa-save"></i> ยืนยันผูกโครงการตัดยอด</button>
       </div>
-      <table style="width:100%; border-collapse:collapse; font-size:0.95rem;">
-        <thead>
-          <tr style="background:#fdf2e9; border-bottom:2px solid #e67e22; color:#d35400;">
-            <th style="padding:10px; text-align:left; width:15%;">รหัส / วันที่</th>
-            <th style="padding:10px; text-align:left; width:35%;">รายการ / คำอธิบาย</th>
-            <th style="padding:10px; text-align:right; width:15%;">ยอดเงิน (บาท)</th>
-            <th style="padding:10px; text-align:left; width:35%;">ผูกเข้าโครงการ (ตัดงบ)</th>
-          </tr>
-        </thead>
-        <tbody id="tbody-plan-assign"><tr><td colspan="4" style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> กำลังโหลด...</td></tr></tbody>
-      </table>
+      <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.95rem; min-width:860px;">
+          <thead>
+            <tr style="background:#fdf2e9; border-bottom:2px solid #e67e22; color:#d35400;">
+              <th style="padding:10px; text-align:left; width:12%;">รหัส / วันที่</th>
+              <th style="padding:10px; text-align:left; width:26%;">รายการ / คำอธิบาย</th>
+              <th style="padding:10px; text-align:left; width:18%;">แหล่งงบประมาณ</th>
+              <th style="padding:10px; text-align:right; width:12%;">ยอดเงิน (บาท)</th>
+              <th style="padding:10px; text-align:left; width:32%;">ผูกเข้าโครงการ (ตัดงบ)</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-plan-assign"><tr><td colspan="5" style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> กำลังโหลด...</td></tr></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
