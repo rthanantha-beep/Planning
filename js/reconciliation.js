@@ -1696,22 +1696,47 @@ function renderReconHistoryTable(data) {
 
 function renderPlanAssignTable(data) {
   const tbody = document.getElementById('tbody-plan-assign');
-  if(data.length === 0) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px; color:#95a5a6;">ไม่มีบิลรายจ่ายที่ค้างกำหนดโครงการ</td></tr>'; return; }
-  
-  let pOptions = '<option value="">-- เลือกโครงการเพื่อตัดยอด --</option>';
-  globalAssignProjects.forEach(p => { pOptions += `<option value="${p.id}">[${p.id}] ${p.name}</option>`; });
+  if (!tbody) return;
+  if (!Array.isArray(data) || data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px; color:#95a5a6;">ไม่มีบิลรายจ่ายที่ค้างกำหนดโครงการ</td></tr>';
+    return;
+  }
 
   let html = '';
   data.forEach(ex => {
+    const preselectedPid = String(ex.projectId || ex.assignedProjectId || '').trim();
+    let foundSelected = false;
+
+    let rowOptions = '<option value="">-- เลือกโครงการเพื่อตัดยอด --</option>';
+    (globalAssignProjects || []).forEach(p => {
+      const pid = String(p.id || '').trim();
+      const isSel = preselectedPid && pid === preselectedPid;
+      if (isSel) foundSelected = true;
+      rowOptions += `<option value="${escFinanceAttr_(pid)}" ${isSel ? 'selected' : ''}>[${escFinanceAttr_(pid)}] ${escFinanceAttr_(p.name)}</option>`;
+    });
+
+    // กันกรณีรหัสโครงการที่บัญชีจับคู่ไว้ไม่ได้อยู่ในลิสต์ปีที่กรองอยู่
+    if (preselectedPid && !foundSelected) {
+      rowOptions += `<option value="${escFinanceAttr_(preselectedPid)}" selected>[${escFinanceAttr_(preselectedPid)}] (โครงการที่บัญชีจับคู่ไว้)</option>`;
+    }
+
+    const preBadge = preselectedPid
+      ? `<div style="margin-top:4px;"><span style="background:#f5eef8; color:#6c3483; border:1px solid #d2b4de; padding:1px 7px; border-radius:10px; font-size:0.74rem; font-weight:600;"><i class="fas fa-check-circle"></i> บัญชีจับคู่ไว้แล้ว</span></div>`
+      : '';
+    const srcTag = ex.source
+      ? `<div style="font-size:0.78rem; color:#1e8449; margin-top:2px;"><i class="fas fa-wallet"></i> ${escFinanceAttr_(ex.source)}</div>`
+      : '';
+
     html += `
-      <tr style="border-bottom:1px solid #eee;">
-        <td style="padding:10px;"><b style="color:#e67e22;">${ex.id}</b><br><span style="font-size:0.8rem; color:#7f8c8d;">${ex.date}</span></td>
-        <td style="padding:10px;">${ex.desc}</td>
-        <td style="padding:10px; text-align:right; font-weight:bold;">${ex.amount.toLocaleString()}</td>
+      <tr style="border-bottom:1px solid #eee; ${preselectedPid ? 'background:#fcf9fe;' : ''}">
+        <td style="padding:10px;"><b style="color:#e67e22;">${escFinanceAttr_(ex.id)}</b><br><span style="font-size:0.8rem; color:#7f8c8d;">${escFinanceAttr_(ex.date)}</span></td>
+        <td style="padding:10px;">${escFinanceAttr_(ex.desc)}${srcTag}</td>
+        <td style="padding:10px; text-align:right; font-weight:bold;">${Number(ex.amount || 0).toLocaleString()}</td>
         <td style="padding:10px;">
-          <select class="plan-assign-select" data-expid="${ex.id}" data-date="${ex.date}" data-desc="${ex.desc}" data-amount="${ex.amount}" style="width:100%; padding:6px; border:1px solid #ccc; border-radius:4px; font-family:'Kanit';">
-            ${pOptions}
+          <select class="plan-assign-select" data-expid="${escFinanceAttr_(ex.id)}" data-date="${escFinanceAttr_(ex.date)}" data-desc="${escFinanceAttr_(ex.desc)}" data-amount="${Number(ex.amount || 0)}" style="width:100%; padding:6px; border:1px solid ${preselectedPid ? '#8e44ad' : '#ccc'}; border-radius:4px; font-family:'Kanit'; background:${preselectedPid ? '#fff' : '#fff'};">
+            ${rowOptions}
           </select>
+          ${preBadge}
         </td>
       </tr>`;
   });
