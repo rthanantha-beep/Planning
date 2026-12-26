@@ -1,33 +1,9 @@
 <div style="padding: 20px; font-family:'Kanit', sans-serif;">
-  <!-- 🌟 ส่วนหัวข้อหลัก + ปุ่มเครื่องมือ AI และรายงาน 3 ตาราง (ซ่อนอัตโนมัติถ้าไม่ใช่แอดมิน) -->
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom: 2px solid #8e44ad; padding-bottom: 12px;">
+  <!-- 🌟 ส่วนหัวข้อหลัก -->
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom: 2px solid #8e44ad; padding-bottom: 12px; margin-bottom: 18px;">
     <h2 style="color: #2c3e50; margin:0;">
       <i class="fas fa-sitemap" style="color:#8e44ad;"></i> จัดการโครงสร้างแผนงาน
     </h2>
-
-    <div id="admin-strat-tools">
-      <!-- 🌟 อัปเดต: เปลี่ยนไปเรียกฟังก์ชันโหลด Excel แทน -->
-      <button onclick="exportAIMappingExcel()" style="background: linear-gradient(135deg, #8e44ad, #3498db); color: white; border: none; padding: 10px 18px; border-radius: 6px; cursor: pointer; font-family: 'Kanit', sans-serif; font-weight: bold; box-shadow: 0 3px 6px rgba(0,0,0,0.15);">
-        <i class="fas fa-robot"></i> สกัดข้อมูล Excel ให้ AI ช่วยจับคู่โครงสร้าง
-      </button>
-      <button onclick="openExecutiveSummaryReport()" style="background: #27ae60; color: white; border: none; padding: 10px 18px; border-radius: 6px; cursor: pointer; font-family: 'Kanit', sans-serif; font-weight: bold; margin-left: 8px; box-shadow: 0 3px 6px rgba(0,0,0,0.15);">
-        <i class="fas fa-table"></i> สร้างตารางสรุปแผนปฏิบัติการ (ครบ 3 ตาราง)
-      </button>
-    </div>
-  </div>
-
-  <!-- 🌟 อัปเดต: กล่องแนะนำวิธีใช้งาน (Prompt) เพิ่ม QA -->
-  <div style="background: #f4ecf7; border-left: 4px solid #8e44ad; padding: 15px; border-radius: 6px; margin-top: 15px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-    <div style="font-weight: bold; color: #8e44ad; margin-bottom: 5px; font-size: 1.05rem;">
-      <i class="fas fa-lightbulb"></i> วิธีให้ AI (ChatGPT / Gemini) ช่วยวิเคราะห์และจับคู่โครงการ
-    </div>
-    <p style="font-size: 0.9rem; color: #2c3e50; margin: 0 0 10px 0;">
-      1. กดปุ่มสีม่วงด้านบนเพื่อดาวน์โหลดไฟล์ Excel ออกมา<br>
-      2. นำไฟล์ Excel ไปอัปโหลดใน AI แล้ว <b>ก๊อปปี้คำสั่ง (Prompt)</b> ด้านล่างนี้ไปวาง เพื่อให้ AI ประมวลผล:
-    </p>
-    <div style="background: #fff; padding: 12px; border: 1px dashed #bdc3c7; border-radius: 4px; font-size: 0.95rem; color: #34495e; position: relative;">
-      "ช่วยอ่านข้อมูลในแท็บ 'ข้อมูลโครงการ' แล้ววิเคราะห์ดูว่า วัตถุประสงค์และเป้าหมายของแต่ละกิจกรรม ควรจะสอดคล้อง (Map) กับ 'โครงการหลัก (MP)' รหัสอะไรในแท็บที่ 2 และสอดคล้องกับ 'มาตรฐาน QA' รหัสอะไรในแท็บที่ 3 มากที่สุด ให้จัดทำตารางสรุปการจับคู่ที่มี 1.รหัสโครงการ 2.รหัส MP 3.รหัส QA (กรณีที่ QA ตอบสนองหลายรหัส ให้คั่นด้วยลูกน้ำ)"
-    </div>
   </div>
 
   <!-- แท็บเมนูย่อย 4 แท็บ -->
@@ -89,8 +65,6 @@
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
         <h3 style="margin:0;"><i class="fas fa-link"></i> เชื่อมโยงกิจกรรม/โครงการย่อย เข้ากับโครงการหลัก</h3>
         <div style="display:flex; gap:8px;">
-          <!-- 🌟 เปลี่ยนให้ปุ่มนี้กดโหลดไฟล์ Excel เช่นเดียวกัน -->
-          <button onclick="exportAIMappingExcel()" style="background:#8e44ad; color:white; border:none; padding:8px 15px; border-radius:4px; font-family:'Kanit'; font-weight:bold; cursor:pointer;"><i class="fas fa-robot"></i> สกัดไฟล์ Excel ไปให้ AI</button>
           <button onclick="submitMapping()" id="btn-save-mapping" style="background:#27ae60; color:white; border:none; padding:8px 15px; border-radius:4px; font-family:'Kanit'; font-weight:bold; cursor:pointer;"><i class="fas fa-save"></i> บันทึกการเชื่อมโยง</button>
         </div>
       </div>

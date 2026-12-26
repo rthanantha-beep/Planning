@@ -1,0 +1,370 @@
+<!-- ========================================================= -->
+<!-- 📊 หน้า: ศูนย์รายงานและส่งออกข้อมูล (เฉพาะ Admin / งานแผนงาน) -->
+<!-- ========================================================= -->
+<div style="padding: 20px; font-family: 'Kanit', sans-serif;">
+
+  <!-- ส่วนหัว + ตัวเลือกปีงบประมาณหลัก -->
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:2px solid #8e44ad; padding-bottom:14px; margin-bottom:18px;">
+    <div>
+      <h2 style="margin:0; color:#2c3e50; display:flex; align-items:center; gap:10px; font-size:1.45rem;">
+        <i class="fas fa-file-export" style="color:#8e44ad;"></i>
+        รายงานและส่งออกข้อมูล
+        <span style="background:#f5eef8; color:#6c3483; border:1px solid #d2b4de; font-size:0.74rem; padding:3px 10px; border-radius:20px; font-weight:600;">
+          <i class="fas fa-shield-alt"></i> เฉพาะแอดมิน
+        </span>
+      </h2>
+      <p style="margin:4px 0 0 0; color:#7f8c8d; font-size:0.9rem;">
+        ศูนย์รวมการดาวน์โหลดรายงาน Excel / Word / PDF และตารางสรุปข้อมูลทั้งหมดของระบบไว้ในหน้าเดียว
+      </p>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:10px; background:#fff; padding:8px 14px; border-radius:10px; border:1px solid #d2b4de; box-shadow:0 2px 6px rgba(142,68,173,0.08); flex-wrap:wrap;">
+      <label for="rep-year-filter" style="font-weight:600; color:#4a235a; font-size:0.9rem;">
+        <i class="fas fa-calendar-alt" style="color:#8e44ad;"></i> ปีงบประมาณ:
+      </label>
+      <select id="rep-year-filter" onchange="onReportsHubYearChange()" style="padding:6px 12px; border:1px solid #bb8fce; border-radius:8px; font-family:'Kanit'; font-size:0.92rem; font-weight:600; color:#4a235a; background:#fdfbfe; cursor:pointer; outline:none;"></select>
+    </div>
+  </div>
+
+  <!-- แถบนำทาง 3 แท็บ -->
+  <div style="display:flex; gap:10px; border-bottom:2px solid #ecf0f1; margin-bottom:20px; flex-wrap:wrap;">
+    <button type="button" id="btn-rep-exports" onclick="switchReportsTab('tab-rep-exports')" style="background:#8e44ad; color:#fff; border:none; padding:10px 18px; border-radius:8px 8px 0 0; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.95rem; display:inline-flex; align-items:center; gap:7px; transition:0.2s;">
+      <i class="fas fa-download"></i> 1. ศูนย์ดาวน์โหลดรายงาน &amp; ส่งออกข้อมูล
+    </button>
+    <button type="button" id="btn-rep-financial" onclick="switchReportsTab('tab-rep-financial')" style="background:#f4f6f8; color:#566573; border:1px solid #dce1e7; border-bottom:none; padding:10px 18px; border-radius:8px 8px 0 0; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.95rem; display:inline-flex; align-items:center; gap:7px; transition:0.2s;">
+      <i class="fas fa-chart-line"></i> 2. ภาพรวมความก้าวหน้าการเบิกจ่าย
+    </button>
+    <button type="button" id="btn-rep-qa" onclick="switchReportsTab('tab-rep-qa')" style="background:#f4f6f8; color:#566573; border:1px solid #dce1e7; border-bottom:none; padding:10px 18px; border-radius:8px 8px 0 0; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.95rem; display:inline-flex; align-items:center; gap:7px; transition:0.2s;">
+      <i class="fas fa-award"></i> 3. รายงานสารสนเทศ QA (2 มุมมอง)
+    </button>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- แท็บ 1: ศูนย์ดาวน์โหลดรายงานและส่งออกข้อมูล -->
+  <!-- ========================================================= -->
+  <div id="tab-rep-exports" class="rep-tab-panel" style="display:block;">
+
+    <!-- หมวด 1: แผนงาน & โครงการ -->
+    <div style="margin-bottom:24px;">
+      <h3 style="margin:0 0 12px 0; color:#4a235a; font-size:1.08rem; display:flex; align-items:center; gap:8px;">
+        <span style="width:28px; height:28px; border-radius:8px; background:#f5eef8; color:#8e44ad; display:inline-flex; align-items:center; justify-content:center;"><i class="fas fa-sitemap"></i></span>
+        หมวดแผนงานและโครงการ
+      </h3>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px;">
+
+        <!-- การ์ด 1.1: รายงานโครงการทั้งหมด -->
+        <div style="background:#fff; border:1px solid #e0e6ed; border-top:4px solid #27ae60; border-radius:10px; padding:16px; box-shadow:0 2px 6px rgba(0,0,0,0.04); display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div style="font-weight:700; color:#2c3e50; font-size:1rem;">รายงานโครงการทั้งหมด (2 แท็บ)</div>
+              <span style="background:#eafaf1; color:#1e8449; font-size:0.72rem; font-weight:700; padding:2px 8px; border-radius:12px; white-space:nowrap;">Excel .xlsx</span>
+            </div>
+            <p style="margin:6px 0 0 0; font-size:0.84rem; color:#64748b; line-height:1.45;">
+              บทสรุปผู้บริหารรายโครงการ (SF/MP, งบประมาณ, ผลเชิงปริมาณ/คุณภาพ, ปัญหา-ข้อเสนอแนะ) พร้อมแท็บแผนการใช้จ่ายงบประมาณ
+            </p>
+          </div>
+          <button type="button" onclick="repHubExportAllProjectsExcel()" style="background:#27ae60; color:#fff; border:none; padding:9px 14px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.88rem; display:inline-flex; align-items:center; justify-content:center; gap:7px; width:100%;">
+            <i class="fas fa-file-excel"></i> ดาวน์โหลดรายงานโครงการทั้งหมด
+          </button>
+        </div>
+
+        <!-- การ์ด 1.2: ตารางสรุปแผนปฏิบัติการประจำปี -->
+        <div style="background:#fff; border:1px solid #e0e6ed; border-top:4px solid #1e8449; border-radius:10px; padding:16px; box-shadow:0 2px 6px rgba(0,0,0,0.04); display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div style="font-weight:700; color:#2c3e50; font-size:1rem;">ตารางสรุปแผนปฏิบัติการประจำปี</div>
+              <span style="background:#eafaf1; color:#1e8449; font-size:0.72rem; font-weight:700; padding:2px 8px; border-radius:12px; white-space:nowrap;">Excel .xlsx</span>
+            </div>
+            <p style="margin:6px 0 0 0; font-size:0.84rem; color:#64748b; line-height:1.45;">
+              สรุปโครงการที่ได้รับอนุมัติครบชุด พร้อมตารางแผนการใช้จ่ายงบพัฒนาคุณภาพการศึกษาแยกตามไตรมาส 1–4 และแหล่งงบ
+            </p>
+          </div>
+          <button type="button" onclick="repHubOpenExecutiveSummary()" style="background:#1e8449; color:#fff; border:none; padding:9px 14px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.88rem; display:inline-flex; align-items:center; justify-content:center; gap:7px; width:100%;">
+            <i class="fas fa-table"></i> สร้างตารางสรุปแผนปฏิบัติการ
+          </button>
+        </div>
+
+        <!-- การ์ด 1.3: รายงานผลรอบ 6 เดือน / สะสม -->
+        <div style="background:#fff; border:1px solid #e0e6ed; border-top:4px solid #2980b9; border-radius:10px; padding:16px; box-shadow:0 2px 6px rgba(0,0,0,0.04); display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div style="font-weight:700; color:#2c3e50; font-size:1rem;">รายงานผลการดำเนินงานรอบ 6 เดือน / สะสม</div>
+              <span style="background:#ebf5fb; color:#1f618d; font-size:0.72rem; font-weight:700; padding:2px 8px; border-radius:12px; white-space:nowrap;">Word .doc</span>
+            </div>
+            <p style="margin:6px 0 0 0; font-size:0.84rem; color:#64748b; line-height:1.45;">
+              บทสรุปความก้าวหน้าและตารางเบิกจ่ายจำแนกตามประเภทงบ 4 กลุ่มบริหาร แหล่งงบ และรายโครงการ พร้อมคัดลอกวางในเล่มรายงาน
+            </p>
+          </div>
+          <button type="button" onclick="repHubOpenSixMonthReport()" style="background:linear-gradient(135deg, #2980b9, #1f618d); color:#fff; border:none; padding:9px 14px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.88rem; display:inline-flex; align-items:center; justify-content:center; gap:7px; width:100%;">
+            <i class="fas fa-file-word"></i> สร้างรายงานผลรอบ 6 เดือน / สะสม
+          </button>
+        </div>
+
+        <!-- การ์ด 1.4: บันทึกข้อความปรับปรุงแผนปฏิบัติการ ผง.3 -->
+        <div style="background:#fff; border:1px solid #e0e6ed; border-top:4px solid #8e44ad; border-radius:10px; padding:16px; box-shadow:0 2px 6px rgba(0,0,0,0.04); display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div style="font-weight:700; color:#2c3e50; font-size:1rem;">บันทึกข้อความปรับปรุงแผนปฏิบัติการ (ผง.3)</div>
+              <span style="background:#f5eef8; color:#6c3483; font-size:0.72rem; font-weight:700; padding:2px 8px; border-radius:12px; white-space:nowrap;">PDF / Word</span>
+            </div>
+            <p style="margin:6px 0 0 0; font-size:0.84rem; color:#64748b; line-height:1.45;">
+              รวมโครงการใหม่, โครงการเดิมขอเพิ่มงบ/โอนงบ และเปลี่ยนแปลงรายละเอียดอื่น ๆ รายไตรมาส พร้อมบัญชีสรุปแนบท้าย 2 ตาราง
+            </p>
+          </div>
+          <button type="button" onclick="repHubOpenPlanRevisionMemo()" style="background:linear-gradient(135deg, #6c3483, #8e44ad); color:#fff; border:none; padding:9px 14px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.88rem; display:inline-flex; align-items:center; justify-content:center; gap:7px; width:100%;">
+            <i class="fas fa-scroll"></i> จัดทำบันทึกปรับปรุงแผนฯ (ผง.3)
+          </button>
+        </div>
+
+        <!-- การ์ด 1.5: ตารางกลั่นกรอง/ตัดงบประมาณ ผง.1 -->
+        <div style="background:#fff; border:1px solid #e0e6ed; border-top:4px solid #34495e; border-radius:10px; padding:16px; box-shadow:0 2px 6px rgba(0,0,0,0.04); display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div style="font-weight:700; color:#2c3e50; font-size:1rem;">ตารางกลั่นกรอง / ตัดงบประมาณ (ผง.1)</div>
+              <span style="background:#ebedef; color:#2c3e50; font-size:0.72rem; font-weight:700; padding:2px 8px; border-radius:12px; white-space:nowrap;">Excel + สูตรสด</span>
+            </div>
+            <p style="margin:6px 0 0 0; font-size:0.84rem; color:#64748b; line-height:1.45;">
+              อ่านไฟล์ Docs โครงการที่รออนุมัติหลักการ สร้างไฟล์ Excel ตัดงบพร้อมชีต Dashboard จอประชุม และ Cash Flow คำนวณสด
+            </p>
+          </div>
+          <button type="button" onclick="repHubExportScreeningData()" style="background:#34495e; color:#fff; border:none; padding:9px 14px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.88rem; display:inline-flex; align-items:center; justify-content:center; gap:7px; width:100%;">
+            <i class="fas fa-robot"></i> อ่าน Docs สร้างตารางตัดงบ (Excel)
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- หมวด 2: การเงิน & การเบิกจ่าย -->
+    <div style="margin-bottom:24px;">
+      <h3 style="margin:0 0 12px 0; color:#1e8449; font-size:1.08rem; display:flex; align-items:center; gap:8px;">
+        <span style="width:28px; height:28px; border-radius:8px; background:#eafaf1; color:#27ae60; display:inline-flex; align-items:center; justify-content:center;"><i class="fas fa-coins"></i></span>
+        หมวดการเงิน การเบิกจ่าย และบัญชี
+      </h3>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px;">
+
+        <!-- การ์ด 2.1: ภาพรวมความก้าวหน้าการเบิกจ่าย -->
+        <div style="background:#fff; border:1px solid #e0e6ed; border-top:4px solid #16a085; border-radius:10px; padding:16px; box-shadow:0 2px 6px rgba(0,0,0,0.04); display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div style="font-weight:700; color:#2c3e50; font-size:1rem;">ภาพรวมความก้าวหน้าการเบิกจ่ายโครงการ</div>
+              <span style="background:#e8f8f5; color:#117864; font-size:0.72rem; font-weight:700; padding:2px 8px; border-radius:12px; white-space:nowrap;">ตารางสด + Excel</span>
+            </div>
+            <p style="margin:6px 0 0 0; font-size:0.84rem; color:#64748b; line-height:1.45;">
+              สรุปงบตั้งต้น เบิกจ่ายจริง กันเงินรอเบิก และคงเหลือสุทธิของทุกโครงการ พร้อมแถบเปอร์เซ็นต์ความก้าวหน้า
+            </p>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" onclick="repHubExportFinancialProgressExcel()" style="flex:1; background:#16a085; color:#fff; border:none; padding:9px 12px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.86rem; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+              <i class="fas fa-file-excel"></i> โหลด Excel
+            </button>
+            <button type="button" onclick="switchReportsTab('tab-rep-financial')" style="flex:1; background:#e8f8f5; color:#0e6251; border:1px solid #76d7c4; padding:9px 12px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.86rem; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+              <i class="fas fa-chart-line"></i> เปิดดูตารางสด
+            </button>
+          </div>
+        </div>
+
+        <!-- การ์ด 2.2: ทะเบียนประวัติการเบิกจ่ายทั้งหมด ผง.2 -->
+        <div style="background:#fff; border:1px solid #e0e6ed; border-top:4px solid #e67e22; border-radius:10px; padding:16px; box-shadow:0 2px 6px rgba(0,0,0,0.04); display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div style="font-weight:700; color:#2c3e50; font-size:1rem;">ทะเบียนประวัติการเบิกจ่ายทั้งหมด (ผง.2)</div>
+              <span style="background:#fef5e7; color:#b95800; font-size:0.72rem; font-weight:700; padding:2px 8px; border-radius:12px; white-space:nowrap;">Excel .xlsx</span>
+            </div>
+            <p style="margin:6px 0 0 0; font-size:0.84rem; color:#64748b; line-height:1.45;">
+              ส่งออกคำขอเบิกจ่าย ผง.2 ทั้งโรงเรียนตามปีงบประมาณ ครบทุกคอลัมน์ (ยอดจัดสรร, ขอเบิก, รายการพัสดุ, กรรมการ, สถานะทุกด่าน)
+            </p>
+          </div>
+          <button type="button" onclick="repHubExportAllDisbursementsExcel()" style="background:#e67e22; color:#fff; border:none; padding:9px 14px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.88rem; display:inline-flex; align-items:center; justify-content:center; gap:7px; width:100%;">
+            <i class="fas fa-file-excel"></i> ดาวน์โหลดทะเบียนเบิกจ่าย (ผง.2)
+          </button>
+        </div>
+
+        <!-- การ์ด 2.3: ประวัติกรณีพิเศษทางบัญชี (Audit Log) -->
+        <div style="background:#fff; border:1px solid #e0e6ed; border-top:4px solid #c0392b; border-radius:10px; padding:16px; box-shadow:0 2px 6px rgba(0,0,0,0.04); display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div style="font-weight:700; color:#2c3e50; font-size:1rem;">ประวัติกรณีพิเศษทางบัญชี (Audit Log)</div>
+              <span style="background:#fdedec; color:#c0392b; font-size:0.72rem; font-weight:700; padding:2px 8px; border-radius:12px; white-space:nowrap;">Excel .xlsx</span>
+            </div>
+            <p style="margin:6px 0 0 0; font-size:0.84rem; color:#64748b; line-height:1.45;">
+              รายงานตรวจสอบย้อนหลังสำหรับการเปลี่ยนแหล่งงบประมาณ จ่ายจริงเกินวงเงิน และยกเลิกบิลกระทบยอดตามปีงบประมาณ
+            </p>
+          </div>
+          <button type="button" onclick="repHubExportAuditLogExcel()" style="background:#c0392b; color:#fff; border:none; padding:9px 14px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.88rem; display:inline-flex; align-items:center; justify-content:center; gap:7px; width:100%;">
+            <i class="fas fa-file-excel"></i> ดาวน์โหลด Audit Log (Excel)
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- หมวด 3: ประกันคุณภาพ (QA) & AI Mapping -->
+    <div style="margin-bottom:10px;">
+      <h3 style="margin:0 0 12px 0; color:#1f618d; font-size:1.08rem; display:flex; align-items:center; gap:8px;">
+        <span style="width:28px; height:28px; border-radius:8px; background:#ebf5fb; color:#2980b9; display:inline-flex; align-items:center; justify-content:center;"><i class="fas fa-award"></i></span>
+        หมวดงานประกันคุณภาพ (QA) และสกัดข้อมูลสำหรับ AI
+      </h3>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:14px;">
+
+        <!-- การ์ด 3.1: รายงานสารสนเทศ QA (Matrix + 2 มุมมอง) -->
+        <div style="background:#fff; border:1px solid #e0e6ed; border-top:4px solid #2980b9; border-radius:10px; padding:16px; box-shadow:0 2px 6px rgba(0,0,0,0.04); display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div style="font-weight:700; color:#2c3e50; font-size:1rem;">รายงานความสอดคล้องมาตรฐาน QA (Matrix 21 ข้อ)</div>
+              <span style="background:#ebf5fb; color:#1f618d; font-size:0.72rem; font-weight:700; padding:2px 8px; border-radius:12px; white-space:nowrap;">Excel / PDF</span>
+            </div>
+            <p style="margin:6px 0 0 0; font-size:0.84rem; color:#64748b; line-height:1.45;">
+              ตาราง Matrix แสดงความสอดคล้องโครงการกับมาตรฐานการศึกษา 3 มาตรฐาน 21 ประเด็น พร้อมสรุปจุดเสี่ยงในแท็บ 3
+            </p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" onclick="repHubExportQAMatrix('excel')" style="flex:1; min-width:110px; background:#1e8449; color:#fff; border:none; padding:9px 10px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.84rem;">
+              <i class="fas fa-file-excel"></i> Excel Matrix
+            </button>
+            <button type="button" onclick="repHubExportQAMatrix('print')" style="flex:1; min-width:110px; background:#8e44ad; color:#fff; border:none; padding:9px 10px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.84rem;">
+              <i class="fas fa-print"></i> พิมพ์ / PDF
+            </button>
+            <button type="button" onclick="switchReportsTab('tab-rep-qa')" style="flex:1; min-width:110px; background:#ebf5fb; color:#1f618d; border:1px solid #aed6f1; padding:9px 10px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.84rem;">
+              <i class="fas fa-chart-pie"></i> ดู 2 มุมมอง
+            </button>
+          </div>
+        </div>
+
+        <!-- การ์ด 3.2: สกัดข้อมูล Excel ให้ AI -->
+        <div style="background:#fff; border:1px solid #e0e6ed; border-top:4px solid #8e44ad; border-radius:10px; padding:16px; box-shadow:0 2px 6px rgba(0,0,0,0.04); display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div style="font-weight:700; color:#2c3e50; font-size:1rem;">สกัดข้อมูล Excel ให้ AI ช่วยจับคู่แผนฯ และ QA</div>
+              <span style="background:#f5eef8; color:#6c3483; font-size:0.72rem; font-weight:700; padding:2px 8px; border-radius:12px; white-space:nowrap;">Excel 3 แท็บ</span>
+            </div>
+            <p style="margin:6px 0 0 0; font-size:0.84rem; color:#64748b; line-height:1.45;">
+              เปิดอ่านวัตถุประสงค์และเป้าหมายจากไฟล์ Docs ทุกโครงการ ส่งออกพร้อมแท็บโครงการหลัก (MP) และมาตรฐาน QA
+            </p>
+          </div>
+          <button type="button" onclick="repHubExportAIMappingExcel()" style="background:linear-gradient(135deg, #8e44ad, #3498db); color:#fff; border:none; padding:9px 14px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.88rem; display:inline-flex; align-items:center; justify-content:center; gap:7px; width:100%;">
+            <i class="fas fa-robot"></i> สกัดข้อมูล Excel ไปให้ AI วิเคราะห์
+          </button>
+        </div>
+
+      </div>
+
+      <!-- กล่องคำสั่ง Prompt สำหรับ AI (ย้ายมาจากหน้าจัดการโครงสร้างแผนงาน) -->
+      <div style="background:#f4ecf7; border-left:4px solid #8e44ad; padding:14px 16px; border-radius:8px; margin-top:14px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+          <div style="font-weight:700; color:#6c3483; font-size:0.95rem;">
+            <i class="fas fa-lightbulb"></i> คำสั่ง (Prompt) สำหรับให้ AI (Gemini / ChatGPT) ช่วยจับคู่ MP และมาตรฐาน QA
+          </div>
+          <button type="button" onclick="copyAIMappingPrompt()" style="background:#8e44ad; color:#fff; border:none; padding:5px 12px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.8rem; font-weight:600;">
+            <i class="fas fa-copy"></i> คัดลอก Prompt
+          </button>
+        </div>
+        <div id="rep-ai-prompt-text" style="background:#fff; padding:10px 12px; border:1px dashed #bb8fce; border-radius:6px; font-size:0.88rem; color:#34495e; line-height:1.5;">ช่วยอ่านข้อมูลในแท็บ 'ข้อมูลโครงการ' แล้ววิเคราะห์ดูว่า วัตถุประสงค์และเป้าหมายของแต่ละกิจกรรม ควรจะสอดคล้อง (Map) กับ 'โครงการหลัก (MP)' รหัสอะไรในแท็บที่ 2 และสอดคล้องกับ 'มาตรฐาน QA' รหัสอะไรในแท็บที่ 3 มากที่สุด ให้จัดทำตารางสรุปการจับคู่ที่มี 1.รหัสโครงการ 2.รหัส MP 3.รหัส QA (กรณีที่ QA ตอบสนองหลายรหัส ให้คั่นด้วยลูกน้ำ)</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- แท็บ 2: ภาพรวมความก้าวหน้าการเบิกจ่ายโครงการ -->
+  <!-- ========================================================= -->
+  <div id="tab-rep-financial" class="rep-tab-panel" style="display:none;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+      <div>
+        <h3 style="margin:0; color:#2c3e50;"><i class="fas fa-chart-line" style="color:#16a085;"></i> ภาพรวมความก้าวหน้าการเบิกจ่ายโครงการ</h3>
+        <div style="font-size:0.84rem; color:#7f8c8d;">แสดงยอดงบจัดสรร เบิกจ่ายจริง กันเงินรอเบิก และคงเหลือสุทธิรายโครงการ</div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" onclick="loadFinancialProgressData()" style="background:#3498db; color:#fff; border:none; padding:8px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.88rem;">
+          <i class="fas fa-sync-alt"></i> รีเฟรช
+        </button>
+        <button type="button" onclick="repHubExportFinancialProgressExcel()" style="background:#27ae60; color:#fff; border:none; padding:8px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.88rem;">
+          <i class="fas fa-file-excel"></i> ดาวน์โหลด Excel
+        </button>
+      </div>
+    </div>
+
+    <!-- กล่องสรุปภาพรวม 4 การ์ด -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:14px; margin-bottom:18px;">
+      <div style="background:#fff; padding:15px; border-radius:8px; border-left:5px solid #3498db; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
+        <div style="color:#7f8c8d; font-size:0.86rem; font-weight:bold;">งบประมาณรวมทั้งโรงเรียน</div>
+        <div id="fp-sum-budget" style="font-size:1.65rem; font-weight:bold; color:#2c3e50; margin-top:4px;">0</div>
+      </div>
+      <div style="background:#fff; padding:15px; border-radius:8px; border-left:5px solid #27ae60; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
+        <div style="color:#7f8c8d; font-size:0.86rem; font-weight:bold;">เบิกจ่ายจริง (กระทบยอดแล้ว)</div>
+        <div id="fp-sum-spent" style="font-size:1.65rem; font-weight:bold; color:#27ae60; margin-top:4px;">0</div>
+      </div>
+      <div style="background:#fff; padding:15px; border-radius:8px; border-left:5px solid #f39c12; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
+        <div style="color:#7f8c8d; font-size:0.86rem; font-weight:bold;">กันเงินไว้ (อยู่ระหว่างทำ ผง.2)</div>
+        <div id="fp-sum-pending" style="font-size:1.65rem; font-weight:bold; color:#f39c12; margin-top:4px;">0</div>
+      </div>
+      <div style="background:#fff; padding:15px; border-radius:8px; border-left:5px solid #8e44ad; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
+        <div style="color:#7f8c8d; font-size:0.86rem; font-weight:bold;">คงเหลือเบิกได้สุทธิ</div>
+        <div id="fp-sum-remaining" style="font-size:1.65rem; font-weight:bold; color:#8e44ad; margin-top:4px;">0</div>
+      </div>
+    </div>
+
+    <!-- แถบค้นหาและตัวกรอง -->
+    <div style="background:#fff; padding:14px; border-radius:8px; margin-bottom:16px; display:flex; gap:12px; flex-wrap:wrap; box-shadow:0 2px 5px rgba(0,0,0,0.05); border:1px solid #e0e6ed;">
+      <div style="flex:1; min-width:240px;">
+        <input type="text" id="fp-search-input" onkeyup="filterFinancialProgress()" placeholder="ค้นหา รหัส, ชื่อโครงการ, ชื่อเจ้าของ..." style="width:100%; padding:8px 12px; border:1px solid #ccc; border-radius:6px; font-family:'Kanit'; box-sizing:border-box;">
+      </div>
+      <div style="flex:0.45; min-width:160px;">
+        <select id="fp-status-filter" onchange="filterFinancialProgress()" style="width:100%; padding:8px 12px; border:1px solid #ccc; border-radius:6px; font-family:'Kanit'; box-sizing:border-box;">
+          <option value="all">-- ทุกสถานะ --</option>
+          <option value="active">มีการใช้จ่ายแล้ว</option>
+          <option value="zero">ยังไม่เริ่มใช้เงินเลย</option>
+          <option value="full">ใช้เงินหมดแล้ว</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- ตารางความก้าวหน้าการเบิกจ่าย -->
+    <div style="background:#fff; border-radius:8px; overflow:hidden; box-shadow:0 2px 5px rgba(0,0,0,0.05); border:1px solid #e0e6ed;">
+      <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; min-width:900px; font-size:0.9rem;">
+          <thead>
+            <tr style="background:#f4f6f8; color:#2c3e50; border-bottom:2px solid #bdc3c7;">
+              <th style="padding:12px; text-align:left; width:30%;">รหัส / ชื่อโครงการ</th>
+              <th style="padding:12px; text-align:left; width:15%;">เจ้าของโครงการ</th>
+              <th style="padding:12px; text-align:right; width:10%;">งบตั้งต้น</th>
+              <th style="padding:12px; text-align:right; width:10%;">เบิกจ่ายแล้ว</th>
+              <th style="padding:12px; text-align:right; width:10%;">กันเงินไว้</th>
+              <th style="padding:12px; text-align:right; width:10%;">คงเหลือสุทธิ</th>
+              <th style="padding:12px; text-align:left; width:15%;">ความก้าวหน้า</th>
+            </tr>
+          </thead>
+          <tbody id="fp-tbody">
+            <tr><td colspan="7" style="text-align:center; padding:35px; color:#7f8c8d;">กำลังเตรียมข้อมูล...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- แท็บ 3: รายงานสารสนเทศ QA (2 มุมมอง) -->
+  <!-- ========================================================= -->
+  <div id="tab-rep-qa" class="rep-tab-panel" style="display:none;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+      <div>
+        <h3 style="margin:0; color:#2c3e50;"><i class="fas fa-award" style="color:#2980b9;"></i> รายงานสารสนเทศงานประกันคุณภาพ (QA 2 มุมมอง)</h3>
+        <div style="font-size:0.84rem; color:#7f8c8d;">ตรวจสอบความครอบคลุมมาตรฐานการศึกษา จุดเสี่ยง และส่งออกตาราง Matrix 21 ตัวชี้วัด</div>
+      </div>
+      <button type="button" onclick="loadReportsHubQA(true)" style="background:#3498db; color:#fff; border:none; padding:8px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:600; font-size:0.88rem;">
+        <i class="fas fa-sync-alt"></i> รีเฟรชข้อมูล QA
+      </button>
+    </div>
+
+    <div id="rep-qa-summary-container">
+      <div style="text-align:center; padding:40px; color:#7f8c8d;">
+        <i class="fas fa-spinner fa-spin fa-2x" style="color:#2980b9;"></i>
+        <p style="margin-top:10px;">กำลังโหลดรายงานสารสนเทศ QA...</p>
+      </div>
+    </div>
+  </div>
+
+</div>

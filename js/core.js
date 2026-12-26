@@ -101,7 +101,8 @@
       'budget-admin-year',
       'mydisb-year-filter',
       'amendment-year-filter',
-      'alldisb-year-filter'
+      'alldisb-year-filter',
+      'rep-year-filter'
     ];
     
     let optionsHtml = '';
@@ -263,6 +264,7 @@ function updateCategoryVisibility() {
     const catAdmin = document.getElementById('cat-admin');
     if (catAdmin) {
         catAdmin.style.display = hasVisibleMenu([
+            'menu-reports',
             'menu-admin'
         ]) ? 'block' : 'none';
     }
@@ -295,7 +297,25 @@ window.AppCache = {
 // ==========================================
 // 1. ระบบจัดการหน้าต่างและเมนู (Navigation)
 // ==========================================
+window.isCurrentUserAdmin = function() {
+    const r = String(window.userRole || '').toLowerCase();
+    return r.includes('admin') || r.includes('แผน');
+};
+
 function showPage(pageId) {
+    // รองรับลิงก์เดิมของหน้าภาพรวมการเบิกจ่าย -> พาไปแท็บ 2 ในศูนย์รายงาน
+    let reportsTargetTab = null;
+    if (pageId === 'page-financial-progress') {
+        pageId = 'page-reports';
+        reportsTargetTab = 'tab-rep-financial';
+    }
+
+    // ล็อกสิทธิ์หน้ารายงานให้เข้าได้เฉพาะ Admin / งานแผนงาน เท่านั้น
+    if (pageId === 'page-reports' && !window.isCurrentUserAdmin()) {
+        showAppSwal('เมนูรายงานและส่งออกข้อมูลสำหรับผู้ดูแลระบบ (Admin/งานแผนงาน) เท่านั้นครับ', 'warning');
+        return;
+    }
+
     const pages = document.querySelectorAll('.page-section');
     pages.forEach(page => page.style.display = 'none');
 
@@ -326,7 +346,8 @@ function showPage(pageId) {
     else if (pageId === 'page-disb-approve') loadDisbApproveInbox(); 
     else if (pageId === 'page-supply-docs') loadSupplyDocsDashboard(); 
     else if (pageId === 'page-reconciliation') loadReconInbox();
-    else if (pageId === 'page-amendment-docs') { loadAmendmentDocs(); if (typeof ensureAmendmentPlanRevisionToolbar === 'function') ensureAmendmentPlanRevisionToolbar(); } 
+    else if (pageId === 'page-reports') { if (typeof initReportsHubPage === 'function') initReportsHubPage(reportsTargetTab); }
+    else if (pageId === 'page-amendment-docs') loadAmendmentDocs();
     else if (pageId === 'page-all-disbursements') loadAllDisbursementsAdmin(); 
     else if (pageId === 'page-approve') {
       document.getElementById('section-admin-screening') ? document.getElementById('section-admin-screening').style.display = 'none' : null;
@@ -602,8 +623,12 @@ window.onload = async function() {
     const catStrategy = document.getElementById('cat-strategy');
     if (catStrategy) catStrategy.style.display = hasVisibleMenu(['menu-strategy', 'menu-qa', 'menu-planning-docs']) ? 'block' : 'none';
 
+    // 🌟 ล็อกเมนูรายงานให้แสดงเฉพาะผู้ดูแลระบบ (Admin / งานแผนงาน) เท่านั้น
+    const menuReportsEl = document.getElementById('menu-reports');
+    if (menuReportsEl) menuReportsEl.style.display = isAdmin ? 'flex' : 'none';
+
     const catAdmin = document.getElementById('cat-admin');
-    if (catAdmin) catAdmin.style.display = hasVisibleMenu(['menu-admin']) ? 'block' : 'none';
+    if (catAdmin) catAdmin.style.display = hasVisibleMenu(['menu-reports', 'menu-admin']) ? 'block' : 'none';
 
     // ใส่ตัวเลข Badge แจ้งเตือน
     const setBadge = (id, count) => {

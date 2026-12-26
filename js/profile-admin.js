@@ -449,7 +449,6 @@ function executeReminders() {
     'menu-reconciliation': 'กระทบยอดเคลียร์บิล',
     'menu-strategy': 'โครงสร้างแผนงาน',
     'menu-qa': 'งานประกันคุณภาพ (QA)',
-    'menu-financial-progress': 'ภาพรวมการเบิกจ่าย',
     'menu-amendment-docs': 'ทะเบียนคำร้องปรับเปลี่ยนรายละเอียดโครงการ (ผง.3)',
     'menu-all-disbursements': 'ประวัติเบิกจ่ายทั้งหมด'
   };

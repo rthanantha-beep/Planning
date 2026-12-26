@@ -1858,8 +1858,36 @@ function filterFinancialProgress() {
 }
 
 
-// 3. ฟังก์ชัน Export เป็นไฟล์ Excel
+// 3. ฟังก์ชัน Export เป็นไฟล์ Excel (ดึงข้อมูลให้อัตโนมัติถ้ายังไม่ได้เปิดแท็บตาราง)
 function exportFinancialProgressExcel() {
+  if (!Array.isArray(globalFinancialProgressData) || globalFinancialProgressData.length === 0) {
+    Swal.fire({
+      title: 'กำลังคำนวณข้อมูลความก้าวหน้าการเบิกจ่าย...',
+      allowOutsideClick: false,
+      didOpen: () => Swal.showLoading(),
+      customClass: { container: 'kanit-font' }
+    });
+    google.script.run
+      .withSuccessHandler(function(data) {
+        Swal.close();
+        globalFinancialProgressData = Array.isArray(data) ? data : [];
+        if (document.getElementById('fp-tbody')) renderFinancialProgressTable();
+        if (globalFinancialProgressData.length === 0) {
+          Swal.fire('ไม่มีข้อมูล', 'ไม่พบข้อมูลโครงการสำหรับส่งออกครับ', 'info');
+          return;
+        }
+        downloadFinancialProgressExcelFile_();
+      })
+      .withFailureHandler(function(err) {
+        Swal.fire('เกิดข้อผิดพลาด', err.message || 'ไม่สามารถดึงข้อมูลการเบิกจ่ายได้', 'error');
+      })
+      .getFinancialProgressSummary();
+    return;
+  }
+  downloadFinancialProgressExcelFile_();
+}
+
+function downloadFinancialProgressExcelFile_() {
   let tableHtml = `
     <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
     <head><meta charset="utf-8"></head>
@@ -1891,7 +1919,7 @@ function exportFinancialProgressExcel() {
 
   tableHtml += `</table></body></html>`;
 
-  const blob = new Blob([tableHtml], { type: 'application/vnd.ms-excel' });
+  const blob = new Blob(['\ufeff', tableHtml], { type: 'application/vnd.ms-excel;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -1903,14 +1931,7 @@ function exportFinancialProgressExcel() {
 }
 
 
-// 🌟 ตัวดักจับ Observer เมื่อเปิดหน้าให้โหลดข้อมูล
-var observerFinancial = new MutationObserver((mutations) => {
-  mutations.forEach((m) => { if (m.target.style.display === 'block') { loadFinancialProgressData(); } });
-});
-
-var pageFinancialNode = document.getElementById('page-financial-progress');
-
-if (pageFinancialNode) observerFinancial.observe(pageFinancialNode, { attributes: true, attributeFilter: ['style'] });
+// 🌟 หน้าภาพรวมความก้าวหน้าการเบิกจ่ายถูกย้ายไปรวมในเมนู "รายงานและส่งออกข้อมูล" (แท็บ 2) แล้ว
 
 let centralBudgetStats = { sources: {}, grandTotal: 0 };
 

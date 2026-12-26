@@ -532,8 +532,9 @@ function renderAllProjects() {
 // ==========================================
 // 🌟 ฟังก์ชัน Export รายงาน (อัปเกรด: 2 แท็บ + แผนการใช้จ่าย)
 // ==========================================
-function exportAllProjectsExcel() {
-    if (!currentFilteredProjects || currentFilteredProjects.length === 0) {
+function exportAllProjectsExcel(customProjects, customYear) {
+    const sourceProjects = Array.isArray(customProjects) ? customProjects : currentFilteredProjects;
+    if (!sourceProjects || sourceProjects.length === 0) {
         Swal.fire('ไม่มีข้อมูล', 'ไม่มีข้อมูลที่จะส่งออกครับ', 'warning'); 
         return;
     }
@@ -587,7 +588,7 @@ function exportAllProjectsExcel() {
 
         let merges1 = [ { s: { r: 0, c: 0 }, e: { r: 0, c: 16 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 16 } } ];
 
-        currentFilteredProjects.forEach(p => {
+        sourceProjects.forEach(p => {
             let sfDisplay = (p.sfId && p.sfId !== "ไม่ได้ระบุ SF" && p.sfId !== "-") ? `[${p.sfId}] ${p.sfName}` : (p.sfId || "-");
             let mpDisplay = (p.mpId && p.mpId !== "ไม่ได้ระบุ MP" && p.mpId !== "-") ? `[${p.mpId}] ${p.mpName}` : (p.mpId || "-");
 
@@ -614,7 +615,7 @@ function exportAllProjectsExcel() {
         const sCFFooter = { font: { name: fontName, sz: 14, bold: true }, fill: { fgColor: { rgb: "E8DAEF" } }, alignment: { horizontal: "center", vertical: "center" }, border: borderThin };
         const sCFFooterMoney = { font: { name: fontName, sz: 14, bold: true }, fill: { fgColor: { rgb: "E8DAEF" } }, alignment: { horizontal: "right", vertical: "center" }, numFmt: "#,##0", border: borderThin };
         
-        let pyStr = window.currentLoadedYear || new Date().getFullYear().toString().substring(2);
+        let pyStr = customYear || document.getElementById('rep-year-filter')?.value || window.currentLoadedYear || (typeof getDefaultYear === 'function' ? getDefaultYear() : new Date().getFullYear().toString().substring(2));
         let py = parseInt(pyStr, 10);
         let prevY = py - 1;
         
@@ -645,7 +646,7 @@ function exportAllProjectsExcel() {
             { name: "ลูกเสือ", total: 0, q1: 0, q2: 0, q3: 0, q4: 0, kws: ["ลูกเสือ"] }
         ];
 
-        currentFilteredProjects.forEach(p => {
+        sourceProjects.forEach(p => {
             // 🌟 กรองเฉพาะโครงการพัฒนาคุณภาพ (K=1)
             let isK1 = p.projectType ? (!p.projectType.includes("บริหาร") && !p.projectType.includes("ประจำ") && !p.projectType.includes("ทั่วไป") && !p.projectType.includes("2")) : true;
             if (!isK1 || !p.status.includes("อนุมัติ") || p.status.includes("ไม่อนุมัติ")) return; 
@@ -873,7 +874,7 @@ function parseFundingSourceCode(rawInput) {
 // ==========================================
 // 🌟 ฟังก์ชันสร้างไฟล์ Excel ตารางตัดงบ + ชีต Livestream Dashboard คำนวณสด
 // ==========================================
-function exportScreeningData() {
+function exportScreeningData(forcedYear) {
     Swal.fire({
         title: 'กำลังดึงข้อมูลโครงการ...',
         allowOutsideClick: false,
@@ -892,7 +893,7 @@ function exportScreeningData() {
         }
     };
 
-    const activeYear = typeof getDefaultYear === 'function' ? getDefaultYear() : "70";
+    const activeYear = forcedYear || document.getElementById('rep-year-filter')?.value || (typeof getDefaultYear === 'function' ? getDefaultYear() : "70");
 
     google.script.run
       .withSuccessHandler(function(data) {
@@ -1692,18 +1693,7 @@ function processBulkPastedData() {
     });
 }
 
-// 🌟 ตัวดักจับเพื่อแทรกปุ่มลงไปในหน้า "พิจารณาโครงการ" (ด่าน Admin) อัตโนมัติ
-document.addEventListener("DOMContentLoaded", function() {
-    // รอดูว่าตารางโหลดเสร็จเมื่อไหร่ แล้วเอาปุ่มไปแปะข้างบน
-    const checkExist = setInterval(function() {
-       const section = document.getElementById('section-admin-screening');
-       if (section && !document.getElementById('btn-export-doc-screening')) {
-          const btnHtml = `<button id="btn-export-doc-screening" onclick="exportScreeningData()" style="margin-bottom:15px; background:#2980b9; color:white; border:none; padding:8px 15px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:bold; box-shadow:0 2px 4px rgba(0,0,0,0.1);"><i class="fas fa-robot"></i> อ่านไฟล์ Docs สร้างตารางตัดงบ (Excel)</button>`;
-          section.insertAdjacentHTML('afterbegin', btnHtml);
-          clearInterval(checkExist);
-       }
-    }, 1000);
-});
+// 🌟 ปุ่มสร้างตารางตัดงบ (Excel) ย้ายไปรวมที่เมนู "รายงานและส่งออกข้อมูล" แล้ว — คงไว้เฉพาะปุ่ม Bulk Import ในหน้าพิจารณาโครงการ
 
   function toggleOtherSource() {
     const select = document.getElementById('budgetSourceSelect');
@@ -2683,17 +2673,13 @@ function openBulkImportModal() {
 }
 
 
-// 🌟 เพิ่มปุ่มนำเข้าไว้คู่กับปุ่ม Export ในหน้าจอ 🌟
+// 🌟 แทรกปุ่มนำเข้าข้อมูล (Bulk Import) ในหน้าพิจารณาโครงการ (ด่าน Admin) 🌟
 document.addEventListener("DOMContentLoaded", function() {
     const checkExist = setInterval(function() {
        const section = document.getElementById('section-admin-screening');
-       // หาปุ่ม Export เดิมที่เราเคยทำไว้
-       const btnExport = document.getElementById('btn-export-doc-screening');
-       if (section && btnExport && !document.getElementById('btn-bulk-import')) {
-          
-          const importBtn = `<button id="btn-bulk-import" onclick="openBulkImportModal()" style="margin-left:10px; margin-bottom:15px; background:#27ae60; color:white; border:none; padding:8px 15px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:bold; box-shadow:0 2px 4px rgba(0,0,0,0.1);"><i class="fas fa-upload"></i> นำเข้าข้อมูล (Bulk Import)</button>`;
-          btnExport.insertAdjacentHTML('afterend', importBtn);
-          
+       if (section && !document.getElementById('btn-bulk-import')) {
+          const importBtn = `<button id="btn-bulk-import" onclick="openBulkImportModal()" style="margin-bottom:15px; background:#27ae60; color:white; border:none; padding:8px 15px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:bold; box-shadow:0 2px 4px rgba(0,0,0,0.1);"><i class="fas fa-upload"></i> นำเข้าข้อมูล (Bulk Import)</button>`;
+          section.insertAdjacentHTML('afterbegin', importBtn);
           clearInterval(checkExist);
        }
     }, 1000);
@@ -2837,9 +2823,9 @@ function deleteProject(projectId, projectName) {
 // ==============================================================
 // 🌟 เปลี่ยนปุ่ม "สร้างตารางสรุปแผนปฏิบัติการ" ให้โหลดเป็นไฟล์ Excel แท็บครบชุด
 // ==============================================================
-function openExecutiveSummaryReport() {
-    const selectElem = document.getElementById('all-year-filter') || document.getElementById('myprojects-year-filter');
-    let targetYear = selectElem ? selectElem.value : "";
+function openExecutiveSummaryReport(forcedYear) {
+    const selectElem = document.getElementById('rep-year-filter') || document.getElementById('all-year-filter') || document.getElementById('myprojects-year-filter');
+    let targetYear = forcedYear || (selectElem ? selectElem.value : "");
     
     // ถ้าปีเป็น ALL หรือว่างเปล่า ให้หาค่าปีปัจจุบัน
     if (!targetYear || targetYear === 'all' || targetYear === 'ALL') {
@@ -3458,9 +3444,9 @@ function executeReportApprovalDecision(reportId, action, comment) {
 // =========================================================================
 // ระบบสร้างรายงานผลการดำเนินงานรอบ 6 เดือน (พร้อมวางในเล่มรายงาน)
 // =========================================================================
-function openSixMonthReportModal(periodMode = '6M') {
-  const yearSelect = document.getElementById('all-year-filter');
-  let selectedYr = yearSelect ? String(yearSelect.value || '').trim() : '';
+function openSixMonthReportModal(periodMode = '6M', forcedYear = '') {
+  const yearSelect = document.getElementById('rep-year-filter') || document.getElementById('all-year-filter');
+  let selectedYr = forcedYear ? String(forcedYear).trim() : (yearSelect ? String(yearSelect.value || '').trim() : '');
   if (!selectedYr || selectedYr.toLowerCase() === 'all') {
     selectedYr = (typeof currentFiscalYear !== 'undefined' && currentFiscalYear)
       ? String(currentFiscalYear).replace(/^25/, '')
@@ -3771,7 +3757,7 @@ function openSixMonthReportModal(periodMode = '6M') {
           <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; margin-bottom:10px; padding:10px; background:#f1f5f9; border-radius:8px; font-family:'Kanit';">
             <div>
               <label style="font-size:0.9rem; font-weight:bold; margin-right:6px;">ช่วงข้อมูล:</label>
-              <select onchange="openSixMonthReportModal(this.value)" style="padding:5px 10px; border-radius:6px; border:1px solid #cbd5e1; font-family:'Kanit';">
+              <select onchange="openSixMonthReportModal(this.value, '${yr}')" style="padding:5px 10px; border-radius:6px; border:1px solid #cbd5e1; font-family:'Kanit';">
                 <option value="6M" ${periodMode === '6M' ? 'selected' : ''}>รอบ 6 เดือน (1 ต.ค. – 31 มี.ค.)</option>
                 <option value="ALL" ${periodMode === 'ALL' ? 'selected' : ''}>ข้อมูลสะสมถึงปัจจุบัน</option>
               </select>

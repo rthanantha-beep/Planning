@@ -839,8 +839,7 @@ let qaCurrentSelectedId = null;
 function loadQAStructure() {
     let activeYear = typeof getDefaultYear === 'function' ? getDefaultYear() : ""; 
     
-    // 🌟 เสกแถบสลับโหมดและพื้นที่แสดงรายงานสารสนเทศอัตโนมัติ (ไม่ต้องแก้ไฟล์ HTML)
-    injectQAModeSwitcher();
+    // 🌟 รายงานสารสนเทศ QA (2 มุมมอง) ย้ายไปรวมที่เมนู "รายงานและส่งออกข้อมูล" (แท็บ 3) แล้ว
 
     const listContainer = document.getElementById('qa-project-list');
     if (listContainer) {
@@ -881,8 +880,8 @@ function loadQAStructure() {
 
         renderQAList(); // วาดรายชื่อโครงการฝั่งซ้าย
         
-        // 🌟 สั่งวาดตารางสารสนเทศ 2 มุมมองเตรียมไว้เลย!
-        renderQASummaryReport({ qa: qaGlobalStandards, projects: qaGlobalProjects });
+        // 🌟 อัปเดตตารางสารสนเทศในศูนย์รายงาน (หากมีกล่องอยู่)
+        renderQASummaryReport({ qa: qaGlobalStandards, projects: qaGlobalProjects }, 'rep-qa-summary-container');
     })
     .withFailureHandler(function(err){
         console.error("QA Load Error:", err);
@@ -1021,8 +1020,8 @@ function renderQAList() {
 // ==========================================
 // 🌟 วาดหน้ารายงานสารสนเทศ (QA MIS Dashboard - 2 มุมมอง ไม่แสดงงบป้องกันเงินเฟ้อ)
 // ==========================================
-function renderQASummaryReport(data) {
-  const container = document.getElementById('qa-summary-container');
+function renderQASummaryReport(data, containerId = 'rep-qa-summary-container') {
+  const container = document.getElementById(containerId) || document.getElementById('rep-qa-summary-container') || document.getElementById('qa-summary-container');
   if(!container) return;
 
   let qaList = [...(data.qa || [])].sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, {numeric: true}));
@@ -1573,7 +1572,7 @@ function exportAIMappingTableToPDF() {
 // ==========================================
 // 🌟 ฟังก์ชันดาวน์โหลด Excel สำหรับให้ AI จับคู่ (AI Mapping)
 // ==========================================
-function exportAIMappingExcel() {
+function exportAIMappingExcel(forcedYear) {
     Swal.fire({
         title: 'กำลังสกัดข้อมูลจากเอกสาร...',
         text: 'ระบบกำลังเปิดอ่านไฟล์โครงการทั้งหมด อาจใช้เวลา 1-2 นาที โปรดรอสักครู่',
@@ -1593,7 +1592,7 @@ function exportAIMappingExcel() {
         }
     };
 
-    let activeYear = typeof getDefaultYear === 'function' ? getDefaultYear() : "70";
+    let activeYear = forcedYear || document.getElementById('rep-year-filter')?.value || (typeof getDefaultYear === 'function' ? getDefaultYear() : "70");
 
     google.script.run
       .withSuccessHandler(function(data) {
@@ -1756,13 +1755,13 @@ function saveQAMapping() {
 // ==========================================
 // 🌟 ฟังก์ชันส่งออกรายงาน QA แบบ Matrix (ไม่แสดงรหัสโครงการ ไม่แยกงานย่อย)
 // ==========================================
-function exportQASummaryReport(mode = 'excel') {
+function exportQASummaryReport(mode = 'excel', forcedYear = '') {
   if (!qaGlobalProjects || qaGlobalProjects.length === 0) {
     showAppSwal("ไม่พบข้อมูลโครงการ กรุณารอให้หน้าเว็บโหลดข้อมูลสักครู่ครับ");
     return;
   }
 
-  const activeYear = typeof getDefaultYear === 'function' ? getDefaultYear() : "70";
+  const activeYear = forcedYear || document.getElementById('rep-year-filter')?.value || (typeof getDefaultYear === 'function' ? getDefaultYear() : "70");
   
   // เรียงโครงการตาม ProjectID เพื่อจัดกลุ่ม "กลุ่มบริหารงาน"
   const projList = [...qaGlobalProjects].sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
@@ -1888,6 +1887,72 @@ function exportQASummaryReport(mode = 'excel') {
     </body>
     </html>
   `;
+
+  // โหมดพิมพ์ / PDF (A4 แนวนอน)
+  if (mode === 'print') {
+    const printWin = window.open('', '_blank', 'width=1200,height=850');
+    if (!printWin) {
+      showAppSwal('ถูกบล็อกป๊อปอัป กรุณาอนุญาต Pop-up เพื่อพิมพ์เอกสารครับ', 'warning');
+      return;
+    }
+    const printHtml = `<!DOCTYPE html>
+      <html lang="th">
+      <head>
+        <meta charset="utf-8">
+        <title>ตารางวิเคราะห์ความสอดคล้องมาตรฐาน QA ปีงบประมาณ 25${activeYear}</title>
+        <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+        <style>
+          @page { size: A4 landscape; margin: 10mm 12mm; }
+          body { font-family: 'Sarabun', sans-serif; font-size: 11pt; color: #000; margin: 0; padding: 12px; }
+          table { border-collapse: collapse; width: 100%; }
+          thead { display: table-header-group; }
+          tr { page-break-inside: avoid; }
+          th, td { border: 1px solid #000; padding: 3px 4px; font-size: 10.5pt; }
+          th { background-color: #9b59b6 !important; color: #fff !important; -webkit-print-color-adjust: exact; text-align: center; font-weight: 700; }
+          .no-print { background: #2c3e50; color: #fff; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-radius: 6px; }
+          @media print { body { padding: 0; } .no-print { display: none !important; } }
+        </style>
+      </head>
+      <body>
+        <div class="no-print">
+          <div><b>ตารางวิเคราะห์ความสอดคล้องตามมาตรฐาน QA ปีงบประมาณ 25${activeYear}</b> (แนะนำตั้งค่ากระดาษเป็นแนวนอน / Landscape)</div>
+          <button onclick="window.print()" style="background:#27ae60; color:#fff; border:none; padding:7px 14px; border-radius:6px; cursor:pointer; font-weight:bold;">🖨️ พิมพ์ / บันทึกเป็น PDF</button>
+        </div>
+        <h2 style="text-align:center; font-size:15pt; margin:0 0 4px 0;">ตารางวิเคราะห์ความสอดคล้องของโครงการ/กิจกรรม กับมาตรฐานการศึกษาของสถานศึกษา</h2>
+        <h3 style="text-align:center; font-size:13pt; margin:0 0 12px 0;">ประจำปีงบประมาณ พ.ศ. 25${activeYear}</h3>
+        <table>
+          <thead>
+            <tr>
+              <th rowspan="3" style="width: 4%;">ที่</th>
+              <th rowspan="3" style="width: 32%;">งาน/โครงการ/กิจกรรม</th>
+              <th colspan="10">มฐ. 1</th>
+              <th colspan="6">มฐ. 2</th>
+              <th colspan="5">มฐ. 3</th>
+            </tr>
+            <tr>
+              <th colspan="6">1.1</th>
+              <th colspan="4">1.2</th>
+              <th rowspan="2" style="width: 3%;">2.1</th><th rowspan="2" style="width: 3%;">2.2</th><th rowspan="2" style="width: 3%;">2.3</th>
+              <th rowspan="2" style="width: 3%;">2.4</th><th rowspan="2" style="width: 3%;">2.5</th><th rowspan="2" style="width: 3%;">2.6</th>
+              <th rowspan="2" style="width: 3%;">3.1</th><th rowspan="2" style="width: 3%;">3.2</th><th rowspan="2" style="width: 3%;">3.3</th>
+              <th rowspan="2" style="width: 3%;">3.4</th><th rowspan="2" style="width: 3%;">3.5</th>
+            </tr>
+            <tr>
+              <th style="width: 3%;">1</th><th style="width: 3%;">2</th><th style="width: 3%;">3</th>
+              <th style="width: 3%;">4</th><th style="width: 3%;">5</th><th style="width: 3%;">6</th>
+              <th style="width: 3%;">1</th><th style="width: 3%;">2</th><th style="width: 3%;">3</th><th style="width: 3%;">4</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <scr` + `ipt>window.onload = function() { setTimeout(function() { window.print(); }, 700); };</scr` + `ipt>
+      </body>
+      </html>`;
+    printWin.document.open();
+    printWin.document.write(printHtml);
+    printWin.document.close();
+    return;
+  }
 
   // บันทึกไฟล์ Excel
   const blob = new Blob(['\ufeff', reportHtml], { type: 'application/vnd.ms-excel;charset=utf-8' });

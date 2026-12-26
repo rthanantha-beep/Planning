@@ -6,8 +6,8 @@
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
-  <link rel="stylesheet" href="./style.css?v=20261224-17">
-  <script src="./gas-bridge.js?v=20261224-17"></script>
+  <link rel="stylesheet" href="./style.css?v=20261226-01">
+  <script src="./gas-bridge.js?v=20261226-01"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -114,6 +114,7 @@
       </div>
 
       <div class="menu-category" id="cat-admin" style="display: block;">⚙️ จัดการระบบ</div>
+      <div id="menu-reports" class="menu-item" style="display: none;" onclick="showPage('page-reports')"><i class="fas fa-file-export"></i> รายงานและส่งออกข้อมูล</div>
       <div id="menu-admin" class="menu-item" style="display: flex;" onclick="showPage('page-admin')"><i class="fas fa-cogs"></i> จัดการระบบ (Admin)</div>
       <button onclick="logout()" style="background: #e74c3c; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-family: 'Prompt'; font-weight: bold; width: 100%; margin-top: 20px;">
         <i class="fas fa-sign-out-alt"></i> ออกจากระบบ
@@ -156,7 +157,7 @@
   <div id="page-disb-approve" class="page-section" style="display: none;"></div>
   <div id="page-myprojects" class="page-section" style="display: none;"></div>
   <div id="page-disbursement" class="page-section" style="display: none;"></div>
-  <div id="page-financial-progress" class="page-section" style="display: none;"></div>
+  <div id="page-reports" class="page-section" style="display: none;"></div>
 </div>
 
   <!-- ============================================== -->
@@ -639,7 +640,7 @@
 
 <script>
   // 🌟 เปลี่ยนเลขเวอร์ชันตรงนี้ทุกครั้งที่อัปเดตโค้ด ระบบจะล้างแคชเบราว์เซอร์ให้อัตโนมัติ
-  const APP_VERSION = '20261224-17';
+  const APP_VERSION = '20261226-01';
 
   const PAGE_INCLUDES = [
     ['page-allprojects',        './pages/Page_AllProjects.html'],
@@ -659,7 +660,7 @@
     ['page-disb-approve',       './pages/Page_DisbApprove.html'],
     ['page-myprojects',         './pages/Page_MyProjects.html'],
     ['page-disbursement',       './pages/Page_Disbursement.html'],
-    ['page-financial-progress', './pages/Page_FinancialProgress.html']
+    ['page-reports',            './pages/Page_Reports.html']
   ];
 
   async function loadPageHTML(containerId, filePath) {
@@ -820,7 +821,8 @@ function logoutAndSwitchAccount() {
       './js/reconciliation.js',
       './js/dashboard-calendar.js',
       './js/strategy-qa.js',
-      './js/profile-admin.js'
+      './js/profile-admin.js',
+      './js/reports-hub.js'
     ];
 
     const loadModuleScript = (src) => new Promise((resolve, reject) => {

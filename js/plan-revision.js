@@ -17,28 +17,7 @@ function canAccessPlanRevisionMemo_() {
 }
 
 function ensureAmendmentPlanRevisionToolbar() {
-  if (!canAccessPlanRevisionMemo_()) return;
-  const page = document.getElementById('page-amendment-docs');
-  if (!page || document.getElementById('plan-revision-memo-banner')) return;
-
-  const banner = document.createElement('div');
-  banner.id = 'plan-revision-memo-banner';
-  banner.style.cssText = "background:linear-gradient(135deg, #f5eef8, #ebf5fb); border:1.5px solid #c39bd3; border-left:5px solid #8e44ad; border-radius:10px; padding:14px 18px; margin:15px 20px 0 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; font-family:'Kanit', sans-serif; box-shadow:0 2px 8px rgba(142,68,173,0.1);";
-  banner.innerHTML = `
-    <div>
-      <div style="font-weight:700; color:#4a235a; font-size:1.05rem; display:flex; align-items:center; gap:8px;">
-        <i class="fas fa-scroll" style="color:#8e44ad;"></i>
-        บันทึกข้อความสรุปการปรับปรุงแผนปฏิบัติการ (รายไตรมาส / แนบท้ายแผนฯ)
-      </div>
-      <div style="font-size:0.84rem; color:#566573; margin-top:2px;">
-        ดึงรายการ <b>โครงการใหม่</b>, <b>โครงการเดิมขอเพิ่มงบ (ผง.3)</b> และ <b>การเปลี่ยนแปลงด้านอื่น ๆ</b> จัดทำบันทึกข้อความพร้อมบัญชีสรุป 2 ตาราง (พิมพ์ PDF หรือดาวน์โหลด Word .doc ได้ทันที)
-      </div>
-    </div>
-    <button type="button" onclick="openPlanRevisionMemoModal()" style="background:linear-gradient(135deg, #6c3483, #8e44ad); color:#fff; border:none; padding:10px 18px; border-radius:8px; cursor:pointer; font-family:'Kanit'; font-size:0.92rem; font-weight:600; box-shadow:0 3px 8px rgba(108,52,131,0.28); display:inline-flex; align-items:center; gap:7px; white-space:nowrap;">
-      <i class="fas fa-print"></i> พิมพ์บันทึกข้อความปรับปรุงแผน
-    </button>
-  `;
-  page.insertBefore(banner, page.firstChild);
+  // ย้ายปุ่มบันทึกข้อความปรับปรุงแผนฯ ไปรวมที่เมนู "รายงานและส่งออกข้อมูล" (Admin) แล้ว
 }
 
 function escRevHtml_(val) {
@@ -180,7 +159,7 @@ function ensurePlanRevisionModalDom_() {
   return modal;
 }
 
-function openPlanRevisionMemoModal() {
+function openPlanRevisionMemoModal(preferredYear) {
   if (!canAccessPlanRevisionMemo_()) {
     showAppSwal('เฉพาะงานแผนงาน การเงิน หรือผู้บริหารเท่านั้นครับ', 'warning');
     return;
@@ -188,7 +167,9 @@ function openPlanRevisionMemoModal() {
 
   const modal = ensurePlanRevisionModalDom_();
   const defYr = (typeof getDefaultYear === 'function') ? getDefaultYear() : '70';
-  const yrFromFilter = document.getElementById('amendment-year-filter')?.value
+  const yrFromFilter = preferredYear
+    || document.getElementById('rep-year-filter')?.value
+    || document.getElementById('amendment-year-filter')?.value
     || document.getElementById('all-year-filter')?.value
     || defYr;
   const activeYr = (yrFromFilter && yrFromFilter !== 'all') ? yrFromFilter : defYr;
