@@ -389,23 +389,24 @@ function updateFinanceExpenseSummary() {
   if (brkEl) {
     const badges = [];
     if (assignedCount > 0) {
-      badges.push(`<span style="background:#f5eef8; color:#6c3483; border:1px solid #d2b4de; padding:2px 8px; border-radius:10px; font-weight:700;"><i class="fas fa-bolt"></i> ผูกตัดงบทันที ${assignedCount}</span>`);
+      badges.push(`<span style="background:#f5eef8; color:#6c3483; border:1px solid #d2b4de; padding:2px 8px; border-radius:10px; font-weight:700;"><i class="fas fa-link"></i> จับคู่เสนอแผน ${assignedCount}</span>`);
     }
     if (pendingCount > 0) {
-      badges.push(`<span style="background:#fff3e0; color:#b95800; border:1px solid #fad7a1; padding:2px 8px; border-radius:10px; font-weight:600;">รอแผนกำหนด ${pendingCount}</span>`);
+      badges.push(`<span style="background:#fff3e0; color:#b95800; border:1px solid #fad7a1; padding:2px 8px; border-radius:10px; font-weight:600;">รอแผนเลือก ${pendingCount}</span>`);
     }
     brkEl.innerHTML = badges.join(' ');
   }
 
   if (saveBtn && !saveBtn.disabled) {
+    const totalActive = assignedCount + pendingCount;
     if (assignedCount > 0 && pendingCount === 0) {
-      saveBtn.innerHTML = `<i class="fas fa-check-circle"></i> บันทึกและตัดยอดทันที (${assignedCount} รายการ)`;
+      saveBtn.innerHTML = `<i class="fas fa-paper-plane"></i> ส่งแผนยืนยันตัดยอด (${assignedCount} รายการ)`;
       saveBtn.style.background = 'linear-gradient(135deg, #8e44ad, #6c3483)';
     } else if (assignedCount > 0 && pendingCount > 0) {
-      saveBtn.innerHTML = `<i class="fas fa-paper-plane"></i> บันทึกทั้งหมด (ตัดยอด ${assignedCount} • รอแผน ${pendingCount})`;
+      saveBtn.innerHTML = `<i class="fas fa-paper-plane"></i> ส่งแผนตรวจสอบทั้งหมด (${totalActive} รายการ)`;
       saveBtn.style.background = 'linear-gradient(135deg, #27ae60, #1e8449)';
     } else {
-      saveBtn.innerHTML = '<i class="fas fa-paper-plane"></i> ส่งให้แผนผูกตัดงบ';
+      saveBtn.innerHTML = '<i class="fas fa-paper-plane"></i> ส่งให้แผนตรวจสอบ/กำหนดโครงการ';
       saveBtn.style.background = 'linear-gradient(135deg, #27ae60, #1e8449)';
     }
   }
@@ -721,7 +722,7 @@ async function exportFinanceExpensesExcel() {
     // แถว 1: หัวเรื่อง
     ws.mergeCells('A1:F1');
     const cTitle = ws.getCell('A1');
-    cTitle.value = 'แบบฟอร์มบันทึกรายจ่ายนอกโครงการ (รอผูกงบ / ระบุโครงการส่วนกลาง Central เพื่อตัดงบทันที)';
+    cTitle.value = 'แบบฟอร์มบันทึกรายจ่ายนอกโครงการ (ส่งให้แผนงานตรวจสอบและยืนยันตัดยอด)';
     cTitle.font = { name: 'TH Sarabun New', size: 18, bold: true, color: { argb: 'FFFFFFFF' } };
     cTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD35400' } };
     cTitle.alignment = { vertical: 'middle', horizontal: 'center' };
@@ -730,7 +731,7 @@ async function exportFinanceExpensesExcel() {
     // แถว 2: คำแนะนำสั้น
     ws.mergeCells('A2:F2');
     const cHint = ws.getCell('A2');
-    cHint.value = 'วิธีใช้: กรอกข้อมูลตั้งแต่แถวที่ 6 เป็นต้นไป • วันที่พิมพ์ได้ทั้ง 2026-10-15 หรือ 15/10/2569 • เลือก "แหล่งงบประมาณ" จาก Dropdown • หากแผนงานทำเอง เลือก "โครงการที่ตัดงบ (Central)" เพื่อตัดยอดทันทีในขั้นตอนเดียว (เว้นว่างได้หากส่งให้แผนงานผูกภายหลัง)';
+    cHint.value = 'วิธีใช้: กรอกข้อมูลตั้งแต่แถวที่ 6 เป็นต้นไป • วันที่พิมพ์ได้ทั้ง 2026-10-15 หรือ 15/10/2569 • เลือก "แหล่งงบประมาณ" จาก Dropdown • สามารถเลือก "โครงการที่เสนอจับคู่ (Central)" ล่วงหน้าได้ (ระบบจะส่งให้แผนงานตรวจสอบและกดยืนยันก่อนตัดยอด)';
     cHint.font = { name: 'TH Sarabun New', size: 13, color: { argb: 'FF7E5109' } };
     cHint.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF3E0' } };
     cHint.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
@@ -1084,7 +1085,7 @@ async function importFinanceExpensesExcel(event) {
     const importSum = parsedRows.reduce((acc, x) => acc + (Number(x.amount) || 0), 0);
     const sumFormatted = importSum.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const assignedCnt = parsedRows.filter(x => x.projectId).length;
-    const assignNote = assignedCnt > 0 ? ` • ระบุโครงการตัดงบทันที <b>${assignedCnt} รายการ</b>` : '';
+    const assignNote = assignedCnt > 0 ? ` • จับคู่โครงการเสนอแผน <b>${assignedCnt} รายการ</b>` : '';
 
     if (warnings.length > 0) {
       const warnPreview = warnings.slice(0, 5).map(w => `• ${escFinanceAttr_(w)}`).join('<br>') +
@@ -1158,7 +1159,7 @@ function submitFinanceExpenses() {
   }
 
   const loadingTitle = assignedCount > 0
-    ? `กำลังบันทึกและผูกโครงการตัดยอด ${expenses.length} รายการ...`
+    ? `กำลังบันทึกและส่งรายการให้แผนงานตรวจสอบ ${expenses.length} รายการ...`
     : `กำลังบันทึก ${expenses.length} รายการ...`;
   Swal.fire({ title: loadingTitle, allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { container: 'kanit-font' } });
 
@@ -1705,6 +1706,7 @@ function renderPlanAssignTable(data) {
   let html = '';
   data.forEach(ex => {
     const preselectedPid = String(ex.projectId || ex.assignedProjectId || '').trim();
+    const expSource = String(ex.source || '').trim();
     let foundSelected = false;
 
     let rowOptions = '<option value="">-- เลือกโครงการเพื่อตัดยอด --</option>';
@@ -1715,25 +1717,25 @@ function renderPlanAssignTable(data) {
       rowOptions += `<option value="${escFinanceAttr_(pid)}" ${isSel ? 'selected' : ''}>[${escFinanceAttr_(pid)}] ${escFinanceAttr_(p.name)}</option>`;
     });
 
-    // กันกรณีรหัสโครงการที่บัญชีจับคู่ไว้ไม่ได้อยู่ในลิสต์ปีที่กรองอยู่
+    // กรณีรหัสโครงการที่บัญชีจับคู่ไว้ไม่ได้อยู่ในลิสต์ปีงบที่กรองอยู่ ให้ยังแสดงและคงค่าไว้ได้
     if (preselectedPid && !foundSelected) {
       rowOptions += `<option value="${escFinanceAttr_(preselectedPid)}" selected>[${escFinanceAttr_(preselectedPid)}] (โครงการที่บัญชีจับคู่ไว้)</option>`;
     }
 
     const preBadge = preselectedPid
-      ? `<div style="margin-top:4px;"><span style="background:#f5eef8; color:#6c3483; border:1px solid #d2b4de; padding:1px 7px; border-radius:10px; font-size:0.74rem; font-weight:600;"><i class="fas fa-check-circle"></i> บัญชีจับคู่ไว้แล้ว</span></div>`
+      ? `<div style="margin-top:4px;"><span style="background:#f5eef8; color:#6c3483; border:1px solid #d2b4de; padding:2px 8px; border-radius:10px; font-size:0.74rem; font-weight:600;"><i class="fas fa-check-circle"></i> บัญชีจับคู่ไว้แล้ว — ตรวจสอบและกดยืนยันได้เลย</span></div>`
       : '';
-    const srcTag = ex.source
-      ? `<div style="font-size:0.78rem; color:#1e8449; margin-top:2px;"><i class="fas fa-wallet"></i> ${escFinanceAttr_(ex.source)}</div>`
+    const srcTag = expSource
+      ? `<div style="font-size:0.78rem; color:#1e8449; margin-top:3px;"><i class="fas fa-wallet"></i> ${escFinanceAttr_(expSource)}</div>`
       : '';
 
     html += `
       <tr style="border-bottom:1px solid #eee; ${preselectedPid ? 'background:#fcf9fe;' : ''}">
         <td style="padding:10px;"><b style="color:#e67e22;">${escFinanceAttr_(ex.id)}</b><br><span style="font-size:0.8rem; color:#7f8c8d;">${escFinanceAttr_(ex.date)}</span></td>
         <td style="padding:10px;">${escFinanceAttr_(ex.desc)}${srcTag}</td>
-        <td style="padding:10px; text-align:right; font-weight:bold;">${Number(ex.amount || 0).toLocaleString()}</td>
+        <td style="padding:10px; text-align:right; font-weight:bold;">${Number(ex.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</td>
         <td style="padding:10px;">
-          <select class="plan-assign-select" data-expid="${escFinanceAttr_(ex.id)}" data-date="${escFinanceAttr_(ex.date)}" data-desc="${escFinanceAttr_(ex.desc)}" data-amount="${Number(ex.amount || 0)}" style="width:100%; padding:6px; border:1px solid ${preselectedPid ? '#8e44ad' : '#ccc'}; border-radius:4px; font-family:'Kanit'; background:${preselectedPid ? '#fff' : '#fff'};">
+          <select class="plan-assign-select" data-expid="${escFinanceAttr_(ex.id)}" data-date="${escFinanceAttr_(ex.date)}" data-desc="${escFinanceAttr_(ex.desc)}" data-amount="${Number(ex.amount || 0)}" data-source="${escFinanceAttr_(expSource)}" style="width:100%; padding:6px; border:1.5px solid ${preselectedPid ? '#8e44ad' : '#ccc'}; border-radius:4px; font-family:'Kanit'; background:#fff;">
             ${rowOptions}
           </select>
           ${preBadge}
@@ -1755,7 +1757,8 @@ function submitProjectAssignments() {
         projectId: sel.value,
         date: sel.getAttribute('data-date'),
         desc: sel.getAttribute('data-desc'),
-        amount: Number(sel.getAttribute('data-amount'))
+        amount: Number(sel.getAttribute('data-amount')),
+        source: sel.getAttribute('data-source') || ''
       });
     }
   });
