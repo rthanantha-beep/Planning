@@ -737,9 +737,16 @@ function buildPlanRevisionMemoHtml_(mode) {
 
   const isWord = (mode === 'word');
   const wordNs = isWord ? 'xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"' : '';
+  // ช่อง Checkbox ที่แสดงผลชัดเจนทั้งใน Microsoft Word (.doc) และหน้าพิมพ์/PDF (คลิกติ๊กได้ในหน้าพิมพ์)
+  const renderChkBox = () => isWord
+    ? `<span style="font-family:'Segoe UI Symbol','Apple Symbols','Arial Unicode MS','DejaVu Sans',sans-serif; font-size:13pt; line-height:1;">&#9744;</span>&nbsp;`
+    : `<span class="chk-box" onclick="this.textContent = this.textContent ? '' : '✓'" title="คลิกเพื่อติ๊ก/ล้างเครื่องหมายก่อนพิมพ์"></span>`;
   const toolbarHtml = isWord ? '' : `
-    <div class="no-print" style="background:#2c3e50; color:#fff; padding:12px 20px; display:flex; justify-content:space-between; align-items:center; font-family:'Kanit',sans-serif; position:sticky; top:0; z-index:99;">
-      <div><b>📄 บันทึกข้อความขออนุมัติปรับปรุงแผนปฏิบัติการ ปีงบประมาณ พ.ศ. ${fyFull} (ครั้งที่ ${revNo})</b></div>
+    <div class="no-print" style="background:#2c3e50; color:#fff; padding:12px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; font-family:'Kanit',sans-serif; position:sticky; top:0; z-index:99;">
+      <div>
+        <b>📄 บันทึกข้อความขออนุมัติปรับปรุงแผนปฏิบัติการ ปีงบประมาณ พ.ศ. ${fyFull} (ครั้งที่ ${revNo})</b>
+        <span style="font-size:0.8rem; opacity:0.85; margin-left:8px;">(คลิกที่ช่องสี่เหลี่ยม ☐ ท้ายบันทึกเพื่อติ๊ก ✓ ก่อนพิมพ์ได้)</span>
+      </div>
       <div style="display:flex; gap:8px;">
         <button onclick="window.print()" style="background:#27ae60; color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:bold;">🖨️ พิมพ์ / บันทึกเป็น PDF</button>
         <button onclick="window.close()" style="background:#95a5a6; color:#fff; border:none; padding:8px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit';">ปิด</button>
@@ -790,7 +797,8 @@ function buildPlanRevisionMemoHtml_(mode) {
     .sig-admin-box { width: 55%; margin-left: 45%; text-align: center; margin-top: 14px; margin-bottom: 14px; page-break-inside: avoid; }
     .opinion-tbl { width: 100%; border-collapse: collapse; margin-top: 8px; page-break-inside: avoid; }
     .opinion-tbl td { border: 1px solid #000; padding: 8px 12px; vertical-align: top; font-size: 15pt; line-height: 1.3; }
-    .chk-box { display: inline-block; width: 12px; height: 12px; border: 1px solid #000; margin-right: 6px; vertical-align: middle; }
+    .chk-box { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border: 1.3px solid #000; margin-right: 6px; vertical-align: -2px; cursor: pointer; font-family: sans-serif; font-size: 11px; font-weight: bold; line-height: 1; user-select: none; box-sizing: border-box; background: #fff; }
+    .chk-row { display: flex; align-items: baseline; margin: 2px 0; }
     .page-break { page-break-before: always; break-before: page; }
     .appendix-title { text-align: center; font-weight: bold; font-size: 18pt; margin: 0 0 4px 0; }
     .appendix-sub { text-align: center; font-size: 15pt; margin: 0 0 12px 0; }
@@ -858,8 +866,8 @@ function buildPlanRevisionMemoHtml_(mode) {
       <tr>
         <td style="width:50%;">
           <div style="font-weight:bold; text-align:center; margin-bottom:4px;">ความคิดเห็นของหัวหน้ากลุ่มบริหารงานงบประมาณ</div>
-          <div><span class="chk-box"></span> เห็นควรอนุมัติ</div>
-          <div><span class="chk-box"></span> ไม่เห็นควรอนุมัติ</div>
+          <div>${renderChkBox()}เห็นควรอนุมัติ</div>
+          <div>${renderChkBox()}ไม่เห็นควรอนุมัติ</div>
           <div>เนื่องจาก ...............................................................</div>
           <div style="text-align:center; margin-top:6px;">
             ${renderSigLine(ex.finSig, '(ลงชื่อ) ..................................................')}
@@ -868,8 +876,8 @@ function buildPlanRevisionMemoHtml_(mode) {
         </td>
         <td style="width:50%;">
           <div style="font-weight:bold; text-align:center; margin-bottom:4px;">ความคิดเห็นของรองผู้อำนวยการ</div>
-          <div><span class="chk-box"></span> เห็นควรอนุมัติ</div>
-          <div><span class="chk-box"></span> ไม่เห็นควรอนุมัติ</div>
+          <div>${renderChkBox()}เห็นควรอนุมัติ</div>
+          <div>${renderChkBox()}ไม่เห็นควรอนุมัติ</div>
           <div>เนื่องจาก ...............................................................</div>
           <div style="text-align:center; margin-top:6px;">
             ${renderSigLine(ex.a2Sig, '(ลงชื่อ) ..................................................')}
@@ -880,8 +888,8 @@ function buildPlanRevisionMemoHtml_(mode) {
       <tr>
         <td colspan="2">
           <div style="font-weight:bold; text-align:center; margin-bottom:4px;">คำสั่งผู้อำนวยการ</div>
-          <div style="padding-left:20px;"><span class="chk-box"></span> อนุมัติ</div>
-          <div style="padding-left:20px;"><span class="chk-box"></span> ไม่เห็นควรอนุมัติ เนื่องจาก ...................................................................................................................</div>
+          <div style="padding-left:20px;">${renderChkBox()}อนุมัติ</div>
+          <div style="padding-left:20px;">${renderChkBox()}ไม่เห็นควรอนุมัติ เนื่องจาก ...................................................................................................................</div>
           <div style="text-align:center; margin-top:6px;">
             ${renderSigLine(ex.a3Sig, '(ลงชื่อ) .......................................................')}
             <div>(${escRevHtml_(ex.a3Name || 'นางปิยนุช โรจนกุล')})</div>

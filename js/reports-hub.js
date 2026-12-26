@@ -5,7 +5,7 @@
 
 window._reportsHubState = {
   activeTab: 'tab-rep-exports',
-  financialLoaded: false,
+  financialLoadedYear: null,
   qaLoadedYear: null
 };
 
@@ -86,9 +86,9 @@ function switchReportsTab(tabId) {
   });
 
   if (tabId === 'tab-rep-financial') {
-    if (!window._reportsHubState.financialLoaded && typeof loadFinancialProgressData === 'function') {
-      window._reportsHubState.financialLoaded = true;
-      loadFinancialProgressData();
+    const yr = getReportsHubYear_();
+    if (window._reportsHubState.financialLoadedYear !== yr && typeof loadFinancialProgressData === 'function') {
+      loadFinancialProgressData(yr);
     }
   } else if (tabId === 'tab-rep-qa') {
     loadReportsHubQA(false);
@@ -98,7 +98,10 @@ function switchReportsTab(tabId) {
 function onReportsHubYearChange() {
   const activeTab = window._reportsHubState.activeTab;
   window._reportsHubState.qaLoadedYear = null;
-  if (activeTab === 'tab-rep-qa') {
+  window._reportsHubState.financialLoadedYear = null;
+  if (activeTab === 'tab-rep-financial' && typeof loadFinancialProgressData === 'function') {
+    loadFinancialProgressData(getReportsHubYear_());
+  } else if (activeTab === 'tab-rep-qa') {
     loadReportsHubQA(true);
   }
 }
@@ -188,8 +191,9 @@ function repHubExportScreeningData() {
 // หมวด 2: การเงิน & การเบิกจ่าย
 // --------------------------------------------------------------------------
 function repHubExportFinancialProgressExcel() {
+  const yr = getReportsHubYear_();
   if (typeof exportFinancialProgressExcel === 'function') {
-    exportFinancialProgressExcel();
+    exportFinancialProgressExcel(yr);
   }
 }
 

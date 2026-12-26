@@ -1755,101 +1755,223 @@ function submitProjectAssignments() {
 
 // ==========================================
 // 🌟 ระบบภาพรวมความก้าวหน้าการเบิกจ่าย (Admin Financial Progress)
+//    ดึงข้อมูลจริงจาก Projects_XX + Budget_XX (getAllProjectsData) ผสาน ผง.2 ที่ยังไม่กระทบยอด
+//    แก้บั๊ก getFinancialProgressSummary เดิมที่อ่านคอลัมน์ Status แทน ApprovalStatus
 // ==========================================
 let globalFinancialProgressData = [];
+window._financialProgressLoadedYear = null;
 
+function getActiveFinancialProgressYear_(forcedYear) {
+  let yr = forcedYear
+    || document.getElementById('rep-year-filter')?.value
+    || (typeof getDefaultYear === 'function' ? getDefaultYear() : '70');
+  yr = String(yr || '70').trim();
+  if (!yr || yr.toLowerCase() === 'all') {
+    yr = (typeof getDefaultYear === 'function' ? getDefaultYear() : '70');
+  }
+  return yr.replace(/^25/, '');
+}
 
-// 1. โหลดข้อมูลจากหลังบ้าน
-function loadFinancialProgressData() {
+function fmtFpMoney_(n) {
+  const num = Number(n) || 0;
+  return (Math.abs(num % 1) < 0.005)
+    ? num.toLocaleString('en-US', { maximumFractionDigits: 0 })
+    : num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fetchFinancialProgressRows_(forcedYear) {
+  const yr = getActiveFinancialProgressYear_(forcedYear);
+
+  const pProjects = new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler(res => resolve(Array.isArray(res) ? res : []))
+      .withFailureHandler(reject)
+      .getAllProjectsData(yr);
+  });
+
+  // หากปีงบนั้นยังไม่มี ผง.2 เลย ให้ fallback เป็น [] เพื่อไม่ให้หน้าตารางพัง
+  const pDisbs = new Promise((resolve) => {
+    google.script.run
+      .withSuccessHandler(res => resolve(Array.isArray(res) ? res : []))
+      .withFailureHandler(() => resolve([]))
+      .getAllDisbursementHistoryAdmin(yr);
+  });
+
+  return Promise.all([pProjects, pDisbs]).then(([projectsList, disbList]) => {
+    const approvedUnreconciledByPid = {};
+    const inProgressBeforeDirByPid = {};
+
+    (disbList || []).forEach(d => {
+      const pid = String(d && d.projectId || '').trim();
+      if (!pid) return;
+      const rStatus = String(d.status || '').trim();
+      const reconStatus = String(d.reconStatus || '').trim();
+      const amt = Number(d.total) || 0;
+      if (amt <= 0) return;
+
+      // ข้ามรายการที่ไม่นำมาคิด (แบบร่าง, ไม่อนุมัติ, ยกเลิก, ส่งกลับแก้ไข)
+      if (rStatus === 'แบบร่าง' || rStatus.includes('ไม่อนุมัติ') || rStatus.includes('ยกเลิก') || rStatus.includes('ส่งกลับ')) {
+        return;
+      }
+      // รายการที่กระทบยอดเสร็จแล้ว อยู่ในยอดจ่ายจริงของ Budget_XX เรียบร้อยแล้ว
+      if (reconStatus.includes('กระทบยอดแล้ว') || reconStatus.includes('เสร็จสิ้น')) {
+        return;
+      }
+
+      const isApprovedByDir = (
+        rStatus.includes('อนุมัติเบิกจ่าย') ||
+        rStatus.includes('อนุมัติสมบูรณ์') ||
+        rStatus.includes('รอแนบบิล') ||
+        rStatus.includes('รอกระทบยอด') ||
+        (rStatus.includes('อนุมัติ') && !rStatus.includes('รอเจ้าของ'))
+      );
+
+      if (isApprovedByDir) {
+        // ผ่าน ผอ. แล้ว (หักใน Budget_XX แล้ว แต่ยังรอแนบบิล/รอกระทบยอด) -> แยกออกมาแสดงในช่อง "กันเงินไว้"
+        approvedUnreconciledByPid[pid] = (approvedUnreconciledByPid[pid] || 0) + amt;
+      } else {
+        // อยู่ระหว่างเดินเรื่อง ผง.2 (ยังไม่ผ่าน ผอ. / ยังไม่หักใน Budget_XX)
+        inProgressBeforeDirByPid[pid] = (inProgressBeforeDirByPid[pid] || 0) + amt;
+      }
+    });
+
+    const rows = [];
+    (projectsList || []).forEach(p => {
+      const pid = String(p && p.id || '').trim();
+      if (!pid || pid.toUpperCase().startsWith('BUDGET-ADM')) return;
+
+      const st = String(p.status || '').trim();
+      const isApproved = st.startsWith('อนุมัติ') || (st.includes('อนุมัติ') && !st.includes('ไม่อนุมัติ') && !st.includes('รอ'));
+      if (!isApproved) return;
+
+      const budget = Number(p.budget) || 0;
+      const budgetSheetSpent = Number(p.spent) || 0;
+      const appUnrec = approvedUnreconciledByPid[pid] || 0;
+      const inProgPre = inProgressBeforeDirByPid[pid] || 0;
+
+      // ยอดเบิกจ่ายจริง (กระทบยอดแล้ว + รายจ่ายตรง) = ยอดที่ตัดบัญชีใน Budget_XX หักออกด้วย ผง.2 ที่ยังไม่กระทบยอด
+      const spent = Number(Math.max(0, budgetSheetSpent - appUnrec).toFixed(2));
+      // ยอดกันเงินไว้ = ผง.2 ที่อนุมัติแล้วรอเคลียร์บิล + ผง.2 ที่อยู่ระหว่างรออนุมัติ
+      const pending = Number((appUnrec + inProgPre).toFixed(2));
+      // คงเหลือเบิกได้สุทธิ
+      const remaining = Number((budget - spent - pending).toFixed(2));
+
+      rows.push({
+        id: pid,
+        name: String(p.name || '-').trim(),
+        owner: String(p.owner || '-').trim(),
+        budget: budget,
+        spent: spent,
+        pending: pending,
+        remaining: remaining
+      });
+    });
+
+    rows.sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
+    return { year: yr, rows: rows };
+  });
+}
+
+// 1. โหลดข้อมูลจากหลังบ้าน (ตามปีงบประมาณที่เลือกในศูนย์รายงาน)
+function loadFinancialProgressData(forcedYear) {
   const tbody = document.getElementById('fp-tbody');
-  if(!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px;"><i class="fas fa-spinner fa-spin fa-2x" style="color: #3498db;"></i><br>กำลังคำนวณข้อมูลการเงิน...</td></tr>';
+  if (!tbody) return;
+  const yr = getActiveFinancialProgressYear_(forcedYear);
+  tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 40px;"><i class="fas fa-spinner fa-spin fa-2x" style="color: #3498db;"></i><br>กำลังคำนวณข้อมูลการเงินปีงบประมาณ 25${yr}...</td></tr>`;
 
-  google.script.run
-    .withSuccessHandler(function(data) {
-       globalFinancialProgressData = data;
-       renderFinancialProgressTable();
+  fetchFinancialProgressRows_(yr)
+    .then(function(result) {
+      globalFinancialProgressData = result.rows;
+      window._financialProgressLoadedYear = result.year;
+      if (window._reportsHubState) {
+        window._reportsHubState.financialLoadedYear = result.year;
+      }
+      renderFinancialProgressTable();
     })
-    .withFailureHandler(function(err) {
-       tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: red; padding: 20px;">เกิดข้อผิดพลาด: ${err.message}</td></tr>`;
-    })
-    .getFinancialProgressSummary();
+    .catch(function(err) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: red; padding: 20px;">เกิดข้อผิดพลาด: ${(err && err.message) || err}</td></tr>`;
+    });
 }
 
 
 // 2. วาดตารางและคำนวณ Progress Bar
 function renderFinancialProgressTable() {
   const tbody = document.getElementById('fp-tbody');
-  const searchText = document.getElementById('fp-search-input').value.toLowerCase();
-  const statusFilter = document.getElementById('fp-status-filter').value;
-  
+  if (!tbody) return;
+  const searchText = (document.getElementById('fp-search-input')?.value || '').toLowerCase().trim();
+  const statusFilter = document.getElementById('fp-status-filter')?.value || 'all';
+
   let sumBudget = 0, sumSpent = 0, sumPending = 0, sumRemaining = 0;
   let html = '';
 
-  let filteredData = globalFinancialProgressData.filter(p => {
-      let matchSearch = p.id.toLowerCase().includes(searchText) || p.name.toLowerCase().includes(searchText) || p.owner.toLowerCase().includes(searchText);
-      let matchStatus = true;
-      let totalUsed = p.spent + p.pending;
-      
-      if(statusFilter === 'active') matchStatus = totalUsed > 0 && p.remaining > 0;
-      else if(statusFilter === 'zero') matchStatus = totalUsed === 0;
-      else if(statusFilter === 'full') matchStatus = p.remaining <= 0;
+  const filteredData = (globalFinancialProgressData || []).filter(p => {
+    const idStr = String(p.id || '').toLowerCase();
+    const nameStr = String(p.name || '').toLowerCase();
+    const ownerStr = String(p.owner || '').toLowerCase();
+    const matchSearch = !searchText || idStr.includes(searchText) || nameStr.includes(searchText) || ownerStr.includes(searchText);
+    let matchStatus = true;
+    const totalUsed = (Number(p.spent) || 0) + (Number(p.pending) || 0);
 
-      return matchSearch && matchStatus;
+    if (statusFilter === 'active') matchStatus = totalUsed > 0 && p.remaining > 0;
+    else if (statusFilter === 'zero') matchStatus = totalUsed === 0;
+    else if (statusFilter === 'full') matchStatus = p.budget > 0 && p.remaining <= 0;
+
+    return matchSearch && matchStatus;
   });
 
-  if(filteredData.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 30px; color: #7f8c8d;">ไม่พบข้อมูลโครงการที่ตรงกับเงื่อนไข</td></tr>';
-      document.getElementById('fp-sum-budget').innerText = "0";
-      document.getElementById('fp-sum-spent').innerText = "0";
-      document.getElementById('fp-sum-pending').innerText = "0";
-      document.getElementById('fp-sum-remaining').innerText = "0";
-      return;
+  if (filteredData.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 30px; color: #7f8c8d;">ไม่พบข้อมูลโครงการที่ตรงกับเงื่อนไข</td></tr>';
+    if (document.getElementById('fp-sum-budget')) document.getElementById('fp-sum-budget').innerText = '0';
+    if (document.getElementById('fp-sum-spent')) document.getElementById('fp-sum-spent').innerText = '0';
+    if (document.getElementById('fp-sum-pending')) document.getElementById('fp-sum-pending').innerText = '0';
+    if (document.getElementById('fp-sum-remaining')) document.getElementById('fp-sum-remaining').innerText = '0';
+    return;
   }
 
   filteredData.forEach(p => {
-      sumBudget += p.budget;
-      sumSpent += p.spent;
-      sumPending += p.pending;
-      sumRemaining += p.remaining;
+    sumBudget += Number(p.budget) || 0;
+    sumSpent += Number(p.spent) || 0;
+    sumPending += Number(p.pending) || 0;
+    sumRemaining += Number(p.remaining) || 0;
 
-      let percentUsed = p.budget > 0 ? ((p.spent + p.pending) / p.budget) * 100 : 0;
-      if (percentUsed > 100) percentUsed = 100;
-      
-      let barColor = '#27ae60'; // ปกติสีเขียว
-      if(percentUsed > 80) barColor = '#f39c12'; // เกิน 80% สีส้ม
-      if(percentUsed >= 95) barColor = '#e74c3c'; // เกิน 95% หรือหมดแล้ว สีแดง
+    let percentUsed = p.budget > 0 ? (((Number(p.spent) || 0) + (Number(p.pending) || 0)) / p.budget) * 100 : 0;
+    if (percentUsed > 100) percentUsed = 100;
+    if (percentUsed < 0) percentUsed = 0;
 
-      html += `
-        <tr style="border-bottom: 1px solid #ecf0f1; transition: 0.2s;" onmouseover="this.style.background='#fdfefe'" onmouseout="this.style.background='transparent'">
-          <td style="padding: 12px; vertical-align: middle;">
-             <strong style="color: #2980b9;">[${p.id}]</strong><br>
-             <span style="color: #2c3e50; font-weight: 500;">${p.name}</span>
-          </td>
-          <td style="padding: 12px; color: #555; vertical-align: middle;"><i class="fas fa-user-circle"></i> ${p.owner}</td>
-          <td style="padding: 12px; text-align: right; color: #34495e; font-weight: bold; vertical-align: middle;">${p.budget.toLocaleString()}</td>
-          <td style="padding: 12px; text-align: right; color: #27ae60; vertical-align: middle;">${p.spent.toLocaleString()}</td>
-          <td style="padding: 12px; text-align: right; color: #f39c12; vertical-align: middle;">${p.pending.toLocaleString()}</td>
-          <td style="padding: 12px; text-align: right; color: ${p.remaining < 0 ? '#e74c3c' : '#8e44ad'}; font-weight: bold; font-size: 1.05rem; vertical-align: middle;">${p.remaining.toLocaleString()}</td>
-          <td style="padding: 12px; vertical-align: middle;">
-             <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: #7f8c8d; margin-bottom: 2px;">
-                <span>เบิกไปแล้ว</span><span>${percentUsed.toFixed(1)}%</span>
-             </div>
-             <div style="width: 100%; background: #ecf0f1; border-radius: 10px; height: 8px; overflow: hidden;">
-                <div style="height: 100%; background: ${barColor}; width: ${percentUsed}%; border-radius: 10px;"></div>
-             </div>
-          </td>
-        </tr>
-      `;
+    let barColor = '#27ae60';
+    if (percentUsed > 80) barColor = '#f39c12';
+    if (percentUsed >= 95) barColor = '#e74c3c';
+
+    html += `
+      <tr style="border-bottom: 1px solid #ecf0f1; transition: 0.2s;" onmouseover="this.style.background='#fdfefe'" onmouseout="this.style.background='transparent'">
+        <td style="padding: 12px; vertical-align: middle;">
+           <strong style="color: #2980b9;">[${p.id}]</strong><br>
+           <span style="color: #2c3e50; font-weight: 500;">${p.name}</span>
+        </td>
+        <td style="padding: 12px; color: #555; vertical-align: middle;"><i class="fas fa-user-circle"></i> ${p.owner}</td>
+        <td style="padding: 12px; text-align: right; color: #34495e; font-weight: bold; vertical-align: middle;">${fmtFpMoney_(p.budget)}</td>
+        <td style="padding: 12px; text-align: right; color: #27ae60; vertical-align: middle;">${fmtFpMoney_(p.spent)}</td>
+        <td style="padding: 12px; text-align: right; color: #f39c12; vertical-align: middle;">${fmtFpMoney_(p.pending)}</td>
+        <td style="padding: 12px; text-align: right; color: ${p.remaining < 0 ? '#e74c3c' : '#8e44ad'}; font-weight: bold; font-size: 1.05rem; vertical-align: middle;">${fmtFpMoney_(p.remaining)}</td>
+        <td style="padding: 12px; vertical-align: middle;">
+           <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: #7f8c8d; margin-bottom: 2px;">
+              <span>เบิกไปแล้ว</span><span>${percentUsed.toFixed(1)}%</span>
+           </div>
+           <div style="width: 100%; background: #ecf0f1; border-radius: 10px; height: 8px; overflow: hidden;">
+              <div style="height: 100%; background: ${barColor}; width: ${percentUsed}%; border-radius: 10px;"></div>
+           </div>
+        </td>
+      </tr>
+    `;
   });
 
   tbody.innerHTML = html;
 
   // อัปเดตตัวเลขการ์ดสรุปภาพรวม (วิ่งตาม Filter ที่ค้นหาด้วย)
-  document.getElementById('fp-sum-budget').innerText = sumBudget.toLocaleString();
-  document.getElementById('fp-sum-spent').innerText = sumSpent.toLocaleString();
-  document.getElementById('fp-sum-pending').innerText = sumPending.toLocaleString();
-  document.getElementById('fp-sum-remaining').innerText = sumRemaining.toLocaleString();
+  if (document.getElementById('fp-sum-budget')) document.getElementById('fp-sum-budget').innerText = fmtFpMoney_(sumBudget);
+  if (document.getElementById('fp-sum-spent')) document.getElementById('fp-sum-spent').innerText = fmtFpMoney_(sumSpent);
+  if (document.getElementById('fp-sum-pending')) document.getElementById('fp-sum-pending').innerText = fmtFpMoney_(sumPending);
+  if (document.getElementById('fp-sum-remaining')) document.getElementById('fp-sum-remaining').innerText = fmtFpMoney_(sumRemaining);
 }
 
 
@@ -1858,42 +1980,48 @@ function filterFinancialProgress() {
 }
 
 
-// 3. ฟังก์ชัน Export เป็นไฟล์ Excel (ดึงข้อมูลให้อัตโนมัติถ้ายังไม่ได้เปิดแท็บตาราง)
-function exportFinancialProgressExcel() {
-  if (!Array.isArray(globalFinancialProgressData) || globalFinancialProgressData.length === 0) {
+// 3. ฟังก์ชัน Export เป็นไฟล์ Excel (ดึงข้อมูลตามปีงบประมาณให้อัตโนมัติ)
+function exportFinancialProgressExcel(forcedYear) {
+  const yr = getActiveFinancialProgressYear_(forcedYear);
+  if (!Array.isArray(globalFinancialProgressData) || globalFinancialProgressData.length === 0 || window._financialProgressLoadedYear !== yr) {
     Swal.fire({
       title: 'กำลังคำนวณข้อมูลความก้าวหน้าการเบิกจ่าย...',
+      text: `ปีงบประมาณ 25${yr} กรุณารอสักครู่`,
       allowOutsideClick: false,
       didOpen: () => Swal.showLoading(),
       customClass: { container: 'kanit-font' }
     });
-    google.script.run
-      .withSuccessHandler(function(data) {
+    fetchFinancialProgressRows_(yr)
+      .then(function(result) {
         Swal.close();
-        globalFinancialProgressData = Array.isArray(data) ? data : [];
+        globalFinancialProgressData = result.rows;
+        window._financialProgressLoadedYear = result.year;
+        if (window._reportsHubState) window._reportsHubState.financialLoadedYear = result.year;
         if (document.getElementById('fp-tbody')) renderFinancialProgressTable();
         if (globalFinancialProgressData.length === 0) {
-          Swal.fire('ไม่มีข้อมูล', 'ไม่พบข้อมูลโครงการสำหรับส่งออกครับ', 'info');
+          Swal.fire('ไม่มีข้อมูล', `ไม่พบข้อมูลโครงการที่อนุมัติในปีงบประมาณ 25${yr} ครับ`, 'info');
           return;
         }
-        downloadFinancialProgressExcelFile_();
+        downloadFinancialProgressExcelFile_(result.year);
       })
-      .withFailureHandler(function(err) {
-        Swal.fire('เกิดข้อผิดพลาด', err.message || 'ไม่สามารถดึงข้อมูลการเบิกจ่ายได้', 'error');
-      })
-      .getFinancialProgressSummary();
+      .catch(function(err) {
+        Swal.fire('เกิดข้อผิดพลาด', (err && err.message) || 'ไม่สามารถดึงข้อมูลการเบิกจ่ายได้', 'error');
+      });
     return;
   }
-  downloadFinancialProgressExcelFile_();
+  downloadFinancialProgressExcelFile_(yr);
 }
 
-function downloadFinancialProgressExcelFile_() {
+function downloadFinancialProgressExcelFile_(yr) {
+  const fyLabel = yr ? ` ปีงบประมาณ 25${yr}` : '';
+  let sumBudget = 0, sumSpent = 0, sumPending = 0, sumRemaining = 0;
+
   let tableHtml = `
     <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
     <head><meta charset="utf-8"></head>
     <body>
       <table border="1">
-        <tr><td colspan="7" style="font-size: 18px; font-weight: bold; text-align: center;">สรุปความก้าวหน้าการเบิกจ่ายโครงการ</td></tr>
+        <tr><td colspan="7" style="font-size: 18px; font-weight: bold; text-align: center;">สรุปความก้าวหน้าการเบิกจ่ายโครงการ${fyLabel}</td></tr>
         <tr style="background-color: #2c3e50; color: #ffffff; font-weight: bold;">
           <th>รหัสโครงการ</th>
           <th>ชื่อโครงการ</th>
@@ -1905,25 +2033,37 @@ function downloadFinancialProgressExcelFile_() {
         </tr>`;
 
   globalFinancialProgressData.forEach(p => {
+    sumBudget += Number(p.budget) || 0;
+    sumSpent += Number(p.spent) || 0;
+    sumPending += Number(p.pending) || 0;
+    sumRemaining += Number(p.remaining) || 0;
     tableHtml += `
         <tr>
           <td align="center">${p.id}</td>
           <td>${p.name}</td>
           <td>${p.owner}</td>
-          <td align="right">${p.budget}</td>
-          <td align="right">${p.spent}</td>
-          <td align="right">${p.pending}</td>
-          <td align="right">${p.remaining}</td>
+          <td align="right">${Number(p.budget || 0).toFixed(2)}</td>
+          <td align="right">${Number(p.spent || 0).toFixed(2)}</td>
+          <td align="right">${Number(p.pending || 0).toFixed(2)}</td>
+          <td align="right">${Number(p.remaining || 0).toFixed(2)}</td>
         </tr>`;
   });
 
-  tableHtml += `</table></body></html>`;
+  tableHtml += `
+        <tr style="background-color: #eafaf1; font-weight: bold;">
+          <td colspan="3" align="center">รวมทั้งสิ้น (${globalFinancialProgressData.length} โครงการ)</td>
+          <td align="right">${sumBudget.toFixed(2)}</td>
+          <td align="right">${sumSpent.toFixed(2)}</td>
+          <td align="right">${sumPending.toFixed(2)}</td>
+          <td align="right">${sumRemaining.toFixed(2)}</td>
+        </tr>
+      </table></body></html>`;
 
   const blob = new Blob(['\ufeff', tableHtml], { type: 'application/vnd.ms-excel;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `สรุปการเบิกจ่ายโครงการ.xls`;
+  a.download = `สรุปการเบิกจ่ายโครงการ${yr ? '_ปี25' + yr : ''}.xls`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
