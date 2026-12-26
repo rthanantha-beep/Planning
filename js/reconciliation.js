@@ -1265,7 +1265,7 @@ function loadReconInbox(forceRefresh = false) {
   const tbHistory = document.getElementById('tbody-recon-history');
   const tbAssign  = document.getElementById('tbody-plan-assign');
   if (tbPending) tbPending.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> กำลังดึงข้อมูล...</td></tr>';
-  if (tbHistory) tbHistory.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> กำลังดึงข้อมูล...</td></tr>';
+  if (tbHistory) tbHistory.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> กำลังดึงข้อมูล...</td></tr>';
   if (tbAssign)  tbAssign.innerHTML  = '<tr><td colspan="5" style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> กำลังดึงข้อมูล...</td></tr>';
 
   // หากเปิดแท็บ Audit Log ค้างอยู่และกดโหลดล่าสุด ให้ดึงประวัติกรณีพิเศษใหม่พร้อมกันด้วย
@@ -1296,6 +1296,7 @@ function loadReconInbox(forceRefresh = false) {
 function renderReconInbox(res) {
   const reconList = (res && Array.isArray(res.recon)) ? res.recon : [];
   const expensesList = (res && Array.isArray(res.expenses)) ? res.expenses : [];
+  const completedExpensesList = (res && Array.isArray(res.completedExpenses)) ? res.completedExpenses : [];
 
   // 🌟 1. ดึงมาทั้งคนที่ส่งบิลแล้ว(รอกระทบยอด) และคนที่ยังไม่ส่ง(รอแนบบิล)
   let pendingRecon = reconList.filter(r => r.reconStatus === 'รอกระทบยอด' || r.reconStatus === 'รอแนบบิล');
@@ -1318,7 +1319,7 @@ function renderReconInbox(res) {
   if (bPlan) { bPlan.innerText = expensesList.length; bPlan.style.display = expensesList.length > 0 ? 'inline-block' : 'none'; }
 
   renderReconPendingTable(pendingRecon);
-  renderReconHistoryTable(historyRecon);
+  renderReconHistoryTable(historyRecon, completedExpensesList);
   renderPlanAssignTable(expensesList);
 }
 
@@ -1676,19 +1677,151 @@ function loadAuditLog() {
   }).getReconciliationAuditLog(year);
 }
 
-function renderReconHistoryTable(data) {
+window._reconHistoryItems = [];
+window._reconHistoryTypeFilter = 'all';
+
+function setReconHistoryFilter(type) {
+  window._reconHistoryTypeFilter = type || 'all';
+  const btns = [
+    { key: 'all',    id: 'btn-hist-filter-all',    activeBg: '#27ae60' },
+    { key: 'req',    id: 'btn-hist-filter-req',    activeBg: '#2980b9' },
+    { key: 'direct', id: 'btn-hist-filter-direct', activeBg: '#e67e22' }
+  ];
+  btns.forEach(b => {
+    const el = document.getElementById(b.id);
+    if (!el) return;
+    if (b.key === window._reconHistoryTypeFilter) {
+      el.style.background = b.activeBg;
+      el.style.color = '#fff';
+      el.style.border = 'none';
+    } else {
+      el.style.background = '#f4f6f8';
+      el.style.color = '#566573';
+      el.style.border = '1px solid #d5dbdb';
+    }
+  });
+  applyReconHistoryFilter_();
+}
+
+function renderReconHistoryTable(reqHistoryData, directExpensesData) {
+  const reqItems = (Array.isArray(reqHistoryData) ? reqHistoryData : []).map(r => {
+    const reqAmt = Number(String(r.total || '0').replace(/,/g, '')) || 0;
+    const actAmt = (r.actualAmount !== undefined && Number(r.actualAmount) > 0) ? Number(r.actualAmount) : reqAmt;
+    return {
+      kind: 'req',
+      code: String(r.reqId || '-'),
+      projectId: String(r.projectId || ''),
+      projectName: String(r.projectName || ''),
+      desc: '',
+      source: String(r.fundingSource || ''),
+      actor: String(r.requesterName || r.requester || '-'),
+      dateStr: String(r.timestamp || ''),
+      amount: actAmt,
+      requestedAmount: reqAmt,
+      status: String(r.reconStatus || 'กระทบยอดแล้ว'),
+      note: String(r.reconNote || '')
+    };
+  });
+
+  const directItems = (Array.isArray(directExpensesData) ? directExpensesData : []).map(ex => ({
+    kind: 'direct',
+    code: String(ex.id || '-'),
+    projectId: String(ex.projectId || ''),
+    projectName: String(ex.projectName || ''),
+    desc: String(ex.desc || ''),
+    source: String(ex.source || ''),
+    actor: String(ex.recordedBy || '-'),
+    dateStr: String(ex.date || ex.timestamp || ''),
+    amount: Number(ex.amount) || 0,
+    requestedAmount: Number(ex.amount) || 0,
+    status: String(ex.status || 'ตัดยอดแล้ว'),
+    note: ''
+  }));
+
+  window._reconHistoryItems = [...reqItems, ...directItems];
+
+  const cAll = document.getElementById('hist-cnt-all');
+  const cReq = document.getElementById('hist-cnt-req');
+  const cDir = document.getElementById('hist-cnt-direct');
+  if (cAll) cAll.textContent = String(window._reconHistoryItems.length);
+  if (cReq) cReq.textContent = String(reqItems.length);
+  if (cDir) cDir.textContent = String(directItems.length);
+
+  applyReconHistoryFilter_();
+}
+
+function applyReconHistoryFilter_() {
   const tbody = document.getElementById('tbody-recon-history');
-  if(data.length === 0) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px; color:#95a5a6;">ไม่มีประวัติการทำรายการ</td></tr>'; return; }
-  
+  if (!tbody) return;
+
+  const typeFilter = window._reconHistoryTypeFilter || 'all';
+  const q = (document.getElementById('recon-history-search')?.value || '').toLowerCase().trim();
+
+  const filtered = (window._reconHistoryItems || []).filter(item => {
+    if (typeFilter !== 'all' && item.kind !== typeFilter) return false;
+    if (!q) return true;
+    const hay = `${item.code} ${item.projectId} ${item.projectName} ${item.desc} ${item.source} ${item.actor} ${item.status} ${item.dateStr}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:#95a5a6;">ไม่มีประวัติการทำรายการที่ตรงกับเงื่อนไข</td></tr>';
+    return;
+  }
+
   let html = '';
-  data.forEach(r => {
-    let badge = r.reconStatus.includes('กระทบยอดแล้ว') ? '<span style="color:#27ae60;"><i class="fas fa-check-circle"></i> กระทบยอดแล้ว</span>' : `<span style="color:#e74c3c;"><i class="fas fa-times-circle"></i> ${r.reconStatus}</span>`;
+  filtered.forEach(item => {
+    const isDirect = item.kind === 'direct';
+    const typeTag = isDirect
+      ? `<span style="background:#fef5e7; color:#d35400; border:1px solid #f5cba7; padding:1px 7px; border-radius:10px; font-size:0.72rem; font-weight:700; margin-right:5px;"><i class="fas fa-bolt"></i> รายจ่ายตรง</span>`
+      : `<span style="background:#ebf5fb; color:#1f618d; border:1px solid #aed6f1; padding:1px 7px; border-radius:10px; font-size:0.72rem; font-weight:700; margin-right:5px;"><i class="fas fa-file-invoice"></i> ผง.2</span>`;
+
+    const projLabel = item.projectId
+      ? `<span style="color:#2980b9; font-weight:600;">[${escFinanceAttr_(item.projectId)}]</span> ${escFinanceAttr_(item.projectName)}`
+      : `<span style="color:#95a5a6;">ไม่ระบุโครงการ</span>`;
+
+    const descHtml = item.desc
+      ? `<div style="font-size:0.86rem; color:#2c3e50; margin-top:3px;">${escFinanceAttr_(item.desc)}</div>`
+      : '';
+
+    const srcHtml = item.source
+      ? `<span style="display:inline-flex; align-items:center; gap:4px; background:#eafaf1; color:#1e8449; border:1px solid #a9dfbf; padding:2px 8px; border-radius:10px; font-size:0.78rem; font-weight:600;">${escFinanceAttr_(item.source)}</span>`
+      : `<span style="color:#95a5a6; font-size:0.82rem;">-</span>`;
+
+    const amtFmt = Number(item.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const diffSub = (!isDirect && Math.abs(item.amount - item.requestedAmount) > 0.009)
+      ? `<div style="font-size:0.73rem; color:#7f8c8d;">(ขอเบิก ${Number(item.requestedAmount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</div>`
+      : '';
+
+    let badge = '';
+    if (isDirect) {
+      badge = item.status.includes('ตัดยอดแล้ว')
+        ? `<span style="color:#117864; background:#e8f8f5; border:1px solid #a3e4d7; padding:3px 9px; border-radius:12px; font-size:0.8rem; font-weight:600; white-space:nowrap;"><i class="fas fa-check-circle"></i> ตัดยอดแล้ว</span>`
+        : `<span style="color:#c0392b; background:#fdedec; border:1px solid #f5b7b1; padding:3px 9px; border-radius:12px; font-size:0.8rem; font-weight:600; white-space:nowrap;"><i class="fas fa-times-circle"></i> ${escFinanceAttr_(item.status)}</span>`;
+    } else {
+      badge = item.status.includes('กระทบยอดแล้ว')
+        ? `<span style="color:#1e8449; background:#eafaf1; border:1px solid #a9dfbf; padding:3px 9px; border-radius:12px; font-size:0.8rem; font-weight:600; white-space:nowrap;"><i class="fas fa-check-circle"></i> กระทบยอดแล้ว</span>`
+        : `<span style="color:#c0392b; background:#fdedec; border:1px solid #f5b7b1; padding:3px 9px; border-radius:12px; font-size:0.8rem; font-weight:600; white-space:nowrap;"><i class="fas fa-times-circle"></i> ${escFinanceAttr_(item.status)}</span>`;
+    }
+
+    const dateSub = item.dateStr
+      ? `<div style="font-size:0.76rem; color:#7f8c8d; margin-top:2px;"><i class="far fa-clock"></i> ${escFinanceAttr_(item.dateStr)}</div>`
+      : '';
+
     html += `
-      <tr style="border-bottom:1px solid #eee;">
-        <td style="padding:10px;"><b>${r.reqId}</b><br><span style="font-size:0.8rem; color:#7f8c8d;">${r.projectId}</span></td>
-        <td style="padding:10px;">${r.requesterName || r.requester || '-'}</td>
-        <td style="padding:10px; text-align:right;">${r.total}</td>
-        <td style="padding:10px; text-align:center;">${badge}</td>
+      <tr style="border-bottom:1px solid #eee; ${isDirect ? 'background:#fffdf9;' : ''}">
+        <td style="padding:10px; vertical-align:top;">
+          <div>${typeTag}<b>${escFinanceAttr_(item.code)}</b></div>
+          <div style="font-size:0.84rem; color:#34495e; margin-top:2px;">${projLabel}</div>
+          ${descHtml}
+        </td>
+        <td style="padding:10px; vertical-align:top;">${srcHtml}</td>
+        <td style="padding:10px; vertical-align:top; font-size:0.86rem; color:#34495e;">
+          <div>${escFinanceAttr_(item.actor)}</div>
+          ${dateSub}
+        </td>
+        <td style="padding:10px; text-align:right; vertical-align:top; font-weight:700; color:${isDirect ? '#d35400' : '#2c3e50'};">${amtFmt}${diffSub}</td>
+        <td style="padding:10px; text-align:center; vertical-align:top;">${badge}</td>
       </tr>`;
   });
   tbody.innerHTML = html;

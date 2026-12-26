@@ -78,20 +78,34 @@
     </div>
   </div>
 
-  <!-- แท็บ 3: ประวัติกระทบยอด -->
+  <!-- แท็บ 3: ประวัติกระทบยอด (รวมใบเบิก ผง.2 และรายจ่ายตรงที่ตัดยอดแล้ว) -->
   <div id="tab-recon-history" class="recon-tab-content" style="display:none;">
     <div style="background:#fff; padding:20px; border-radius:8px; border:1px solid #eee;">
-      <table style="width:100%; border-collapse:collapse; font-size:0.95rem;">
-        <thead>
-          <tr style="background:#f4f6f8; border-bottom:2px solid #bdc3c7;">
-            <th style="padding:10px; text-align:left;">รหัสเบิก / โครงการ</th>
-            <th style="padding:10px; text-align:left;">ผู้เบิก</th>
-            <th style="padding:10px; text-align:right;">ยอดขอเบิก</th>
-            <th style="padding:10px; text-align:center;">สถานะบิล</th>
-          </tr>
-        </thead>
-        <tbody id="tbody-recon-history"><tr><td colspan="4" style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> กำลังโหลด...</td></tr></tbody>
-      </table>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="btn-hist-filter-all" onclick="setReconHistoryFilter('all')" style="background:#27ae60; color:#fff; border:none; padding:6px 13px; border-radius:20px; font-family:'Kanit'; font-size:0.84rem; font-weight:600; cursor:pointer;">ทั้งหมด (<span id="hist-cnt-all">0</span>)</button>
+          <button type="button" id="btn-hist-filter-req" onclick="setReconHistoryFilter('req')" style="background:#f4f6f8; color:#566573; border:1px solid #d5dbdb; padding:6px 13px; border-radius:20px; font-family:'Kanit'; font-size:0.84rem; font-weight:600; cursor:pointer;"><i class="fas fa-file-invoice"></i> ใบเบิก ผง.2 (<span id="hist-cnt-req">0</span>)</button>
+          <button type="button" id="btn-hist-filter-direct" onclick="setReconHistoryFilter('direct')" style="background:#f4f6f8; color:#566573; border:1px solid #d5dbdb; padding:6px 13px; border-radius:20px; font-family:'Kanit'; font-size:0.84rem; font-weight:600; cursor:pointer;"><i class="fas fa-bolt"></i> รายจ่ายตรง (<span id="hist-cnt-direct">0</span>)</button>
+        </div>
+        <div style="min-width:220px; flex:0 1 300px;">
+          <input type="text" id="recon-history-search" oninput="applyReconHistoryFilter_()" placeholder="ค้นหารหัส, โครงการ, รายการ, แหล่งงบ..." style="width:100%; padding:7px 12px; border:1px solid #cbd5e1; border-radius:8px; font-family:'Kanit'; font-size:0.88rem; box-sizing:border-box;">
+        </div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.93rem; min-width:820px;">
+          <thead>
+            <tr style="background:#f4f6f8; border-bottom:2px solid #bdc3c7;">
+              <th style="padding:10px; text-align:left; width:40%;">รหัส / โครงการ / รายการ</th>
+              <th style="padding:10px; text-align:left; width:17%;">แหล่งงบประมาณ</th>
+              <th style="padding:10px; text-align:left; width:17%;">ผู้เบิก / ผู้บันทึก</th>
+              <th style="padding:10px; text-align:right; width:13%;">ยอดเงิน (บาท)</th>
+              <th style="padding:10px; text-align:center; width:13%;">สถานะ</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-recon-history"><tr><td colspan="5" style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> กำลังโหลด...</td></tr></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
