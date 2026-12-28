@@ -662,6 +662,14 @@ function renderFilteredDisbCards_() {
         const shortObj = String(h.objective || '').trim() || (realItemList[0] ? realItemList[0].name : 'รายการเบิกจ่าย');
         const itemCountTag = realItemList.length > 0 ? `<span style="color:#64748b; font-size:0.78rem;">(${realItemList.length} รายการ)</span>` : '';
 
+        const curRoleDisb = String(window.userRole || '').toLowerCase();
+        const isDisbAdmin = curRoleDisb.includes('admin') || curRoleDisb.includes('แผน');
+        const stStrDisb = String(h.status || '').trim();
+        const canRestoreCancelled = cls.isCancelled &&
+          stStrDisb.includes('ยกเลิก') &&
+          !stStrDisb.includes('โดยบัญชี') &&
+          (stStrDisb.includes('โดยผู้ขอเบิก') || isDisbAdmin);
+
         // ปุ่มดำเนินการด่วนบนแถวสรุป 1 บรรทัด (กดได้ทันทีไม่ต้องกาง!)
         let quickActionBtn = '';
         if (cls.isOwnerWait) {
@@ -672,6 +680,8 @@ function renderFilteredDisbCards_() {
           quickActionBtn = `<button type="button" onclick="event.stopPropagation(); openBillPopup('${h.reqId}', '${safeProjName}', ${displayTotal}, '${safeItems}')" style="background:#f39c12; color:#fff; border:none; padding:5px 10px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.78rem; font-weight:700;"><i class="fas fa-camera"></i> แนบบิล</button>`;
         } else if (h.reconStatus === 'รอกระทบยอด' && !cls.isCancelled) {
           quickActionBtn = `<button type="button" onclick="event.stopPropagation(); openBillPopup('${h.reqId}', '${safeProjName}', ${displayTotal}, '${safeItems}')" style="background:#3498db; color:#fff; border:none; padding:5px 10px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.78rem; font-weight:700;"><i class="fas fa-plus-circle"></i> แนบเพิ่ม</button>`;
+        } else if (canRestoreCancelled) {
+          quickActionBtn = `<button type="button" onclick="event.stopPropagation(); openRestoreDisbModal('${h.reqId}')" style="background:#fff; color:#16a085; border:1px solid #16a085; padding:4px 10px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.76rem; font-weight:700;"><i class="fas fa-trash-restore"></i> กู้คืนเป็นแบบร่าง</button>`;
         } else if (!cls.isCancelled) {
           quickActionBtn = `<button type="button" onclick="event.stopPropagation(); printDisbursementDocument('${h.reqId}')" style="background:#fff; color:#c0392b; border:1px solid #f5b7b1; padding:4px 9px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.76rem; font-weight:600;"><i class="fas fa-print"></i> ผง.2</button>`;
         }
@@ -757,7 +767,9 @@ function renderFilteredDisbCards_() {
             <button type="button" onclick="revokeBills('${h.reqId}')" style="background:#fff; color:#e74c3c; border:1px solid #e74c3c; padding:5px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-size:0.78rem; width:100%;"><i class="fas fa-undo"></i> ล้างบิลเก่าทิ้ง</button>
             ${printBtnHtml}`;
         } else if (cls.isCancelled) {
-          fullActionBtns = `<div style="text-align:center; color:#e74c3c; font-size:0.82rem; font-weight:bold;"><i class="fas fa-ban"></i> ยกเลิกรายการแล้ว</div>`;
+          fullActionBtns = `
+            <div style="text-align:center; color:#e74c3c; font-size:0.82rem; font-weight:bold;"><i class="fas fa-ban"></i> ยกเลิกรายการแล้ว</div>
+            ${canRestoreCancelled ? `<button type="button" onclick="openRestoreDisbModal('${h.reqId}')" style="background:#16a085; color:#fff; border:none; padding:7px 14px; border-radius:6px; cursor:pointer; font-family:'Kanit'; font-weight:bold; font-size:0.82rem; width:100%;"><i class="fas fa-trash-restore"></i> กู้คืนเป็นแบบร่าง</button>` : ''}`;
         } else if (cls.isApproved) {
           fullActionBtns = `<div style="text-align:center; color:#27ae60; font-size:0.82rem; font-weight:bold;"><i class="fas fa-check-circle"></i> อนุมัติแล้ว</div>${printBtnHtml}`;
         } else {
@@ -1865,15 +1877,34 @@ function readFileAsBase64(file) {
     reader.readAsDataURL(file);
   });
 }
+function runRecallOrCancelDisb_(reqId, action, reason) {
+  Swal.fire({ title: 'กำลังดำเนินการ...', allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { container: 'kanit-font' } });
+
+  google.script.run
+    .withSuccessHandler(res => {
+      Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, customClass: { container: 'kanit-font' } })
+        .then(() => {
+          if (typeof loadDisbursementDashboardData === 'function') loadDisbursementDashboardData();
+        });
+    })
+    .withFailureHandler(err => {
+      Swal.fire({ icon: 'error', title: 'ไม่สามารถดำเนินการได้', text: err.message, customClass: { container: 'kanit-font' } });
+    })
+    .recallOrCancelDisbursement(reqId, action, reason);
+}
+
 function openRecallDisbModal(reqId) {
   Swal.fire({
     title: '<i class="fas fa-undo-alt" style="color:#e67e22;"></i> ระงับ / ดึงคำขอกลับ',
     html: `
-      <div style="font-size:0.95rem; color:#2c3e50; margin-bottom:12px;">
+      <div style="font-size:0.95rem; color:#2c3e50; margin-bottom:10px;">
         รหัสคำขอ: <b style="color:#8e44ad;">${reqId}</b><br>
         ต้องการดึงเอกสารนี้กลับไปทำรายการใดครับ?
       </div>
-      <input type="text" id="recall-reason-input" class="swal2-input" style="width:90%; margin:0 auto; font-family:'Kanit'; font-size:0.95rem;" placeholder="ระบุเหตุผลสั้นๆ (เช่น คีย์จำนวนผิด, เปลี่ยนร้านค้า)...">
+      <div style="font-size:0.82rem; color:#7e5109; background:#fef9e7; border:1px solid #f7dc6f; border-radius:6px; padding:7px 10px; margin-bottom:10px; text-align:left;">
+        <i class="fas fa-lightbulb"></i> หากต้องการ <b>แนบเอกสารเพิ่มหรือแก้ไขรายการ</b> ให้กดปุ่มสีส้ม <b>"ดึงกลับไปแก้ไข (แบบร่าง)"</b> ครับ
+      </div>
+      <input type="text" id="recall-reason-input" class="swal2-input" style="width:90%; margin:0 auto; font-family:'Kanit'; font-size:0.95rem;" placeholder="ระบุเหตุผลสั้นๆ (เช่น แนบเอกสารเพิ่ม, คีย์จำนวนผิด)...">
     `,
     showCancelButton: true,
     showDenyButton: true,
@@ -1890,19 +1921,56 @@ function openRecallDisbModal(reqId) {
     const action = result.isConfirmed ? 'recall' : 'cancel';
     const reason = (document.getElementById('recall-reason-input')?.value || "").trim();
 
-    Swal.fire({ title: 'กำลังดำเนินการ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    if (action === 'cancel') {
+      Swal.fire({
+        icon: 'warning',
+        title: 'ยืนยันการยกเลิกคำขอถาวร?',
+        html: `
+          <div style="font-size:0.94rem; color:#2c3e50; line-height:1.55;">
+            คุณกำลังจะยกเลิกคำขอ <b style="color:#c0392b;">${reqId}</b><br>
+            <span style="font-size:0.86rem; color:#d35400;">หากต้องการแค่แก้ไขหรือแนบเอกสารเพิ่ม กรุณากด <b>"ไม่ยกเลิก"</b> แล้วเลือกปุ่ม <b>"ดึงกลับไปแก้ไข (แบบร่าง)"</b> แทนครับ</span>
+          </div>
+        `,
+        showCancelButton: true,
+        confirmButtonColor: '#e74c3c',
+        cancelButtonColor: '#7f8c8d',
+        confirmButtonText: '<i class="fas fa-trash-alt"></i> ยืนยัน, ยกเลิกคำขอนี้',
+        cancelButtonText: 'ไม่ยกเลิก (กลับไปเลือกใหม่)',
+        reverseButtons: true,
+        customClass: { container: 'kanit-font' }
+      }).then((confirm2) => {
+        if (confirm2.isConfirmed) {
+          runRecallOrCancelDisb_(reqId, 'cancel', reason);
+        }
+      });
+      return;
+    }
 
-    google.script.run
-      .withSuccessHandler(res => {
-        Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, customClass: { container: 'kanit-font' } })
-          .then(() => {
-            if (typeof loadDisbursementDashboardData === 'function') loadDisbursementDashboardData();
-          });
-      })
-      .withFailureHandler(err => {
-        Swal.fire({ icon: 'error', title: 'ไม่สามารถดำเนินการได้', text: err.message, customClass: { container: 'kanit-font' } });
-      })
-      .recallOrCancelDisbursement(reqId, action, reason);
+    runRecallOrCancelDisb_(reqId, 'recall', reason);
+  });
+}
+
+function openRestoreDisbModal(reqId) {
+  Swal.fire({
+    icon: 'question',
+    title: '<i class="fas fa-trash-restore" style="color:#16a085;"></i> กู้คืนคำขอเป็นแบบร่าง?',
+    html: `
+      <div style="font-size:0.94rem; color:#2c3e50; margin-bottom:10px; line-height:1.5;">
+        ต้องการกู้คืนคำขอ <b style="color:#8e44ad;">${reqId}</b> กลับมาเป็น <b>"แบบร่าง"</b> ใช่หรือไม่?<br>
+        <span style="font-size:0.84rem; color:#16a085;">หลังกู้คืนแล้ว คุณสามารถกดปุ่ม <b>"แก้ไขคำขอ"</b> เพื่อแนบเอกสารและส่งใหม่ได้ทันที (ใช้รหัสเดิม)</span>
+      </div>
+      <input type="text" id="restore-reason-input" class="swal2-input" style="width:90%; margin:0 auto; font-family:'Kanit'; font-size:0.92rem;" placeholder="เหตุผล (ไม่บังคับ เช่น กดยกเลิกพลาด, แนบเอกสารเพิ่ม)...">
+    `,
+    showCancelButton: true,
+    confirmButtonColor: '#16a085',
+    cancelButtonColor: '#95a5a6',
+    confirmButtonText: '<i class="fas fa-trash-restore"></i> ยืนยันกู้คืนเป็นแบบร่าง',
+    cancelButtonText: 'ยกเลิก',
+    customClass: { container: 'kanit-font' }
+  }).then((result) => {
+    if (!result.isConfirmed) return;
+    const reason = (document.getElementById('restore-reason-input')?.value || "").trim();
+    runRecallOrCancelDisb_(reqId, 'restore', reason);
   });
 }
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>ระบบงานแผนงานออนไลน์</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <script src="./gas-bridge.js?v=20261224-15"></script>
+  <script src="./gas-bridge.js?v=20261228-01"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
@@ -978,7 +978,17 @@
              // 🌟 4. กรณียกเลิกแล้ว หรือ อนุมัติ/ส่งตรวจแล้ว
              if (!actionButtonsHtml) {
                  if (isCancelled) {
-                     actionButtonsHtml = `<button disabled class="btn-action" style="background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; margin-top:10px; flex:1;"><i class="fas fa-ban"></i> ยกเลิกรายการแล้ว</button>`;
+                     const mobRole = String(window.mobileUserRole || '').toLowerCase();
+                     const isMobAdmin = mobRole.includes('admin') || mobRole.includes('แผน');
+                     const mobSt = String(r.status || '').trim();
+                     const canMobRestore = mobSt.includes('ยกเลิก') && !mobSt.includes('โดยบัญชี') && (mobSt.includes('โดยผู้ขอเบิก') || isMobAdmin);
+                     if (canMobRestore) {
+                         actionButtonsHtml = `
+                             <button disabled class="btn-action" style="background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; margin-top:10px; flex:0.9;"><i class="fas fa-ban"></i> ยกเลิกแล้ว</button>
+                             <button onclick="openMobileRestoreModal('${r.reqId}')" class="btn-action" style="background:#16a085; color:white; border:none; margin-top:10px; flex:1.3;"><i class="fas fa-trash-restore"></i> กู้คืนเป็นแบบร่าง</button>`;
+                     } else {
+                         actionButtonsHtml = `<button disabled class="btn-action" style="background:#fdedec; color:#e74c3c; border:1px solid #f5b7b1; margin-top:10px; flex:1;"><i class="fas fa-ban"></i> ยกเลิกรายการแล้ว</button>`;
+                     }
                  } else {
                      actionButtonsHtml = `<button disabled class="btn-action" style="background:#f4f6f8; color:#95a5a6; border:1px solid #bdc3c7; margin-top:10px; flex:1;"><i class="fas fa-check-circle"></i> ส่งตรวจแล้ว</button>`;
                  }
@@ -4516,15 +4526,32 @@ function generateClearanceStepperMobile(status, originalStatus, reconStatus, sup
     return html;
 }
 
+function runMobileRecallOrCancel_(reqId, action, reason) {
+  Swal.fire({ title: 'กำลังดำเนินการ...', allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { container: 'kanit-font' } });
+
+  google.script.run
+    .withSuccessHandler(res => {
+      Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, customClass: { container: 'kanit-font' } })
+        .then(loadMobileDashboard);
+    })
+    .withFailureHandler(err => {
+      Swal.fire({ icon: 'error', title: 'ไม่สามารถดำเนินการได้', text: err.message, customClass: { container: 'kanit-font' } });
+    })
+    .recallOrCancelDisbursement(reqId, action, reason, getActiveAuthKey());
+}
+
 function openMobileRecallModal(reqId) {
   Swal.fire({
     title: '<i class="fas fa-undo-alt" style="color:#e67e22;"></i> ระงับ / ดึงคำขอกลับ',
     html: `
-      <div style="font-size:0.95rem; color:#2c3e50; margin-bottom:12px;">
+      <div style="font-size:0.95rem; color:#2c3e50; margin-bottom:10px;">
         รหัสคำขอ: <b style="color:#8e44ad;">${reqId}</b><br>
         ต้องการดึงเอกสารนี้กลับไปทำรายการใดครับ?
       </div>
-      <input type="text" id="mob-recall-reason" class="swal2-input" style="width:90%; margin:0 auto; font-family:'Kanit'; font-size:0.9rem;" placeholder="ระบุเหตุผลสั้นๆ (เช่น คีย์จำนวนผิด)...">
+      <div style="font-size:0.8rem; color:#7e5109; background:#fef9e7; border:1px solid #f7dc6f; border-radius:6px; padding:7px 9px; margin-bottom:10px; text-align:left;">
+        <i class="fas fa-lightbulb"></i> หากต้องการ <b>แนบเอกสารเพิ่ม/แก้ไข</b> ให้กดปุ่มสีส้ม <b>"ดึงกลับไปแก้ไข"</b> ครับ
+      </div>
+      <input type="text" id="mob-recall-reason" class="swal2-input" style="width:90%; margin:0 auto; font-family:'Kanit'; font-size:0.9rem;" placeholder="ระบุเหตุผลสั้นๆ (เช่น แนบเอกสารเพิ่ม, คีย์จำนวนผิด)...">
     `,
     showCancelButton: true,
     showDenyButton: true,
@@ -4541,17 +4568,56 @@ function openMobileRecallModal(reqId) {
     const action = result.isConfirmed ? 'recall' : 'cancel';
     const reason = (document.getElementById('mob-recall-reason')?.value || "").trim();
 
-    Swal.fire({ title: 'กำลังดำเนินการ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    if (action === 'cancel') {
+      Swal.fire({
+        icon: 'warning',
+        title: 'ยืนยันการยกเลิกคำขอถาวร?',
+        html: `
+          <div style="font-size:0.92rem; color:#2c3e50; line-height:1.5;">
+            คุณกำลังจะยกเลิกคำขอ <b style="color:#c0392b;">${reqId}</b><br>
+            <span style="font-size:0.84rem; color:#d35400;">หากต้องการแค่แก้ไขหรือแนบเอกสารเพิ่ม กรุณากด <b>"ไม่ยกเลิก"</b> แล้วเลือกปุ่ม <b>"ดึงกลับไปแก้ไข"</b> แทนครับ</span>
+          </div>
+        `,
+        showCancelButton: true,
+        confirmButtonColor: '#e74c3c',
+        cancelButtonColor: '#7f8c8d',
+        confirmButtonText: '<i class="fas fa-trash-alt"></i> ยืนยัน, ยกเลิกคำขอนี้',
+        cancelButtonText: 'ไม่ยกเลิก (กลับไปเลือกใหม่)',
+        reverseButtons: true,
+        customClass: { container: 'kanit-font' }
+      }).then((confirm2) => {
+        if (confirm2.isConfirmed) {
+          runMobileRecallOrCancel_(reqId, 'cancel', reason);
+        }
+      });
+      return;
+    }
 
-    google.script.run
-      .withSuccessHandler(res => {
-        Swal.fire({ icon: 'success', title: 'สำเร็จ!', text: res.message, customClass: { container: 'kanit-font' } })
-          .then(loadMobileDashboard);
-      })
-      .withFailureHandler(err => {
-        Swal.fire({ icon: 'error', title: 'ไม่สามารถดำเนินการได้', text: err.message, customClass: { container: 'kanit-font' } });
-      })
-      .recallOrCancelDisbursement(reqId, action, reason, getActiveAuthKey());
+    runMobileRecallOrCancel_(reqId, 'recall', reason);
+  });
+}
+
+function openMobileRestoreModal(reqId) {
+  Swal.fire({
+    icon: 'question',
+    title: '<i class="fas fa-trash-restore" style="color:#16a085;"></i> กู้คืนคำขอเป็นแบบร่าง?',
+    html: `
+      <div style="font-size:0.92rem; color:#2c3e50; margin-bottom:10px; line-height:1.5;">
+        ต้องการกู้คืนคำขอ <b style="color:#8e44ad;">${reqId}</b> กลับมาเป็น <b>"แบบร่าง"</b> ใช่หรือไม่?<br>
+        <span style="font-size:0.82rem; color:#16a085;">หลังกู้คืนแล้ว กดปุ่ม <b>"แก้ไขคำขอ"</b> เพื่อแนบเอกสารและส่งใหม่ได้เลยครับ</span>
+      </div>
+      <input type="text" id="mob-restore-reason" class="swal2-input" style="width:90%; margin:0 auto; font-family:'Kanit'; font-size:0.9rem;" placeholder="เหตุผล (ไม่บังคับ เช่น กดยกเลิกพลาด)...">
+    `,
+    showCancelButton: true,
+    confirmButtonColor: '#16a085',
+    cancelButtonColor: '#95a5a6',
+    confirmButtonText: '<i class="fas fa-trash-restore"></i> ยืนยันกู้คืนเป็นแบบร่าง',
+    cancelButtonText: 'ยกเลิก',
+    customClass: { container: 'kanit-font' }
+  }).then((result) => {
+    if (!result.isConfirmed) return;
+    const reason = (document.getElementById('mob-restore-reason')?.value || "").trim();
+    runMobileRecallOrCancel_(reqId, 'restore', reason);
   });
 }
 
